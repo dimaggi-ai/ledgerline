@@ -1,0 +1,361 @@
+"""Wave 5 regression tests for fabric qualification findings LG1, LG2, and LG3."""
+
+from __future__ import annotations
+
+import dataclasses
+import pathlib
+import sys
+import unittest
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+SRC = ROOT / "src"
+if str(SRC) not in sys.path:
+    sys.path.insert(0, str(SRC))
+
+from ledgerline import (  # noqa: E402
+    EVIDENCE_CLASSES,
+    FABRIC_QUALIFICATION_SCHEMA,
+    MEASURES,
+    NEEDS_RECEIPT,
+    RECEIPT_FIELDS,
+    VALID_EVIDENCE_CLASSES,
+    WORKLOAD_FABRIC_PROFILES,
+    FabricValidationError,
+    WorkloadFabricProfile,
+    effective_cluster_goodput,
+    get_fabric_spec,
+    validate_fabric_qualification_claim,
+    validate_fabric_qualification_profile,
+    validate_fabric_spec,
+)
+
+_VALID_RECEIPT = {
+    "source": "nccl-allreduce-benchmark-v2",
+    "as_of": "2026-12-10",
+    "cluster_id": "site-us-west-a-pod-01",
+    "run_id": "run-20261210-001",
+}
+
+
+class TestLG1BottleneckSensitiveGoodput(unittest.TestCase):
+    def test_lg1_default_profile_sensitive_to_all_three_fabric_resources(self) -> None:
+        base = get_fabric_spec("nvidia_h200_nvl")
+        g_base = effective_cluster_goodput(base, 256)
+
+        low_su = dataclasses.replace(
+            base,
+            scale_up=dataclasses.replace(
+                base.scale_up, bandwidth_gbps_per_accelerator_unidirectional=100.0
+            ),
+        )
+        low_so = dataclasses.replace(
+            base,
+            scale_out=dataclasses.replace(base.scale_out, bandwidth_gbps_per_accelerator=10.0),
+        )
+        low_ck = dataclasses.replace(base, checkpoint_storage_gbps_per_accel=0.5)
+
+        g_su = effective_cluster_goodput(low_su, 256)
+        g_so = effective_cluster_goodput(low_so, 256)
+        g_ck = effective_cluster_goodput(low_ck, 256)
+
+        self.assertLess(g_su["useful_accelerator_equivalents"], g_base["useful_accelerator_equivalents"])
+        self.assertLess(g_so["useful_accelerator_equivalents"], g_base["useful_accelerator_equivalents"])
+        self.assertLess(g_ck["useful_accelerator_equivalents"], g_base["useful_accelerator_equivalents"])
+
+    def test_lg1_scale_up_bound_sweep_and_domain_size_spill(self) -> None:
+        base = get_fabric_spec("nvidia_hgx_h200_sxm")
+        bws = (400.0, 900.0, 1800.0, 3600.0, 7200.0)
+        useful_vals: list[float] = []
+        for bw in bws:
+            spec = dataclasses.replace(
+                base,
+                scale_up=dataclasses.replace(
+                    base.scale_up, bandwidth_gbps_per_accelerator_unidirectional=bw
+                ),
+            )
+            res = effective_cluster_goodput(spec, 256, workload_profile="scale_up_bound")
+            self.assertEqual(res["limiting_resource"], "scale_up")
+            useful_vals.append(res["useful_accelerator_equivalents"])
+        for earlier, later in zip(useful_vals, useful_vals[1:]):
+            self.assertLess(earlier, later)
+
+        # TP=8 spills out of 4-way NVLink domain onto scale-out, strictly reducing goodput vs 8-way domain
+        dom4 = dataclasses.replace(
+            base, scale_up=dataclasses.replace(base.scale_up, domain_size=4)
+        )
+        dom8 = dataclasses.replace(
+            base, scale_up=dataclasses.replace(base.scale_up, domain_size=8)
+        )
+        g_dom4 = effective_cluster_goodput(dom4, 256, workload_profile="scale_up_bound")
+        g_dom8 = effective_cluster_goodput(dom8, 256, workload_profile="scale_up_bound")
+        self.assertLess(g_dom4["useful_accelerator_equivalents"], g_dom8["useful_accelerator_equivalents"])
+
+    def test_lg1_scale_out_bound_bandwidth_and_oversubscription_sweeps(self) -> None:
+        base = get_fabric_spec("nvidia_h200_nvl")
+        bws = (50.0, 100.0, 200.0, 400.0, 800.0)
+        useful_bw: list[float] = []
+        for bw in bws:
+            spec = dataclasses.replace(
+                base,
+                scale_out=dataclasses.replace(base.scale_out, bandwidth_gbps_per_accelerator=bw),
+            )
+            res = effective_cluster_goodput(spec, 256, workload_profile="scale_out_bound")
+            self.assertEqual(res["limiting_resource"], "scale_out")
+            useful_bw.append(res["useful_accelerator_equivalents"])
+        for earlier, later in zip(useful_bw, useful_bw[1:]):
+            self.assertLess(earlier, later)
+
+        oversubs = (1.0, 1.5, 2.0, 4.0)
+        useful_os: list[float] = []
+        for os_ratio in oversubs:
+            spec = dataclasses.replace(
+                base, scale_out=dataclasses.replace(base.scale_out, oversubscription=os_ratio)
+            )
+            res = effective_cluster_goodput(spec, 256, workload_profile="scale_out_bound")
+            useful_os.append(res["useful_accelerator_equivalents"])
+        for earlier, later in zip(useful_os, useful_os[1:]):
+            self.assertGreater(earlier, later)
+
+    def test_lg1_checkpoint_bound_sweep_and_null_checkpoint_refusal(self) -> None:
+        base = get_fabric_spec("nvidia_h200_nvl")
+        ckpts = (2.0, 8.0, 16.0, 32.0, 64.0)
+        useful_ck: list[float] = []
+        for bw in ckpts:
+            spec = dataclasses.replace(base, checkpoint_storage_gbps_per_accel=bw)
+            res = effective_cluster_goodput(spec, 256, workload_profile="checkpoint_bound")
+            self.assertEqual(res["limiting_resource"], "checkpoint_storage")
+            useful_ck.append(res["useful_accelerator_equivalents"])
+        for earlier, later in zip(useful_ck, useful_ck[1:]):
+            self.assertLess(earlier, later)
+
+        # Null checkpoint storage refuses checkpoint-sensitive workloads, allows inference
+        null_ckpt = dataclasses.replace(
+            base,
+            checkpoint_storage_gbps_per_accel=None,
+            checkpoint_storage_note="Inference-only cluster without shared checkpoint storage.",
+        )
+        for ckpt_profile in (None, "balanced_training", "checkpoint_bound"):
+            with self.assertRaises(FabricValidationError):
+                effective_cluster_goodput(null_ckpt, 256, workload_profile=ckpt_profile)
+
+        inf_res = effective_cluster_goodput(null_ckpt, 256, workload_profile="inference")
+        self.assertGreater(inf_res["useful_accelerator_equivalents"], 0.0)
+        self.assertEqual(inf_res["checkpoint_overhead"], 0.0)
+
+        # Unknown profile rejected
+        with self.assertRaises(FabricValidationError):
+            effective_cluster_goodput(base, 256, workload_profile="nonexistent_profile")
+
+        # Custom WorkloadFabricProfile accepted
+        custom = WorkloadFabricProfile(
+            name="custom_test",
+            scale_up_demand_gbps=100.0,
+            scale_out_demand_gbps=50.0,
+            checkpoint_demand_gbps=4.0,
+            tensor_parallel_degree=4,
+            requires_checkpoint_storage=True,
+        )
+        self.assertIn("balanced_training", WORKLOAD_FABRIC_PROFILES)
+        custom_res = effective_cluster_goodput(base, 64, workload_profile=custom)
+        self.assertEqual(custom_res["workload_profile"], "custom_test")
+
+
+class TestLG2EvidenceReceiptsAndNoProductionQualification(unittest.TestCase):
+    def test_lg2_constants_match_shared_contract(self) -> None:
+        self.assertEqual(
+            EVIDENCE_CLASSES,
+            ("ASSUMPTION", "scenario", "SIMULATED", "EMULATED-MEASURED", "MEASURED"),
+        )
+        self.assertNotIn("PRODUCTION_QUALIFIED", VALID_EVIDENCE_CLASSES)
+        self.assertEqual(NEEDS_RECEIPT, ("EMULATED-MEASURED", "MEASURED"))
+        self.assertEqual(RECEIPT_FIELDS, ("source", "as_of", "cluster_id", "run_id"))
+
+    def test_lg2_production_qualified_never_accepted(self) -> None:
+        base = get_fabric_spec("nvidia_h200_nvl")
+        pq_no_receipt = dataclasses.replace(base, evidence_class="PRODUCTION_QUALIFIED")
+        with self.assertRaises(FabricValidationError):
+            validate_fabric_spec(pq_no_receipt)
+
+        pq_with_receipt = dataclasses.replace(
+            base, evidence_class="PRODUCTION_QUALIFIED", evidence_receipt=_VALID_RECEIPT
+        )
+        with self.assertRaises(FabricValidationError):
+            validate_fabric_spec(pq_with_receipt)
+
+        # Also rejected at profile and claim document layers
+        profile = base.to_fabric_qualification_profile()
+        pq_profile = dict(profile, evidence_class="PRODUCTION_QUALIFIED")
+        self.assertTrue(
+            any("production qualification" in e for e in validate_fabric_qualification_profile(pq_profile))
+        )
+        pq_claim = {
+            "schema": FABRIC_QUALIFICATION_SCHEMA,
+            "kind": "claim",
+            "accelerators": 256,
+            "useful_capacity": {
+                "value": 150.0,
+                "unit": "useful_accelerators",
+                "measure": "useful_accelerator_equivalents",
+            },
+            "fabric": profile,
+            "evidence_class": "PRODUCTION_QUALIFIED",
+        }
+        self.assertTrue(
+            any("production qualification" in e for e in validate_fabric_qualification_claim(pq_claim))
+        )
+
+    def test_lg2_measured_classes_require_complete_dated_receipt(self) -> None:
+        base = get_fabric_spec("nvidia_h200_nvl")
+        for ev_class in NEEDS_RECEIPT:
+            # Missing receipt refused
+            no_receipt = dataclasses.replace(base, evidence_class=ev_class, evidence_receipt=None)
+            with self.assertRaises(FabricValidationError):
+                validate_fabric_spec(no_receipt)
+
+            # Incomplete receipt (missing any required field) refused
+            for missing_field in RECEIPT_FIELDS:
+                partial = {k: v for k, v in _VALID_RECEIPT.items() if k != missing_field}
+                with self.assertRaises(FabricValidationError):
+                    validate_fabric_spec(
+                        dataclasses.replace(base, evidence_class=ev_class, evidence_receipt=partial)
+                    )
+
+            # Malformed date refused
+            bad_date = dict(_VALID_RECEIPT, as_of="not-a-date")
+            with self.assertRaises(FabricValidationError):
+                validate_fabric_spec(
+                    dataclasses.replace(base, evidence_class=ev_class, evidence_receipt=bad_date)
+                )
+
+            # Complete dated receipt accepted (both evidence_receipt and measurement_receipt keys)
+            ok_spec = validate_fabric_spec(
+                dataclasses.replace(base, evidence_class=ev_class, evidence_receipt=_VALID_RECEIPT)
+            )
+            self.assertEqual(ok_spec.evidence_class, ev_class)
+            self.assertEqual(ok_spec.evidence_receipt, _VALID_RECEIPT)
+            self.assertEqual(validate_fabric_qualification_profile(ok_spec.to_fabric_qualification_profile()), [])
+
+            dict_with_measurement_receipt = base.to_dict()
+            dict_with_measurement_receipt["evidence_class"] = ev_class
+            dict_with_measurement_receipt.pop("evidence_receipt", None)
+            dict_with_measurement_receipt["measurement_receipt"] = dict(_VALID_RECEIPT)
+            ok_from_dict = validate_fabric_spec(dict_with_measurement_receipt)
+            self.assertEqual(ok_from_dict.evidence_class, ev_class)
+
+
+class TestLG3ClaimMeasureVocabularyAndBounds(unittest.TestCase):
+    def setUp(self) -> None:
+        self.profile = get_fabric_spec("nvidia_h200_nvl").to_fabric_qualification_profile()
+
+    def test_lg3_measures_constant_matches_shared_contract(self) -> None:
+        self.assertEqual(
+            MEASURES,
+            ("useful_accelerator_hours", "useful_accelerator_equivalents", "tokens_per_minute"),
+        )
+
+    def test_lg3_refuses_1e30_bananas_claim(self) -> None:
+        bad_claim = {
+            "schema": FABRIC_QUALIFICATION_SCHEMA,
+            "kind": "claim",
+            "accelerators": 256,
+            "useful_capacity": {"value": 1e30, "unit": "bananas"},
+            "fabric": self.profile,
+        }
+        errs = validate_fabric_qualification_claim(bad_claim)
+        self.assertTrue(any("useful_capacity.measure" in e for e in errs), errs)
+
+    def test_lg3_useful_accelerator_equivalents_bounded_by_accelerators(self) -> None:
+        valid_claim = {
+            "schema": FABRIC_QUALIFICATION_SCHEMA,
+            "kind": "claim",
+            "accelerators": 256,
+            "useful_capacity": {
+                "value": 160.0,
+                "unit": "useful_accelerators",
+                "measure": "useful_accelerator_equivalents",
+            },
+            "fabric": self.profile,
+        }
+        self.assertEqual(validate_fabric_qualification_claim(valid_claim), [])
+
+        over_claim = dict(
+            valid_claim,
+            useful_capacity={
+                "value": 257.0,
+                "unit": "useful_accelerators",
+                "measure": "useful_accelerator_equivalents",
+            },
+        )
+        errs = validate_fabric_qualification_claim(over_claim)
+        self.assertTrue(any("exceeds the 256 accelerators claimed" in e for e in errs), errs)
+
+    def test_lg3_useful_accelerator_hours_requires_horizon_and_is_bounded(self) -> None:
+        base_claim = {
+            "schema": FABRIC_QUALIFICATION_SCHEMA,
+            "kind": "claim",
+            "accelerators": 128,
+            "fabric": self.profile,
+        }
+
+        # Missing horizon_hours refused
+        no_horizon = dict(
+            base_claim,
+            useful_capacity={
+                "value": 100.0,
+                "unit": "useful_gpu_hours",
+                "measure": "useful_accelerator_hours",
+            },
+        )
+        errs_no_h = validate_fabric_qualification_claim(no_horizon)
+        self.assertTrue(any("horizon_hours" in e for e in errs_no_h), errs_no_h)
+
+        # Exceeding accelerators * horizon_hours refused
+        over_hours = dict(
+            base_claim,
+            useful_capacity={
+                "value": 128.0 * 24.0 + 1.0,
+                "unit": "useful_gpu_hours",
+                "measure": "useful_accelerator_hours",
+                "horizon_hours": 24.0,
+            },
+        )
+        errs_over = validate_fabric_qualification_claim(over_hours)
+        self.assertTrue(any("exceeds 128 accelerators x 24 h" in e for e in errs_over), errs_over)
+
+        # Within bound accepted
+        valid_hours = dict(
+            base_claim,
+            useful_capacity={
+                "value": 2000.0,
+                "unit": "useful_gpu_hours",
+                "measure": "useful_accelerator_hours",
+                "horizon_hours": 24.0,
+            },
+        )
+        self.assertEqual(validate_fabric_qualification_claim(valid_hours), [])
+
+    def test_lg3_tokens_per_minute_and_measured_claim_with_receipt(self) -> None:
+        tpm_claim = {
+            "schema": FABRIC_QUALIFICATION_SCHEMA,
+            "kind": "claim",
+            "accelerators": 64,
+            "useful_capacity": {
+                "value": 1_200_000.0,
+                "unit": "tokens/min",
+                "measure": "tokens_per_minute",
+            },
+            "fabric": self.profile,
+            "evidence_class": "MEASURED",
+            "measurement_receipt": _VALID_RECEIPT,
+        }
+        self.assertEqual(validate_fabric_qualification_claim(tpm_claim), [])
+
+        # Same claim without measurement_receipt is refused
+        no_receipt_claim = dict(tpm_claim)
+        no_receipt_claim.pop("measurement_receipt")
+        errs = validate_fabric_qualification_claim(no_receipt_claim)
+        self.assertTrue(any("measurement_receipt" in e for e in errs), errs)
+
+
+if __name__ == "__main__":
+    unittest.main()
