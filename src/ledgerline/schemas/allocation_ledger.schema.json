@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ledgerline.dimaggi.ai/schemas/allocation_ledger.schema.json",
+  "title": "CapacityConservationRecord",
+  "description": "Closed-identity four-fate accelerator capacity conservation ledger record.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "week",
+    "family",
+    "installed",
+    "unavailable_down",
+    "unavailable_standby",
+    "fragmentation_unplaceable",
+    "exposed_collectives",
+    "checkpoint_stalls",
+    "failure_rework",
+    "warm_spares",
+    "productive",
+    "evidence_class"
+  ],
+  "properties": {
+    "week": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "family": {
+      "type": "string",
+      "enum": [
+        "nvidia_h200_nvl",
+        "tpu_v6e_ici",
+        "trainium3_neuron",
+        "amd_mi355x_roce"
+      ]
+    },
+    "installed": { "type": "number", "minimum": 0 },
+    "unavailable_down": { "type": "number", "minimum": 0 },
+    "unavailable_standby": { "type": "number", "minimum": 0 },
+    "fragmentation_unplaceable": { "type": "number", "minimum": 0 },
+    "exposed_collectives": { "type": "number", "minimum": 0 },
+    "checkpoint_stalls": { "type": "number", "minimum": 0 },
+    "failure_rework": { "type": "number", "minimum": 0 },
+    "warm_spares": { "type": "number", "minimum": 0 },
+    "productive": { "type": "number", "minimum": 0 },
+    "evidence_class": {
+      "type": "string",
+      "enum": ["SIMULATED", "MEASURED", "PRODUCTION_QUALIFIED"]
+    }
+  }
+}

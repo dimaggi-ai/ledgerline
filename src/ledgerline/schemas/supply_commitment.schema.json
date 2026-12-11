@@ -1,0 +1,99 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ledgerline.dimaggi.ai/schemas/supply_commitment.schema.json",
+  "title": "SupplyTranche",
+  "description": "Constrained supply commitment tranche with physical readiness calendar and co-sized resource envelope.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "tranche_id",
+    "family",
+    "accelerators",
+    "commitment_type",
+    "start_week",
+    "end_week",
+    "readiness_calendar",
+    "sla_termination_grace_weeks",
+    "hourly_rate_usd",
+    "co_sized_cpu_cores",
+    "co_sized_storage_tbps",
+    "co_sized_egress_tb_wk",
+    "telemetry_ready",
+    "evidence_class"
+  ],
+  "properties": {
+    "tranche_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "family": {
+      "type": "string",
+      "enum": [
+        "nvidia_h200_nvl",
+        "tpu_v6e_ici",
+        "trainium3_neuron",
+        "amd_mi355x_roce"
+      ]
+    },
+    "accelerators": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "commitment_type": {
+      "type": "string",
+      "enum": ["fixed_take_or_pay", "flexible_spot"]
+    },
+    "start_week": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "end_week": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "readiness_calendar": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "power_ready_week",
+        "cooling_ready_week",
+        "fabric_ready_week",
+        "standby_site_ready_week"
+      ],
+      "properties": {
+        "power_ready_week": { "type": "integer", "minimum": 1 },
+        "cooling_ready_week": { "type": "integer", "minimum": 1 },
+        "fabric_ready_week": { "type": "integer", "minimum": 1 },
+        "standby_site_ready_week": { "type": "integer", "minimum": 1 },
+        "telemetry_ready_week": { "type": ["integer", "null"], "minimum": 1 }
+      }
+    },
+    "sla_termination_grace_weeks": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "hourly_rate_usd": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "co_sized_cpu_cores": {
+      "type": "number",
+      "minimum": 0
+    },
+    "co_sized_storage_tbps": {
+      "type": "number",
+      "minimum": 0
+    },
+    "co_sized_egress_tb_wk": {
+      "type": "number",
+      "minimum": 0
+    },
+    "telemetry_ready": {
+      "type": "boolean"
+    },
+    "evidence_class": {
+      "type": "string",
+      "enum": ["SIMULATED", "MEASURED", "PRODUCTION_QUALIFIED"]
+    }
+  }
+}

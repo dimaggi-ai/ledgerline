@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ledgerline"
+version = "0.1.0"
+description = "Open-source, transparent, agent-assisted Demand-to-Delivery capacity engine built on coherent clusters and conserved capacity accounting."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "Apache-2.0" }
+dependencies = ["numpy>=1.26"]
+
+[project.scripts]
+ledgerline = "ledgerline.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]

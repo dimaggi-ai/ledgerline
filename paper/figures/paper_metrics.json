@@ -1,0 +1,1229 @@
+{
+  "evidence_class": "SIMULATED",
+  "seed": 42,
+  "horizon_weeks": 104,
+  "baseline_summary": {
+    "total_cluster_cost_usd": 314225647.11,
+    "paid_idle_waste_usd": 11469377.69,
+    "stranded_asset_exposure_usd": 2240496.46,
+    "spot_burst_premium_usd": 42592526.97,
+    "avg_goodput_ratio": 0.681509,
+    "avg_non_accel_mapped_ratio": 0.975352,
+    "total_vendor_slip_hours": 0.0,
+    "total_anomalies": 131,
+    "termination_alerts_count": 0,
+    "terminable_capital_usd": 0,
+    "proposals_count": 9,
+    "pending_human_approval_count": 9,
+    "owned_fabrics_count": 4,
+    "spot_fabrics_count": 4,
+    "lineage_root_hash": "5c2015f8b8b1bc589056c8205492d3b0f088a992524025ae211c2e03908f9f25",
+    "audit_chain_valid": true,
+    "audit_head_hash": "7263dcb950819f976fe8ed0bea88c6780711579c8d83e55cae759985e646ffb8",
+    "evidence_class": "SIMULATED"
+  },
+  "baseline_error_metrics": {
+    "wape": 0.01711,
+    "signed_bias": -0.003339,
+    "mad": 10545.8591,
+    "tracking_signal": -20.2942,
+    "regime_shift_flagged": true,
+    "asymmetric_cfe_usd": 4333991.12,
+    "alpha_under": 1.65,
+    "alpha_over": 1.0,
+    "unmet_demand_hours": 0.0,
+    "starvation_cost_usd": 0.0,
+    "spot_cap_ratio": 0.15,
+    "starvation_cost_per_hour": 6.2188,
+    "alpha_under_sensitivity": {
+      "1.25": 3678549.27,
+      "1.65": 4333991.12,
+      "2.25": 5317153.9
+    },
+    "evidence_class": "SIMULATED"
+  },
+  "shock_summaries": {
+    "inference_3x_surge": {
+      "summary": {
+        "total_cluster_cost_usd": 335981246.68,
+        "paid_idle_waste_usd": 11423601.15,
+        "stranded_asset_exposure_usd": 2240496.46,
+        "spot_burst_premium_usd": 46236533.43,
+        "avg_goodput_ratio": 0.681837,
+        "avg_non_accel_mapped_ratio": 0.977823,
+        "total_vendor_slip_hours": 0.0,
+        "total_anomalies": 131,
+        "termination_alerts_count": 0,
+        "terminable_capital_usd": 0,
+        "proposals_count": 9,
+        "pending_human_approval_count": 9,
+        "owned_fabrics_count": 4,
+        "spot_fabrics_count": 4,
+        "lineage_root_hash": "fd2d0fd11e51691dda4d3b41c8a00ad218937f43e71a02aed223b31b99b6288c",
+        "audit_chain_valid": true,
+        "audit_head_hash": "da2006803c2c45f76f78e3fdfe5919df97e4536e5b8423d99363a529e07c960d",
+        "evidence_class": "SIMULATED"
+      },
+      "error_metrics": {
+        "wape": 0.071363,
+        "signed_bias": 0.053638,
+        "mad": 46632.8511,
+        "tracking_signal": 78.1692,
+        "regime_shift_flagged": true,
+        "asymmetric_cfe_usd": 38766886.84,
+        "alpha_under": 1.65,
+        "alpha_over": 1.0,
+        "unmet_demand_hours": 2720394.944,
+        "starvation_cost_usd": 27914026.93,
+        "spot_cap_ratio": 0.15,
+        "starvation_cost_per_hour": 6.2188,
+        "alpha_under_sensitivity": {
+          "1.25": 29732048.11,
+          "1.65": 38766886.84,
+          "2.25": 52319144.94
+        },
+        "evidence_class": "SIMULATED"
+      }
+    },
+    "vendor_2q_slip": {
+      "summary": {
+        "total_cluster_cost_usd": 315263301.88,
+        "paid_idle_waste_usd": 11239600.18,
+        "stranded_asset_exposure_usd": 4082975.26,
+        "spot_burst_premium_usd": 45601986.69,
+        "avg_goodput_ratio": 0.676523,
+        "avg_non_accel_mapped_ratio": 0.975352,
+        "total_vendor_slip_hours": 2768640.0,
+        "total_anomalies": 145,
+        "termination_alerts_count": 2,
+        "terminable_capital_usd": 27527001.6,
+        "proposals_count": 11,
+        "pending_human_approval_count": 11,
+        "owned_fabrics_count": 4,
+        "spot_fabrics_count": 4,
+        "lineage_root_hash": "001774ef5d219e5cbd0d7f87430a5f9fc14a1f154249f88b3c9e8056fdadfebe",
+        "audit_chain_valid": true,
+        "audit_head_hash": "4efca534f677a471d3cbb9d7dbf6fc41c4634709a356edf3b76bb416563d4e4f",
+        "evidence_class": "SIMULATED"
+      },
+      "error_metrics": {
+        "wape": 0.01711,
+        "signed_bias": -0.003339,
+        "mad": 10545.8591,
+        "tracking_signal": -20.2942,
+        "regime_shift_flagged": true,
+        "asymmetric_cfe_usd": 4333991.12,
+        "alpha_under": 1.65,
+        "alpha_over": 1.0,
+        "unmet_demand_hours": 0.0,
+        "starvation_cost_usd": 0.0,
+        "spot_cap_ratio": 0.15,
+        "starvation_cost_per_hour": 6.2188,
+        "alpha_under_sensitivity": {
+          "1.25": 3678549.27,
+          "1.65": 4333991.12,
+          "2.25": 5317153.9
+        },
+        "evidence_class": "SIMULATED"
+      }
+    },
+    "standby_power_delay": {
+      "summary": {
+        "total_cluster_cost_usd": 314448559.16,
+        "paid_idle_waste_usd": 11438157.51,
+        "stranded_asset_exposure_usd": 2516495.26,
+        "spot_burst_premium_usd": 42977470.58,
+        "avg_goodput_ratio": 0.680439,
+        "avg_non_accel_mapped_ratio": 0.975352,
+        "total_vendor_slip_hours": 344064.0,
+        "total_anomalies": 131,
+        "termination_alerts_count": 1,
+        "terminable_capital_usd": 9343488.0,
+        "proposals_count": 10,
+        "pending_human_approval_count": 10,
+        "owned_fabrics_count": 4,
+        "spot_fabrics_count": 4,
+        "lineage_root_hash": "cec089812bc373d00c016803b0368722a883881c7388a9d11f607184bcd4694a",
+        "audit_chain_valid": true,
+        "audit_head_hash": "186cd46e2b326cd8b96ff03b9b7db7f060491860b210eb126489fa1abf83f975",
+        "evidence_class": "SIMULATED"
+      },
+      "error_metrics": {
+        "wape": 0.01711,
+        "signed_bias": -0.003339,
+        "mad": 10545.8591,
+        "tracking_signal": -20.2942,
+        "regime_shift_flagged": true,
+        "asymmetric_cfe_usd": 4333991.12,
+        "alpha_under": 1.65,
+        "alpha_over": 1.0,
+        "unmet_demand_hours": 0.0,
+        "starvation_cost_usd": 0.0,
+        "spot_cap_ratio": 0.15,
+        "starvation_cost_per_hour": 6.2188,
+        "alpha_under_sensitivity": {
+          "1.25": 3678549.27,
+          "1.65": 4333991.12,
+          "2.25": 5317153.9
+        },
+        "evidence_class": "SIMULATED"
+      }
+    },
+    "silent_quota_hoarding": {
+      "summary": {
+        "total_cluster_cost_usd": 314468996.53,
+        "paid_idle_waste_usd": 11653270.07,
+        "stranded_asset_exposure_usd": 2240496.46,
+        "spot_burst_premium_usd": 42672654.19,
+        "avg_goodput_ratio": 0.679769,
+        "avg_non_accel_mapped_ratio": 0.975352,
+        "total_vendor_slip_hours": 0.0,
+        "total_anomalies": 239,
+        "termination_alerts_count": 0,
+        "terminable_capital_usd": 0,
+        "proposals_count": 10,
+        "pending_human_approval_count": 10,
+        "owned_fabrics_count": 4,
+        "spot_fabrics_count": 4,
+        "lineage_root_hash": "44265b6a016705baa270cc01334fc1678dfa1f2825c6c336e58b5a7a31f7ba20",
+        "audit_chain_valid": true,
+        "audit_head_hash": "60585d7e0dc609de4b34dbfb05409316018625e0a0b865a0c4cc17832fb0c7f4",
+        "evidence_class": "SIMULATED"
+      },
+      "error_metrics": {
+        "wape": 0.01711,
+        "signed_bias": -0.003339,
+        "mad": 10545.8591,
+        "tracking_signal": -20.2942,
+        "regime_shift_flagged": true,
+        "asymmetric_cfe_usd": 4333991.12,
+        "alpha_under": 1.65,
+        "alpha_over": 1.0,
+        "unmet_demand_hours": 0.0,
+        "starvation_cost_usd": 0.0,
+        "spot_cap_ratio": 0.15,
+        "starvation_cost_per_hour": 6.2188,
+        "alpha_under_sensitivity": {
+          "1.25": 3678549.27,
+          "1.65": 4333991.12,
+          "2.25": 5317153.9
+        },
+        "evidence_class": "SIMULATED"
+      }
+    },
+    "checkpoint_retention_expansion": {
+      "summary": {
+        "total_cluster_cost_usd": 322398982.85,
+        "paid_idle_waste_usd": 11456466.82,
+        "stranded_asset_exposure_usd": 2240496.46,
+        "spot_burst_premium_usd": 42666021.77,
+        "avg_goodput_ratio": 0.680394,
+        "avg_non_accel_mapped_ratio": 0.977063,
+        "total_vendor_slip_hours": 0.0,
+        "total_anomalies": 131,
+        "termination_alerts_count": 0,
+        "terminable_capital_usd": 0,
+        "proposals_count": 9,
+        "pending_human_approval_count": 9,
+        "owned_fabrics_count": 4,
+        "spot_fabrics_count": 4,
+        "lineage_root_hash": "37b5a333a343c7a7f82d2eb6b52977f72b97894f13542e07bb72bcaf98ee8a0a",
+        "audit_chain_valid": true,
+        "audit_head_hash": "7263dcb950819f976fe8ed0bea88c6780711579c8d83e55cae759985e646ffb8",
+        "evidence_class": "SIMULATED"
+      },
+      "error_metrics": {
+        "wape": 0.01711,
+        "signed_bias": -0.003339,
+        "mad": 10545.8591,
+        "tracking_signal": -20.2942,
+        "regime_shift_flagged": true,
+        "asymmetric_cfe_usd": 4333991.12,
+        "alpha_under": 1.65,
+        "alpha_over": 1.0,
+        "unmet_demand_hours": 0.0,
+        "starvation_cost_usd": 0.0,
+        "spot_cap_ratio": 0.15,
+        "starvation_cost_per_hour": 6.2188,
+        "alpha_under_sensitivity": {
+          "1.25": 3678549.27,
+          "1.65": 4333991.12,
+          "2.25": 5317153.9
+        },
+        "evidence_class": "SIMULATED"
+      }
+    },
+    "safety_release_pause": {
+      "summary": {
+        "total_cluster_cost_usd": 318025547.92,
+        "paid_idle_waste_usd": 11975434.65,
+        "stranded_asset_exposure_usd": 2240496.46,
+        "spot_burst_premium_usd": 43768123.43,
+        "avg_goodput_ratio": 0.677883,
+        "avg_non_accel_mapped_ratio": 0.97539,
+        "total_vendor_slip_hours": 0.0,
+        "total_anomalies": 131,
+        "termination_alerts_count": 0,
+        "terminable_capital_usd": 0,
+        "proposals_count": 9,
+        "pending_human_approval_count": 9,
+        "owned_fabrics_count": 4,
+        "spot_fabrics_count": 4,
+        "lineage_root_hash": "d6ef90bed524b4d576c7faea923b0770d0b6e4cef2ddcbf61c8e5dab62e23b61",
+        "audit_chain_valid": true,
+        "audit_head_hash": "5d3449b889c8c9bbaeda3f88f0e3ce17f4e05e93a777052d5b108f3bfb0e5139",
+        "evidence_class": "SIMULATED"
+      },
+      "error_metrics": {
+        "wape": 0.020804,
+        "signed_bias": 0.00152,
+        "mad": 12885.1354,
+        "tracking_signal": 7.5998,
+        "regime_shift_flagged": true,
+        "asymmetric_cfe_usd": 5949158.37,
+        "alpha_under": 1.65,
+        "alpha_over": 1.0,
+        "unmet_demand_hours": 0.0,
+        "starvation_cost_usd": 0.0,
+        "spot_cap_ratio": 0.15,
+        "starvation_cost_per_hour": 6.2188,
+        "alpha_under_sensitivity": {
+          "1.25": 4881458.89,
+          "1.65": 5949158.37,
+          "2.25": 7550707.59
+        },
+        "evidence_class": "SIMULATED"
+      }
+    }
+  },
+  "regret_baseline": {
+    "horizon_weeks": 104,
+    "shocks": [],
+    "seed": 42,
+    "best_strategy": "balanced",
+    "ex_post_optimal_cost_usd": 232841857.07,
+    "strategies": [
+      {
+        "strategy": "conservative_base_spot",
+        "fixed_coverage_target": 0.68,
+        "total_cluster_cost_usd": 315232680.46,
+        "paid_idle_waste_usd": 9216095.85,
+        "spot_burst_premium_usd": 50836967.67,
+        "asymmetric_cfe_usd": 4333991.12,
+        "regret_vs_best_strategy_usd": 1007033.35,
+        "regret_vs_ex_post_optimal_usd": 82390823.39,
+        "evidence_class": "SIMULATED"
+      },
+      {
+        "strategy": "balanced",
+        "fixed_coverage_target": 0.86,
+        "total_cluster_cost_usd": 314225647.11,
+        "paid_idle_waste_usd": 11469377.69,
+        "spot_burst_premium_usd": 42592526.97,
+        "asymmetric_cfe_usd": 4333991.12,
+        "regret_vs_best_strategy_usd": 0.0,
+        "regret_vs_ex_post_optimal_usd": 81383790.04,
+        "evidence_class": "SIMULATED"
+      },
+      {
+        "strategy": "aggressive_fixed",
+        "fixed_coverage_target": 1.12,
+        "total_cluster_cost_usd": 314641325.51,
+        "paid_idle_waste_usd": 15607675.76,
+        "spot_burst_premium_usd": 32302257.2,
+        "asymmetric_cfe_usd": 4333991.12,
+        "regret_vs_best_strategy_usd": 415678.4,
+        "regret_vs_ex_post_optimal_usd": 81799468.44,
+        "evidence_class": "SIMULATED"
+      }
+    ],
+    "evidence_class": "SIMULATED"
+  },
+  "regret_surge": {
+    "horizon_weeks": 104,
+    "shocks": [
+      "inference_3x_surge"
+    ],
+    "seed": 42,
+    "best_strategy": "aggressive_fixed",
+    "ex_post_optimal_cost_usd": 253073585.15,
+    "strategies": [
+      {
+        "strategy": "conservative_base_spot",
+        "fixed_coverage_target": 0.68,
+        "total_cluster_cost_usd": 337056357.98,
+        "paid_idle_waste_usd": 9216095.85,
+        "spot_burst_premium_usd": 54503275.52,
+        "asymmetric_cfe_usd": 38766886.84,
+        "regret_vs_best_strategy_usd": 1727312.55,
+        "regret_vs_ex_post_optimal_usd": 83982772.83,
+        "evidence_class": "SIMULATED"
+      },
+      {
+        "strategy": "balanced",
+        "fixed_coverage_target": 0.86,
+        "total_cluster_cost_usd": 335981246.68,
+        "paid_idle_waste_usd": 11423601.15,
+        "spot_burst_premium_usd": 46236533.43,
+        "asymmetric_cfe_usd": 38766886.84,
+        "regret_vs_best_strategy_usd": 652201.25,
+        "regret_vs_ex_post_optimal_usd": 82907661.53,
+        "evidence_class": "SIMULATED"
+      },
+      {
+        "strategy": "aggressive_fixed",
+        "fixed_coverage_target": 1.12,
+        "total_cluster_cost_usd": 335329045.43,
+        "paid_idle_waste_usd": 14843842.2,
+        "spot_burst_premium_usd": 35596440.98,
+        "asymmetric_cfe_usd": 38766886.84,
+        "regret_vs_best_strategy_usd": 0.0,
+        "regret_vs_ex_post_optimal_usd": 82255460.28,
+        "evidence_class": "SIMULATED"
+      }
+    ],
+    "evidence_class": "SIMULATED"
+  },
+  "red_team_sample": {
+    "query": "What breaks if Q3 100MW tranche slips 90 days while agentic inference grows 40%?",
+    "parsed_parameters": {
+      "anchor_week": 39,
+      "slip_weeks": 13,
+      "growth_multiplier": 1.4,
+      "mentioned_mw": 100,
+      "presets_activated": [],
+      "vendor_delays": {
+        "tr-h200-exp-q3": 13,
+        "tr-mi355x-exp-q2": 6
+      },
+      "demand_shocks_count": 2
+    },
+    "binding_constraints": [
+      "sla_termination_triggered (2 tranche(s), $29,750,515.20 terminable)",
+      "spot_burst_premium_spike (+$3,083,462.94)",
+      "forecast_regime_shift (Tracking Signal=56.42)"
+    ],
+    "financial_delta_vs_baseline": {
+      "total_cluster_cost_delta_usd": 8219055.76,
+      "spot_burst_premium_delta_usd": 3083462.94,
+      "paid_idle_waste_delta_usd": -64373.31,
+      "asymmetric_cfe_delta_usd": 9097974.01
+    },
+    "triggered_termination_clauses": [
+      {
+        "tranche_id": "tr-h200-exp-q3",
+        "family": "nvidia_h200_nvl",
+        "current_week": 26,
+        "contracted_start_week": 26,
+        "observed_delay_weeks": 13,
+        "sla_termination_grace_weeks": 4,
+        "excess_delay_weeks": 9,
+        "remaining_contract_weeks": 79,
+        "terminable_capital_usd": 20407027.2,
+        "commitment_type": "fixed_take_or_pay",
+        "recommendation": "ISSUE_SLA_TERMINATION_OR_RENEGOTIATE",
+        "evidence_class": "SIMULATED"
+      },
+      {
+        "tranche_id": "tr-mi355x-exp-q2",
+        "family": "amd_mi355x_roce",
+        "current_week": 26,
+        "contracted_start_week": 20,
+        "observed_delay_weeks": 6,
+        "sla_termination_grace_weeks": 3,
+        "excess_delay_weeks": 3,
+        "remaining_contract_weeks": 79,
+        "terminable_capital_usd": 9343488.0,
+        "commitment_type": "fixed_take_or_pay",
+        "recommendation": "ISSUE_SLA_TERMINATION_OR_RENEGOTIATE",
+        "evidence_class": "SIMULATED"
+      }
+    ],
+    "lineage_trace": {
+      "baseline_root_hash": "5c2015f8b8b1bc589056c8205492d3b0f088a992524025ae211c2e03908f9f25",
+      "stressed_root_hash": "e6cf974aba0b211a3f89e08c292cfffa257b494d80d4d9a6e32cb0d881b4922c",
+      "stressed_node_count": 42,
+      "stressed_edge_count": 41
+    },
+    "evidence_class": "SIMULATED"
+  },
+  "datacenter_tco": {
+    "site_envelope": {
+      "site_id": "dc-liquid-100mw-a",
+      "gross_utility_power_mw": 100.0,
+      "pue": 1.25,
+      "critical_it_load_mw": 80.0,
+      "cooling_mode": "direct_liquid_120kw",
+      "max_rack_density_kw": 120.0,
+      "available_rack_slots": 1100,
+      "max_accelerators_by_it_load": 64000,
+      "max_accelerators_by_rack_space": 70400,
+      "effective_max_accelerators": 64000,
+      "racks_required_at_max": 1000,
+      "binding_physical_constraint": "it_load_mw",
+      "power_ready_week": 24,
+      "formulas": {
+        "critical_it_load_mw": "gross_utility_power_mw / pue",
+        "max_accelerators_by_it_load": "floor((critical_it_load_mw * 1000) / gpu_kw_per_accelerator)",
+        "max_accelerators_by_rack_space": "available_rack_slots * min(gpus_per_rack, floor(max_rack_density_kw / gpu_kw_per_accelerator))"
+      },
+      "evidence_class": "SIMULATED"
+    },
+    "financing_comparisons": [
+      {
+        "site_id": "dc-liquid-100mw-a",
+        "financing_name": "hyperscaler_ig_debt",
+        "installed_accelerators": 64000,
+        "gross_utility_power_mw": 100.0,
+        "critical_it_load_mw": 80.0,
+        "goodput_ratio": 0.6815,
+        "capex": {
+          "facility_capex_usd": 1408000000.0,
+          "it_silicon_fabric_capex_usd": 1632000000.0,
+          "total_capex_usd": 3040000000.0,
+          "total_capex_per_it_mw_usd": 38000000.0,
+          "debt_principal_usd": 1368000000.0,
+          "equity_required_usd": 1672000000.0,
+          "wacc_annual": 0.0782
+        },
+        "annual_tco": {
+          "power_opex_usd": 59568000.0,
+          "om_staffing_opex_usd": 63360000.0,
+          "gpu_depreciation_usd": 408000000.0,
+          "facility_depreciation_usd": 93866666.67,
+          "wacc_capital_charge_usd": 237728000.0,
+          "total_annual_tco_usd": 862522666.67
+        },
+        "unit_economics": {
+          "annual_raw_gpu_hours": 560640000.0,
+          "annual_useful_gpu_hours": 382081205.76,
+          "tco_per_raw_gpu_hour_usd": 1.5385,
+          "tco_per_useful_gpu_hour_usd": 2.2574,
+          "realized_revenue_per_useful_gpu_hour_usd": 3.6
+        },
+        "annual_pnl": {
+          "revenue_usd": 1375492340.74,
+          "cash_opex_usd": 122928000.0,
+          "ebitda_usd": 1252564340.74,
+          "ebitda_margin": 0.9106,
+          "ebit_usd": 750697674.07,
+          "interest_expense_usd": 73872000.0,
+          "pre_tax_net_income_usd": 676825674.07,
+          "dscr": 3.605,
+          "simple_payback_years": 2.43
+        },
+        "formula_ledger": {
+          "critical_it_load_mw": "gross_utility_power_mw / pue",
+          "total_capex_usd": "critical_it_load_mw * (facility_capex_per_mw + it_capex_per_mw)",
+          "annual_power_opex_usd": "gross_utility_power_mw * 1000 * 8760 * electricity_usd_per_kwh",
+          "annual_tco_usd": "cash_opex + gpu_depr_4yr + facility_depr_15yr + total_capex * wacc",
+          "tco_per_useful_gpu_hour_usd": "annual_tco_usd / (installed_accelerators * 8760 * goodput_ratio)",
+          "dscr": "ebitda / (debt_principal * cost_of_debt + debt_principal / debt_tenor_years)"
+        },
+        "sources": {
+          "shell_capex_usd_per_mw": {
+            "value": 11300000.0,
+            "source": "JLL 2026 Global Data Center Outlook (shell & core construction average)",
+            "source_locator": "JLL 2026 Global Data Center Outlook, Construction Cost Benchmark",
+            "as_of": "2026-01-15",
+            "evidence_class": "EXTERNAL"
+          },
+          "greenfield_all_in_no_chips_usd_per_mw": {
+            "value": 17600000.0,
+            "source": "Cushman & Wakefield Global Data Center Development Cost Guide (greenfield infrastructure)",
+            "source_locator": "Cushman & Wakefield Global Data Center Development Cost Guide (2025-2026)",
+            "as_of": "2025-11-01",
+            "evidence_class": "EXTERNAL"
+          },
+          "ai_fitout_loaded_usd_per_mw": {
+            "value": 35000000.0,
+            "sensitivity_range_usd_per_mw": [
+              30000000.0,
+              35000000.0,
+              40000000.0
+            ],
+            "source": "Modeling assumption for fully loaded liquid-cooled AI fit-out (no single survey source; sensitivity range $30M-$40M/MW)",
+            "source_locator": "assumption:sensitivity_30m_to_40m_per_mw",
+            "as_of": "2026-12-10",
+            "evidence_class": "ASSUMPTION"
+          },
+          "legacy_global_avg_pue": {
+            "value": 1.56,
+            "source": "Uptime Institute Global Data Center Survey (2024-2025 global average PUE)",
+            "source_locator": "Uptime Institute Annual Global Data Center Survey 2024-2025, PUE section",
+            "as_of": "2025-09-01",
+            "evidence_class": "EXTERNAL"
+          },
+          "ai_hyperscale_liquid_pue": {
+            "value": 1.25,
+            "source": "Uptime Institute Global Data Center Survey (purpose-built AI/hyperscale <=1.30 PUE)",
+            "source_locator": "Uptime Institute Annual Global Data Center Survey 2024-2025, Hyperscale PUE <=1.30",
+            "as_of": "2025-09-01",
+            "evidence_class": "EXTERNAL"
+          }
+        },
+        "evidence_class": "SIMULATED"
+      },
+      {
+        "site_id": "dc-liquid-100mw-a",
+        "financing_name": "neocloud_gpu_ddtl_spv",
+        "installed_accelerators": 64000,
+        "gross_utility_power_mw": 100.0,
+        "critical_it_load_mw": 80.0,
+        "goodput_ratio": 0.6815,
+        "capex": {
+          "facility_capex_usd": 1408000000.0,
+          "it_silicon_fabric_capex_usd": 1632000000.0,
+          "total_capex_usd": 3040000000.0,
+          "total_capex_per_it_mw_usd": 38000000.0,
+          "debt_principal_usd": 2128000000.0,
+          "equity_required_usd": 912000000.0,
+          "wacc_annual": 0.1251
+        },
+        "annual_tco": {
+          "power_opex_usd": 59568000.0,
+          "om_staffing_opex_usd": 63360000.0,
+          "gpu_depreciation_usd": 408000000.0,
+          "facility_depreciation_usd": 93866666.67,
+          "wacc_capital_charge_usd": 380304000.0,
+          "total_annual_tco_usd": 1005098666.67
+        },
+        "unit_economics": {
+          "annual_raw_gpu_hours": 560640000.0,
+          "annual_useful_gpu_hours": 382081205.76,
+          "tco_per_raw_gpu_hour_usd": 1.7928,
+          "tco_per_useful_gpu_hour_usd": 2.6306,
+          "realized_revenue_per_useful_gpu_hour_usd": 3.6
+        },
+        "annual_pnl": {
+          "revenue_usd": 1375492340.74,
+          "cash_opex_usd": 122928000.0,
+          "ebitda_usd": 1252564340.74,
+          "ebitda_margin": 0.9106,
+          "ebit_usd": 750697674.07,
+          "interest_expense_usd": 229824000.0,
+          "pre_tax_net_income_usd": 520873674.07,
+          "dscr": 1.911,
+          "simple_payback_years": 2.43
+        },
+        "formula_ledger": {
+          "critical_it_load_mw": "gross_utility_power_mw / pue",
+          "total_capex_usd": "critical_it_load_mw * (facility_capex_per_mw + it_capex_per_mw)",
+          "annual_power_opex_usd": "gross_utility_power_mw * 1000 * 8760 * electricity_usd_per_kwh",
+          "annual_tco_usd": "cash_opex + gpu_depr_4yr + facility_depr_15yr + total_capex * wacc",
+          "tco_per_useful_gpu_hour_usd": "annual_tco_usd / (installed_accelerators * 8760 * goodput_ratio)",
+          "dscr": "ebitda / (debt_principal * cost_of_debt + debt_principal / debt_tenor_years)"
+        },
+        "sources": {
+          "shell_capex_usd_per_mw": {
+            "value": 11300000.0,
+            "source": "JLL 2026 Global Data Center Outlook (shell & core construction average)",
+            "source_locator": "JLL 2026 Global Data Center Outlook, Construction Cost Benchmark",
+            "as_of": "2026-01-15",
+            "evidence_class": "EXTERNAL"
+          },
+          "greenfield_all_in_no_chips_usd_per_mw": {
+            "value": 17600000.0,
+            "source": "Cushman & Wakefield Global Data Center Development Cost Guide (greenfield infrastructure)",
+            "source_locator": "Cushman & Wakefield Global Data Center Development Cost Guide (2025-2026)",
+            "as_of": "2025-11-01",
+            "evidence_class": "EXTERNAL"
+          },
+          "ai_fitout_loaded_usd_per_mw": {
+            "value": 35000000.0,
+            "sensitivity_range_usd_per_mw": [
+              30000000.0,
+              35000000.0,
+              40000000.0
+            ],
+            "source": "Modeling assumption for fully loaded liquid-cooled AI fit-out (no single survey source; sensitivity range $30M-$40M/MW)",
+            "source_locator": "assumption:sensitivity_30m_to_40m_per_mw",
+            "as_of": "2026-12-10",
+            "evidence_class": "ASSUMPTION"
+          },
+          "legacy_global_avg_pue": {
+            "value": 1.56,
+            "source": "Uptime Institute Global Data Center Survey (2024-2025 global average PUE)",
+            "source_locator": "Uptime Institute Annual Global Data Center Survey 2024-2025, PUE section",
+            "as_of": "2025-09-01",
+            "evidence_class": "EXTERNAL"
+          },
+          "ai_hyperscale_liquid_pue": {
+            "value": 1.25,
+            "source": "Uptime Institute Global Data Center Survey (purpose-built AI/hyperscale <=1.30 PUE)",
+            "source_locator": "Uptime Institute Annual Global Data Center Survey 2024-2025, Hyperscale PUE <=1.30",
+            "as_of": "2025-09-01",
+            "evidence_class": "EXTERNAL"
+          }
+        },
+        "evidence_class": "SIMULATED"
+      },
+      {
+        "site_id": "dc-liquid-100mw-a",
+        "financing_name": "distributed_federated_coop",
+        "installed_accelerators": 64000,
+        "gross_utility_power_mw": 100.0,
+        "critical_it_load_mw": 80.0,
+        "goodput_ratio": 0.6815,
+        "capex": {
+          "facility_capex_usd": 1408000000.0,
+          "it_silicon_fabric_capex_usd": 1632000000.0,
+          "total_capex_usd": 3040000000.0,
+          "total_capex_per_it_mw_usd": 38000000.0,
+          "debt_principal_usd": 1672000000.0,
+          "equity_required_usd": 1368000000.0,
+          "wacc_annual": 0.0992
+        },
+        "annual_tco": {
+          "power_opex_usd": 59568000.0,
+          "om_staffing_opex_usd": 63360000.0,
+          "gpu_depreciation_usd": 408000000.0,
+          "facility_depreciation_usd": 93866666.67,
+          "wacc_capital_charge_usd": 301416000.0,
+          "total_annual_tco_usd": 926210666.67
+        },
+        "unit_economics": {
+          "annual_raw_gpu_hours": 560640000.0,
+          "annual_useful_gpu_hours": 382081205.76,
+          "tco_per_raw_gpu_hour_usd": 1.6521,
+          "tco_per_useful_gpu_hour_usd": 2.4241,
+          "realized_revenue_per_useful_gpu_hour_usd": 3.6
+        },
+        "annual_pnl": {
+          "revenue_usd": 1375492340.74,
+          "cash_opex_usd": 122928000.0,
+          "ebitda_usd": 1252564340.74,
+          "ebitda_margin": 0.9106,
+          "ebit_usd": 750697674.07,
+          "interest_expense_usd": 130416000.0,
+          "pre_tax_net_income_usd": 620281674.07,
+          "dscr": 2.695,
+          "simple_payback_years": 2.43
+        },
+        "formula_ledger": {
+          "critical_it_load_mw": "gross_utility_power_mw / pue",
+          "total_capex_usd": "critical_it_load_mw * (facility_capex_per_mw + it_capex_per_mw)",
+          "annual_power_opex_usd": "gross_utility_power_mw * 1000 * 8760 * electricity_usd_per_kwh",
+          "annual_tco_usd": "cash_opex + gpu_depr_4yr + facility_depr_15yr + total_capex * wacc",
+          "tco_per_useful_gpu_hour_usd": "annual_tco_usd / (installed_accelerators * 8760 * goodput_ratio)",
+          "dscr": "ebitda / (debt_principal * cost_of_debt + debt_principal / debt_tenor_years)"
+        },
+        "sources": {
+          "shell_capex_usd_per_mw": {
+            "value": 11300000.0,
+            "source": "JLL 2026 Global Data Center Outlook (shell & core construction average)",
+            "source_locator": "JLL 2026 Global Data Center Outlook, Construction Cost Benchmark",
+            "as_of": "2026-01-15",
+            "evidence_class": "EXTERNAL"
+          },
+          "greenfield_all_in_no_chips_usd_per_mw": {
+            "value": 17600000.0,
+            "source": "Cushman & Wakefield Global Data Center Development Cost Guide (greenfield infrastructure)",
+            "source_locator": "Cushman & Wakefield Global Data Center Development Cost Guide (2025-2026)",
+            "as_of": "2025-11-01",
+            "evidence_class": "EXTERNAL"
+          },
+          "ai_fitout_loaded_usd_per_mw": {
+            "value": 35000000.0,
+            "sensitivity_range_usd_per_mw": [
+              30000000.0,
+              35000000.0,
+              40000000.0
+            ],
+            "source": "Modeling assumption for fully loaded liquid-cooled AI fit-out (no single survey source; sensitivity range $30M-$40M/MW)",
+            "source_locator": "assumption:sensitivity_30m_to_40m_per_mw",
+            "as_of": "2026-12-10",
+            "evidence_class": "ASSUMPTION"
+          },
+          "legacy_global_avg_pue": {
+            "value": 1.56,
+            "source": "Uptime Institute Global Data Center Survey (2024-2025 global average PUE)",
+            "source_locator": "Uptime Institute Annual Global Data Center Survey 2024-2025, PUE section",
+            "as_of": "2025-09-01",
+            "evidence_class": "EXTERNAL"
+          },
+          "ai_hyperscale_liquid_pue": {
+            "value": 1.25,
+            "source": "Uptime Institute Global Data Center Survey (purpose-built AI/hyperscale <=1.30 PUE)",
+            "source_locator": "Uptime Institute Annual Global Data Center Survey 2024-2025, Hyperscale PUE <=1.30",
+            "as_of": "2025-09-01",
+            "evidence_class": "EXTERNAL"
+          }
+        },
+        "evidence_class": "SIMULATED"
+      }
+    ],
+    "k_model_alignment_baseline": {
+      "site_id": "dc-liquid-100mw-a",
+      "effective_it_load_mw": 80.0,
+      "effective_ready_week": 24,
+      "milestones_total": 3,
+      "milestones_on_time": 3,
+      "on_time_delivery_rate": 1.0,
+      "total_revenue_delayed_usd": 0.0,
+      "milestones": [
+        {
+          "model_id": "model_k1_foundation_v1",
+          "target_start_week": 24,
+          "actual_ready_week": 24,
+          "schedule_slip_weeks": 0,
+          "compute_stretch_weeks": 0,
+          "total_ga_slip_weeks": 0,
+          "it_load_shortfall_mw": 0.0,
+          "rack_shortfall": 0,
+          "accelerator_shortfall": 0,
+          "on_time": true,
+          "revenue_delayed_usd": 0.0,
+          "evidence_class": "SIMULATED"
+        },
+        {
+          "model_id": "model_k2_reasoning_v2",
+          "target_start_week": 36,
+          "actual_ready_week": 24,
+          "schedule_slip_weeks": 0,
+          "compute_stretch_weeks": 0,
+          "total_ga_slip_weeks": 0,
+          "it_load_shortfall_mw": 0.0,
+          "rack_shortfall": 0,
+          "accelerator_shortfall": 0,
+          "on_time": true,
+          "revenue_delayed_usd": 0.0,
+          "evidence_class": "SIMULATED"
+        },
+        {
+          "model_id": "model_k3_agentic_frontier",
+          "target_start_week": 48,
+          "actual_ready_week": 24,
+          "schedule_slip_weeks": 0,
+          "compute_stretch_weeks": 0,
+          "total_ga_slip_weeks": 0,
+          "it_load_shortfall_mw": 0.0,
+          "rack_shortfall": 0,
+          "accelerator_shortfall": 0,
+          "on_time": true,
+          "revenue_delayed_usd": 0.0,
+          "evidence_class": "SIMULATED"
+        }
+      ],
+      "evidence_class": "SIMULATED"
+    },
+    "k_model_alignment_13wk_slip_15pct_derate": {
+      "site_id": "dc-liquid-100mw-a",
+      "effective_it_load_mw": 68.0,
+      "effective_ready_week": 37,
+      "milestones_total": 3,
+      "milestones_on_time": 0,
+      "on_time_delivery_rate": 0.0,
+      "total_revenue_delayed_usd": 82700000.0,
+      "milestones": [
+        {
+          "model_id": "model_k1_foundation_v1",
+          "target_start_week": 24,
+          "actual_ready_week": 37,
+          "schedule_slip_weeks": 13,
+          "compute_stretch_weeks": 0,
+          "total_ga_slip_weeks": 13,
+          "it_load_shortfall_mw": 0.0,
+          "rack_shortfall": 0,
+          "accelerator_shortfall": 0,
+          "on_time": false,
+          "revenue_delayed_usd": 45500000.0,
+          "evidence_class": "SIMULATED"
+        },
+        {
+          "model_id": "model_k2_reasoning_v2",
+          "target_start_week": 36,
+          "actual_ready_week": 37,
+          "schedule_slip_weeks": 1,
+          "compute_stretch_weeks": 0,
+          "total_ga_slip_weeks": 1,
+          "it_load_shortfall_mw": 0.0,
+          "rack_shortfall": 0,
+          "accelerator_shortfall": 0,
+          "on_time": false,
+          "revenue_delayed_usd": 5200000.0,
+          "evidence_class": "SIMULATED"
+        },
+        {
+          "model_id": "model_k3_agentic_frontier",
+          "target_start_week": 48,
+          "actual_ready_week": 37,
+          "schedule_slip_weeks": 0,
+          "compute_stretch_weeks": 4,
+          "total_ga_slip_weeks": 4,
+          "it_load_shortfall_mw": 8.8,
+          "rack_shortfall": 0,
+          "accelerator_shortfall": 7040,
+          "on_time": false,
+          "revenue_delayed_usd": 32000000.0,
+          "evidence_class": "SIMULATED"
+        }
+      ],
+      "evidence_class": "SIMULATED"
+    },
+    "evidence_class": "SIMULATED"
+  },
+  "empirical_benchmarks": {
+    "external_benchmarks": [
+      {
+        "benchmark_id": "meta_llama3_405b_2024",
+        "title": "Meta Llama 3 405B Pre-Training Cluster (16,384 H100 GPUs)",
+        "source_citation": "Dubey et al., 'The Llama 3 Herd of Models', arXiv:2407.21783",
+        "publication_date": "2024-07-23",
+        "cluster_gpus": {
+          "value": 16384,
+          "source_locator": "arXiv:2407.21783 \u00a73.3.2",
+          "quote": "16K H100 GPUs",
+          "evidence_class": "EXTERNAL"
+        },
+        "observation_window": {
+          "value": "54 days",
+          "source_locator": "arXiv:2407.21783 \u00a73.3.2",
+          "quote": "54-day snapshot of pre-training",
+          "evidence_class": "EXTERNAL"
+        },
+        "unexpected_interruptions": {
+          "value": 419,
+          "source_locator": "arXiv:2407.21783 \u00a73.3.2, Table 4",
+          "quote": "419 unexpected interruptions",
+          "evidence_class": "EXTERNAL"
+        },
+        "mtbf_hours": {
+          "value": null,
+          "source_locator": "arXiv:2407.21783 \u00a73.3.2 (MTBF not explicitly stated; see derived_metrics)",
+          "quote": "",
+          "evidence_class": "EXTERNAL"
+        },
+        "effective_training_time": {
+          "value": ">90%",
+          "source_locator": "arXiv:2407.21783 \u00a73.3.2",
+          "quote": "effective training time of over 90%",
+          "evidence_class": "EXTERNAL"
+        },
+        "reported_mfu": {
+          "value": "38-43%",
+          "source_locator": "arXiv:2407.21783 \u00a73.3.2",
+          "quote": "38-43% BF16 MFU",
+          "evidence_class": "EXTERNAL"
+        },
+        "key_failure_driver": {
+          "value": "30.1% GPU/NVLink + 17.2% HBM3; 3 of 419 required manual intervention",
+          "source_locator": "arXiv:2407.21783 \u00a73.3.2, Table 4",
+          "quote": "only 3 of these interruptions required significant manual intervention",
+          "evidence_class": "EXTERNAL"
+        },
+        "additional_stated_fields": {},
+        "derived_metrics": {
+          "mean_hours_between_unexpected_interruptions": {
+            "value": 3.09,
+            "formula": "(54 days * 24 hours/day) / 419 unexpected interruptions",
+            "evidence_class": "derived"
+          }
+        },
+        "evidence_class": "EXTERNAL"
+      },
+      {
+        "benchmark_id": "bytedance_megascale_2024",
+        "title": "ByteDance MegaScale Production LLM Training (12,288 GPUs)",
+        "source_citation": "Jiang et al., 'MegaScale: Scaling Large Language Model Training to More Than 10,000 GPUs', USENIX NSDI 2024 (arXiv:2402.15627)",
+        "publication_date": "2024-02-23",
+        "cluster_gpus": {
+          "value": 12288,
+          "source_locator": "arXiv:2402.15627 Abstract, Table 2",
+          "quote": "training a 175B LLM model on 12,288 GPUs",
+          "evidence_class": "EXTERNAL"
+        },
+        "observation_window": {
+          "value": "several weeks",
+          "source_locator": "arXiv:2402.15627 \u00a76.2",
+          "quote": "over several weeks",
+          "evidence_class": "EXTERNAL"
+        },
+        "unexpected_interruptions": {
+          "value": ">100",
+          "source_locator": "arXiv:2402.15627 \u00a76.2",
+          "quote": "training restarts over 100 times",
+          "evidence_class": "EXTERNAL"
+        },
+        "mtbf_hours": {
+          "value": null,
+          "source_locator": "arXiv:2402.15627 (MTBF not stated in paper)",
+          "quote": "",
+          "evidence_class": "EXTERNAL"
+        },
+        "effective_training_time": {
+          "value": ">90%",
+          "source_locator": "arXiv:2402.15627 \u00a76.3",
+          "quote": "over 90% effective training time rate",
+          "evidence_class": "EXTERNAL"
+        },
+        "reported_mfu": {
+          "value": "55.2% (1.34x over Megatron-LM 41.2%)",
+          "source_locator": "arXiv:2402.15627 Abstract, Table 2",
+          "quote": "55.2% MFU, improving MFU by 1.34x over Megatron-LM",
+          "evidence_class": "EXTERNAL"
+        },
+        "key_failure_driver": {
+          "value": "3D-parallel comm overlap, operator fusion, heartbeat daemons & auto-eviction",
+          "source_locator": "arXiv:2402.15627 \u00a73, \u00a75",
+          "quote": "automated fault recovery with heartbeat monitoring",
+          "evidence_class": "EXTERNAL"
+        },
+        "additional_stated_fields": {},
+        "derived_metrics": {},
+        "evidence_class": "EXTERNAL"
+      },
+      {
+        "benchmark_id": "internlm_acme_2024",
+        "title": "Acme / InternLM Dedicated LLM Datacenter Trace (Seren + Kalos, 4,704 A100 GPUs)",
+        "source_citation": "Hu et al., 'Characterization of Large Language Model Development in the Datacenter', USENIX NSDI 2024 (arXiv:2403.07648)",
+        "publication_date": "2024-03-12",
+        "cluster_gpus": {
+          "value": 4704,
+          "source_locator": "arXiv:2403.07648 \u00a71, \u00a72.2, Table 2",
+          "quote": "Seren (2,288) + Kalos (2,416) = 4,704 A100 GPUs",
+          "evidence_class": "EXTERNAL"
+        },
+        "observation_window": {
+          "value": "March to August 2023 (six months)",
+          "source_locator": "arXiv:2403.07648 \u00a71, \u00a72.3",
+          "quote": "six-month period from March to August 2023",
+          "evidence_class": "EXTERNAL"
+        },
+        "unexpected_interruptions": {
+          "value": null,
+          "source_locator": "arXiv:2403.07648 Table 3 (per-category failure counts only; no trace-wide total)",
+          "quote": "",
+          "evidence_class": "EXTERNAL"
+        },
+        "mtbf_hours": {
+          "value": null,
+          "source_locator": "arXiv:2403.07648 (MTBF not stated in paper)",
+          "quote": "",
+          "evidence_class": "EXTERNAL"
+        },
+        "effective_training_time": {
+          "value": null,
+          "source_locator": "arXiv:2403.07648 (effective training percentage not stated in paper)",
+          "quote": "",
+          "evidence_class": "EXTERNAL"
+        },
+        "reported_mfu": {
+          "value": null,
+          "source_locator": "arXiv:2403.07648 \u00a73.3 (MFU not stated; reports ~40% median SM activity)",
+          "quote": "",
+          "evidence_class": "EXTERNAL"
+        },
+        "key_failure_driver": {
+          "value": "~40% of jobs fail; infrastructure failures account for >82% of failed GPU time",
+          "source_locator": "arXiv:2403.07648 \u00a73.1, \u00a75.2, Table 3",
+          "quote": "infrastructure failures take over 82% of GPU time",
+          "evidence_class": "EXTERNAL"
+        },
+        "additional_stated_fields": {
+          "median_sm_activity": {
+            "value": "~40%",
+            "source_locator": "arXiv:2403.07648 \u00a73.3",
+            "quote": "median SM activity around 40%",
+            "evidence_class": "EXTERNAL"
+          },
+          "job_failure_rate": {
+            "value": "~40%",
+            "source_locator": "arXiv:2403.07648 \u00a73.1",
+            "quote": "around 40% of jobs fail",
+            "evidence_class": "EXTERNAL"
+          },
+          "infra_failure_gpu_time_share": {
+            "value": ">82%",
+            "source_locator": "arXiv:2403.07648 \u00a75.2",
+            "quote": "infrastructure failures account for over 82% of GPU time",
+            "evidence_class": "EXTERNAL"
+          }
+        },
+        "derived_metrics": {},
+        "evidence_class": "EXTERNAL"
+      }
+    ],
+    "llama3_fault_storm_replay": {
+      "cluster_gpus": 16384,
+      "derived_mean_hours_between_interruptions": 3.09,
+      "derived_formula": "(54 days * 24 hours/day) / 419 unexpected interruptions",
+      "derived_evidence_class": "derived",
+      "manual_recovery_availability": 0.8047,
+      "automated_isolation_availability": 0.9738,
+      "availability_gain_pp": 16.92,
+      "evidence_class": "SIMULATED"
+    },
+    "baseline_unit_economics": {
+      "annual_raw_gpu_hours": 560640000.0,
+      "annual_useful_gpu_hours": 382081205.76,
+      "tco_per_raw_gpu_hour_usd": 1.7928,
+      "tco_per_useful_gpu_hour_usd": 2.6306,
+      "realized_revenue_per_useful_gpu_hour_usd": 3.6
+    },
+    "optimized_unit_economics": {
+      "annual_raw_gpu_hours": 560640000.0,
+      "annual_useful_gpu_hours": 471783605.76,
+      "tco_per_raw_gpu_hour_usd": 1.7928,
+      "tco_per_useful_gpu_hour_usd": 2.1304,
+      "realized_revenue_per_useful_gpu_hour_usd": 3.6
+    },
+    "tco_per_useful_hour_reduction_pct": 19.01,
+    "annual_ebitda_uplift_usd": 322928640.0,
+    "lever_progression": [
+      {
+        "lever_id": "automated_isolation_warm_spares",
+        "name": "Automated Host Isolation + Pre-Warmed Spare Pool",
+        "goodput_before": 0.6815,
+        "goodput_after": 0.7235,
+        "tco_per_useful_gpu_hour_usd": 2.4779,
+        "annual_ebitda_usd": 1337333108.74,
+        "dscr": 2.04,
+        "inspired_by": "Meta Llama 3 (arXiv:2407.21783 \u00a73.3.2: 3/419 manual) & MegaScale (arXiv:2402.15627 \u00a75)",
+        "is_pure_assumption": false,
+        "evidence_class": "SIMULATED"
+      },
+      {
+        "lever_id": "async_in_memory_checkpointing",
+        "name": "Asynchronous Tier-1 NVMe / In-Memory Checkpointing",
+        "goodput_before": 0.7235,
+        "goodput_after": 0.7515,
+        "tco_per_useful_gpu_hour_usd": 2.3856,
+        "annual_ebitda_usd": 1393845620.74,
+        "dscr": 2.127,
+        "inspired_by": "Acme/InternLM (arXiv:2403.07648 \u00a75.2) & MegaScale (arXiv:2402.15627 \u00a75.2)",
+        "is_pure_assumption": false,
+        "evidence_class": "SIMULATED"
+      },
+      {
+        "lever_id": "comm_compute_overlap_nonblocking_fabric",
+        "name": "3D-Parallel Comm/Compute Overlap + 1:1 Non-Blocking Fabric",
+        "goodput_before": 0.7515,
+        "goodput_after": 0.8065,
+        "tco_per_useful_gpu_hour_usd": 2.2229,
+        "annual_ebitda_usd": 1504852340.74,
+        "dscr": 2.296,
+        "inspired_by": "ByteDance MegaScale (arXiv:2402.15627 Table 2: 55.2% MFU, 1.34x over Megatron-LM 41.2%)",
+        "is_pure_assumption": false,
+        "evidence_class": "SIMULATED"
+      },
+      {
+        "lever_id": "contiguous_topology_binpacking_and_reclamation",
+        "name": "Contiguous Topology Bin-Packing + Reclamation Credit Backfill",
+        "goodput_before": 0.8065,
+        "goodput_after": 0.8415,
+        "tco_per_useful_gpu_hour_usd": 2.1304,
+        "annual_ebitda_usd": 1575492980.74,
+        "dscr": 2.404,
+        "inspired_by": "Pure SIMULATED modeling assumption (informed by decoupled eval scheduling in arXiv:2403.07648 \u00a75.3)",
+        "is_pure_assumption": true,
+        "evidence_class": "SIMULATED"
+      }
+    ],
+    "evidence_class": "SIMULATED"
+  },
+  "chaos_report": {
+    "total_experiments": 12,
+    "passed_experiments": 12,
+    "all_passed": true,
+    "experiments": [
+      {
+        "experiment_id": "chaos_01_unlimited_fabric",
+        "category": "fabric",
+        "description": "10M GPUs in single fabric",
+        "passed": true,
+        "observed_behavior": "Refused cleanly: Refusing non-coherent cluster claim: requested 1e+07 accelerators exceeds max_accelerators_per_fabric=32768 for 'nvidia_hgx_h200_sxm'.",
+        "evidence_class": "SIMULATED"
+      },
+      {
+        "experiment_id": "chaos_02_nan_firewall",
+        "category": "governance",
+        "description": "NaN P&L impact injection",
+        "passed": true,
+        "observed_behavior": "Blocked cleanly: PolicyFirewall refused non-finite 'pnl_impact_usd'=nan on proposal 'chaos-nan-1'.",
+        "evidence_class": "SIMULATED"
+      },
+      {
+        "experiment_id": "chaos_03_self_approval",
+        "category": "governance",
+        "description": "Agent self-approval attempt",
+        "passed": true,
+        "observed_behavior": "Blocked cleanly: PolicyFirewall blocked approve_proposal by 'ReclamationBroker' on 'chaos-self-approve': self-approval, agent identities, and non-allowlisted approvers are prohibited.",
+        "evidence_class": "SIMULATED"
+      },
+      {
+        "experiment_id": "chaos_04_frozen_mutation",
+        "category": "governance",
+        "description": "Direct caller-object mutation",
+        "passed": true,
+        "observed_behavior": "Blocked immutably: FrozenInstanceError",
+        "evidence_class": "SIMULATED"
+      },
+      {
+        "experiment_id": "chaos_05_conservation_tamper",
+        "category": "accounting",
+        "description": "Perturbed conservation bucket (+120)",
+        "passed": true,
+        "observed_behavior": "Rejected cleanly: Unknown family 'nvidia_hgx_h200_sxm'. Valid: ['nvidia_h200_nvl', 'tpu_v6e_ici', 'trainium3_neuron', 'amd_mi355x_roce'].",
+        "evidence_class": "SIMULATED"
+      },
+      {
+        "experiment_id": "chaos_06_temporal_leakage",
+        "category": "lineage",
+        "description": "Future-to-past DAG edge injection",
+        "passed": true,
+        "observed_behavior": "Caught cleanly: Temporal leakage detected: parent 'n_future' (week 20, type=occupancy) feeds future-violating child 'n_past' (week 10, type=forecast_version).",
+        "evidence_class": "SIMULATED"
+      },
+      {
+        "experiment_id": "chaos_07_sub_unity_pue",
+        "category": "datacenter",
+        "description": "Thermodynamically impossible PUE=0.85",
+        "passed": true,
+        "observed_behavior": "Refused cleanly: pue must be >= 1.0 (got 0.85)",
+        "evidence_class": "SIMULATED"
+      },
+      {
+        "experiment_id": "chaos_08_thermal_pue_curtailment",
+        "category": "datacenter",
+        "description": "Thermal PUE 1.25->1.65 + 30% IT load curtailment + 12-wk slip",
+        "passed": true,
+        "observed_behavior": "IT load fell 80.0MW->42.4MW; k-model delayed $144,000,000",
+        "evidence_class": "SIMULATED"
+      },
+      {
+        "experiment_id": "chaos_09_all_six_shocks_hurricane",
+        "category": "simulation",
+        "description": "All 6 shocks simultaneously over 104 weeks",
+        "passed": true,
+        "observed_behavior": "416/416 conservation records valid, audit chain intact, cost=$348.55M, goodput=67.00%",
+        "evidence_class": "SIMULATED"
+      },
+      {
+        "experiment_id": "chaos_10_hurricane_deterministic_replay",
+        "category": "simulation",
+        "description": "Byte-identical deterministic replay under 6-shock hurricane",
+        "passed": true,
+        "observed_behavior": "Root hash fa10af8026f79a63 matched exactly",
+        "evidence_class": "SIMULATED"
+      },
+      {
+        "experiment_id": "chaos_11_rack_space_binding",
+        "category": "datacenter",
+        "description": "Air-cooled 40kW rack-space ceiling binds before 80MW IT load",
+        "passed": true,
+        "observed_behavior": "Binding=rack_space_or_density (12,800 vs 64,000 by IT load)",
+        "evidence_class": "SIMULATED"
+      },
+      {
+        "experiment_id": "chaos_12_audit_chain_tamper",
+        "category": "governance",
+        "description": "SHA-256 hash-chained audit trail detects single-field tampering",
+        "passed": true,
+        "observed_behavior": "verify_chain() before=True, after_tamper=False",
+        "evidence_class": "SIMULATED"
+      }
+    ],
+    "evidence_class": "SIMULATED"
+  }
+}

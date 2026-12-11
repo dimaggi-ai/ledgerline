@@ -1,0 +1,1048 @@
+"""Coherent-cluster accelerator and fabric specifications for Ledgerline.
+
+Vendored from the DIMAGGI fabric-qualification/v1 schema.
+
+Capacity is counted strictly as coherent clusters, never as raw accelerator
+counts detached from scale-up, scale-out, and checkpoint storage fabrics.
+Every required fabric parameter carries dated provenance
+({"value": ..., "source": "...", "as_of": "YYYY-MM-DD"}), and all default
+catalog parameters are labeled SIMULATED until backed by measured cluster
+telemetry.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import math
+import re
+from dataclasses import asdict, dataclass, field
+from typing import Any, Mapping, Sequence
+
+FABRIC_QUALIFICATION_SCHEMA = "fabric-qualification/v1"
+PARAMETER_DATE_DEFAULT = "2026-12-10"
+_ISO_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+VALID_EVIDENCE_CLASSES = frozenset({"SIMULATED", "MEASURED", "PRODUCTION_QUALIFIED"})
+
+REQUIRED_PROVENANCE_PATHS: tuple[tuple[str, str], ...] = (
+    ("scale_up", "domain_size"),
+    ("scale_up", "bandwidth_gbps_per_accelerator_unidirectional"),
+    ("scale_out", "bandwidth_gbps_per_accelerator"),
+    ("scale_out", "oversubscription"),
+    ("scale_out", "max_accelerators_per_fabric"),
+)
+_INTEGER_FIELDS = frozenset({"domain_size", "max_accelerators_per_fabric"})
+
+
+class FabricValidationError(ValueError):
+    """Raised when a fabric cluster specification or claim fails fail-closed validation."""
+
+
+def _date_ok(value: Any) -> bool:
+    if not isinstance(value, str) or not _ISO_DATE_RE.match(value.strip()):
+        return False
+    try:
+        dt.date.fromisoformat(value.strip())
+        return True
+    except ValueError:
+        return False
+
+
+def _num_errors(path: str, value: Any) -> list[str]:
+    field_name = path.split(".")[-1]
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return [f"{path}: must be a number"]
+    if not math.isfinite(value):
+        return [f"{path}: must be finite"]
+    if field_name in _INTEGER_FIELDS and (value != int(value) or value < 1):
+        return [f"{path}: must be a positive integer"]
+    if field_name == "oversubscription":
+        return [] if value >= 1 else [f"{path}: must be >= 1 (1:N)"]
+    return [] if value > 0 else [f"{path}: must be > 0"]
+
+
+def validate_fabric_qualification_profile(doc: Any) -> list[str]:
+    """Validate a fabric-qualification/v1 profile document (vendored normative logic)."""
+    errors: list[str] = []
+    if (
+        not isinstance(doc, Mapping)
+        or doc.get("schema") != FABRIC_QUALIFICATION_SCHEMA
+        or doc.get("kind") != "profile"
+    ):
+        return [f"not a {FABRIC_QUALIFICATION_SCHEMA} profile"]
+    if not isinstance(doc.get("id"), str) or not doc["id"].strip():
+        errors.append("id: must be a non-empty string")
+    prov = doc.get("provenance")
+    if not isinstance(prov, Mapping):
+        return errors + ["provenance: missing"]
+    for section, field_name in REQUIRED_PROVENANCE_PATHS:
+        path = f"{section}.{field_name}"
+        block = doc.get(section)
+        if not isinstance(block, Mapping) or field_name not in block:
+            errors.append(f"{path}: missing")
+            continue
+        errors += _num_errors(path, block[field_name])
+        entry = prov.get(path)
+        if not isinstance(entry, Mapping):
+            errors.append(f"provenance[{path}]: missing")
+            continue
+        if not isinstance(entry.get("source"), str) or not entry["source"].strip():
+            errors.append(f"provenance[{path}].source: must be non-empty")
+        if not _date_ok(entry.get("as_of")):
+            errors.append(f"provenance[{path}].as_of: must be an ISO date")
+    storage = doc.get("storage")
+    if not isinstance(storage, Mapping) or "checkpoint_bandwidth_gbps_per_accelerator" not in storage:
+        errors.append(
+            "storage.checkpoint_bandwidth_gbps_per_accelerator: must be present "
+            "(a positive number, or null with a note)"
+        )
+    else:
+        bw = storage["checkpoint_bandwidth_gbps_per_accelerator"]
+        if bw is None:
+            note = storage.get("note")
+            if not isinstance(note, str) or not note.strip():
+                errors.append("storage: a null checkpoint bandwidth needs a non-empty note saying why")
+        else:
+            errors += _num_errors("storage.checkpoint_bandwidth_gbps_per_accelerator", bw)
+    fdoms = doc.get("failure_domains")
+    if (
+        not isinstance(fdoms, (list, tuple))
+        or not fdoms
+        or any(not isinstance(fd, str) or not fd.strip() for fd in fdoms)
+    ):
+        errors.append("failure_domains: must be a non-empty list of non-empty strings")
+    return errors
+
+
+def validate_fabric_qualification_claim(
+    doc: Any, profiles: Mapping[str, Mapping[str, Any]] | None = None
+) -> list[str]:
+    """Validate a fabric-qualification/v1 capacity claim document."""
+    if (
+        not isinstance(doc, Mapping)
+        or doc.get("schema") != FABRIC_QUALIFICATION_SCHEMA
+        or doc.get("kind") != "claim"
+    ):
+        return [f"not a {FABRIC_QUALIFICATION_SCHEMA} claim"]
+    errors: list[str] = []
+    acc = doc.get("accelerators")
+    if isinstance(acc, bool) or not isinstance(acc, int) or acc < 1:
+        errors.append("accelerators: must be a positive integer")
+    cap = doc.get("useful_capacity")
+    if not isinstance(cap, Mapping) or not isinstance(cap.get("unit"), str):
+        errors.append("useful_capacity: needs a value and a unit")
+    else:
+        v = cap.get("value")
+        if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v) or v < 0:
+            errors.append("useful_capacity.value: must be a finite number >= 0")
+    fabric = doc.get("fabric")
+    if fabric is None:
+        return errors + [
+            "fabric: missing; a capacity claim without a fabric counts accelerators, "
+            "not a coherent cluster"
+        ]
+    if isinstance(fabric, str):
+        profile = (profiles or {}).get(fabric)
+        if profile is None:
+            return errors + [f"fabric: profile {fabric!r} not found"]
+    elif isinstance(fabric, Mapping):
+        profile = fabric
+        perr = validate_fabric_qualification_profile(profile)
+        if perr:
+            return errors + [f"fabric (inline): {e}" for e in perr]
+    else:
+        return errors + ["fabric: must be a profile id or an inline profile"]
+    sites = doc.get("sites", 1)
+    if isinstance(sites, bool) or not isinstance(sites, int) or sites < 1:
+        errors.append("sites: must be a positive integer")
+    elif sites > 1 and doc.get("single_fabric", True):
+        errors.append(
+            "sites > 1: a multi-site inventory is not one fabric; "
+            "set single_fabric false and qualify each site"
+        )
+    if isinstance(acc, int) and not isinstance(acc, bool) and doc.get("single_fabric", True):
+        limit = profile.get("scale_out", {}).get("max_accelerators_per_fabric")
+        if isinstance(limit, int) and acc > limit:
+            errors.append(
+                f"accelerators {acc} exceed max_accelerators_per_fabric {limit}: "
+                "not one coherent cluster"
+            )
+    return errors
+
+
+def validate_fabric_qualification_document(
+    doc: Any, profiles: Mapping[str, Mapping[str, Any]] | None = None
+) -> list[str]:
+    """Dispatch validation for a fabric-qualification/v1 profile or claim document."""
+    kind = doc.get("kind") if isinstance(doc, Mapping) else None
+    if kind == "profile":
+        return validate_fabric_qualification_profile(doc)
+    if kind == "claim":
+        return validate_fabric_qualification_claim(doc, profiles)
+    return [f"kind must be 'profile' or 'claim' ({FABRIC_QUALIFICATION_SCHEMA})"]
+
+
+@dataclass(frozen=True)
+class DatedParameter:
+    """Single fabric parameter with dated provenance (value, source, as_of)."""
+
+    value: float | int
+    source: str
+    as_of: str
+    basis: str = "datasheet"
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "value": self.value,
+            "source": self.source,
+            "as_of": self.as_of,
+            "basis": self.basis,
+        }
+
+
+@dataclass(frozen=True)
+class ScaleUpDomain:
+    """Intra-domain high-bandwidth scale-up fabric (e.g., NVLink, ICI, NeuronLink, Infinity Fabric)."""
+
+    interconnect: str
+    domain_size: int
+    bandwidth_gbps_per_accelerator_unidirectional: float
+
+    @property
+    def bw_gbps(self) -> float:
+        """Backwards-compatible alias for unidirectional scale-up bandwidth (Gbps/accelerator)."""
+        return self.bandwidth_gbps_per_accelerator_unidirectional
+
+
+@dataclass(frozen=True)
+class ScaleOutNetwork:
+    """Inter-domain scale-out network fabric carrying collectives and parameter sync."""
+
+    fabric_type: str
+    bandwidth_gbps_per_accelerator: float
+    oversubscription: float
+    max_accelerators_per_fabric: int
+    topology: str
+    congestion_control: str
+    failure_domains: tuple[str, ...]
+
+    @property
+    def bw_gbps_per_accel(self) -> float:
+        return self.bandwidth_gbps_per_accelerator
+
+    @property
+    def oversubscription_ratio(self) -> float:
+        return self.oversubscription
+
+
+@dataclass(frozen=True)
+class FabricClusterSpec:
+    """Dated specification for a single coherent accelerator cluster fabric."""
+
+    family: str
+    display_name: str
+    parameter_date: str
+    single_coherent_fabric: bool
+    scale_up: ScaleUpDomain
+    scale_out: ScaleOutNetwork
+    checkpoint_storage_gbps_per_accel: float | None
+    power_kw_per_accel: float
+    base_goodput_factor: float
+    hourly_fixed_usd: float
+    hourly_spot_usd: float
+    provenance: dict[str, dict[str, Any]] = field(default_factory=dict)
+    checkpoint_storage_note: str = ""
+    evidence_class: str = "SIMULATED"
+    region_scope: str = "single_site_coherent"
+    is_single_coherent_site: bool = True
+    sites: tuple[str, ...] = ("site-a",)
+
+    @property
+    def max_accelerators_per_fabric(self) -> int:
+        return self.scale_out.max_accelerators_per_fabric
+
+    def to_fabric_qualification_profile(self) -> dict[str, Any]:
+        """Emit a fabric-qualification/v1 profile document for normative validation."""
+        storage: dict[str, Any] = {
+            "checkpoint_bandwidth_gbps_per_accelerator": self.checkpoint_storage_gbps_per_accel,
+        }
+        if self.checkpoint_storage_note:
+            storage["note"] = self.checkpoint_storage_note
+        return {
+            "schema": FABRIC_QUALIFICATION_SCHEMA,
+            "kind": "profile",
+            "id": self.family,
+            "evidence_class": self.evidence_class,
+            "scale_up": {
+                "technology": self.scale_up.interconnect,
+                "domain_size": self.scale_up.domain_size,
+                "bandwidth_gbps_per_accelerator_unidirectional": (
+                    self.scale_up.bandwidth_gbps_per_accelerator_unidirectional
+                ),
+            },
+            "scale_out": {
+                "technology": self.scale_out.fabric_type,
+                "bandwidth_gbps_per_accelerator": self.scale_out.bandwidth_gbps_per_accelerator,
+                "oversubscription": self.scale_out.oversubscription,
+                "topology": self.scale_out.topology,
+                "max_accelerators_per_fabric": self.scale_out.max_accelerators_per_fabric,
+            },
+            "storage": storage,
+            "failure_domains": list(self.scale_out.failure_domains),
+            "provenance": {k: dict(v) for k, v in self.provenance.items()},
+        }
+
+    def to_dict(self) -> dict[str, Any]:
+        """Serialize to a JSON-compatible dictionary."""
+        data = asdict(self)
+        data["schema"] = FABRIC_QUALIFICATION_SCHEMA
+        data["scale_out"]["failure_domains"] = list(self.scale_out.failure_domains)
+        data["sites"] = list(self.sites)
+        return data
+
+
+def _prov(value: float | int, source: str, as_of: str = PARAMETER_DATE_DEFAULT, basis: str = "datasheet") -> dict[str, Any]:
+    return {"value": value, "source": source, "as_of": as_of, "basis": basis}
+
+
+ACCELERATOR_FAMILIES: dict[str, FabricClusterSpec] = {
+    "nvidia_h200_nvl": FabricClusterSpec(
+        family="nvidia_h200_nvl",
+        display_name="NVIDIA H200 NVL PCIe Coherent Cluster (4-way NVLink Bridge)",
+        parameter_date=PARAMETER_DATE_DEFAULT,
+        single_coherent_fabric=True,
+        scale_up=ScaleUpDomain(
+            interconnect="NVLink4_4Way_Bridge",
+            domain_size=4,
+            bandwidth_gbps_per_accelerator_unidirectional=3600.0,
+        ),
+        scale_out=ScaleOutNetwork(
+            fabric_type="InfiniBand_NDR",
+            bandwidth_gbps_per_accelerator=400.0,
+            oversubscription=1.0,
+            max_accelerators_per_fabric=16384,
+            topology="rail_optimized_fat_tree",
+            congestion_control="IB_ECN_Adaptive_Routing",
+            failure_domains=(
+                "su_pod_1",
+                "su_pod_2",
+                "su_pod_3",
+                "su_pod_4",
+                "su_pod_5",
+                "su_pod_6",
+                "su_pod_7",
+                "su_pod_8",
+            ),
+        ),
+        checkpoint_storage_gbps_per_accel=32.0,
+        power_kw_per_accel=0.80,
+        base_goodput_factor=0.62,
+        hourly_fixed_usd=3.10,
+        hourly_spot_usd=4.65,
+        provenance={
+            "scale_up.domain_size": _prov(
+                4,
+                "NVIDIA H200 NVL PCIe Datasheet (up to 4-way NVLink bridge domain)",
+            ),
+            "scale_up.bandwidth_gbps_per_accelerator_unidirectional": _prov(
+                3600.0,
+                "NVIDIA H200 NVL PCIe Datasheet (900 GB/s bidirectional = 3,600 Gbps unidirectional per GPU)",
+            ),
+            "scale_out.bandwidth_gbps_per_accelerator": _prov(
+                400.0,
+                "NVIDIA Quantum-2 InfiniBand NDR 400 Gbps per GPU reference architecture",
+            ),
+            "scale_out.oversubscription": _prov(
+                1.0,
+                "Non-blocking 1:1 rail-optimized fat-tree reference design",
+                basis="reference_architecture",
+            ),
+            "scale_out.max_accelerators_per_fabric": _prov(
+                16384,
+                "2-tier/3-tier Quantum-2 NDR single-site coherent fabric ceiling",
+                basis="reference_architecture",
+            ),
+        },
+        evidence_class="SIMULATED",
+        region_scope="single_site_coherent",
+        is_single_coherent_site=True,
+        sites=("site-us-west-a",),
+    ),
+    "tpu_v6e_ici": FabricClusterSpec(
+        family="tpu_v6e_ici",
+        display_name="TPU v6e (Trillium) ICI/OCS Coherent Slice",
+        parameter_date=PARAMETER_DATE_DEFAULT,
+        single_coherent_fabric=True,
+        scale_up=ScaleUpDomain(
+            interconnect="TPU_ICI_OCS_2D_Torus",
+            domain_size=256,
+            bandwidth_gbps_per_accelerator_unidirectional=1600.0,
+        ),
+        scale_out=ScaleOutNetwork(
+            fabric_type="Optical_Circuit_Switch_DCN",
+            bandwidth_gbps_per_accelerator=200.0,
+            oversubscription=1.25,
+            max_accelerators_per_fabric=8192,
+            topology="2d_torus_ocs_dcn",
+            congestion_control="Swift_DCN_CC",
+            failure_domains=("pod_slice_1", "pod_slice_2", "pod_slice_3", "pod_slice_4"),
+        ),
+        checkpoint_storage_gbps_per_accel=24.0,
+        power_kw_per_accel=0.55,
+        base_goodput_factor=0.68,
+        hourly_fixed_usd=1.95,
+        hourly_spot_usd=2.90,
+        provenance={
+            "scale_up.domain_size": _prov(
+                256,
+                "Cloud TPU v6e (Trillium) documentation (256-chip single pod)",
+            ),
+            "scale_up.bandwidth_gbps_per_accelerator_unidirectional": _prov(
+                1600.0,
+                "Cloud TPU v6e ICI specification (3,200 Gbps bidirectional = 1,600 Gbps unidirectional)",
+            ),
+            "scale_out.bandwidth_gbps_per_accelerator": _prov(
+                200.0,
+                "Cloud Jupiter DCN multislice bandwidth per chip assumption",
+                basis="assumption",
+            ),
+            "scale_out.oversubscription": _prov(
+                1.25,
+                "Multislice DCN effective oversubscription modeling parameter",
+                basis="assumption",
+            ),
+            "scale_out.max_accelerators_per_fabric": _prov(
+                8192,
+                "Single-site multislice DCN coherent fabric ceiling (32 x 256-chip pods)",
+                basis="reference_architecture",
+            ),
+        },
+        evidence_class="SIMULATED",
+        region_scope="single_site_coherent",
+        is_single_coherent_site=True,
+        sites=("site-us-central-a",),
+    ),
+    "trainium3_neuron": FabricClusterSpec(
+        family="trainium3_neuron",
+        display_name="Trainium3 NeuronLink Coherent Cluster",
+        parameter_date=PARAMETER_DATE_DEFAULT,
+        single_coherent_fabric=True,
+        scale_up=ScaleUpDomain(
+            interconnect="NeuronLink_v3",
+            domain_size=64,
+            bandwidth_gbps_per_accelerator_unidirectional=2400.0,
+        ),
+        scale_out=ScaleOutNetwork(
+            fabric_type="EFA_v3_SRD",
+            bandwidth_gbps_per_accelerator=300.0,
+            oversubscription=1.2,
+            max_accelerators_per_fabric=16384,
+            topology="clos_srd_multipath",
+            congestion_control="SRD_Spraying",
+            failure_domains=(
+                "ultraserver_rack_1",
+                "ultraserver_rack_2",
+                "ultraserver_rack_3",
+                "ultraserver_rack_4",
+                "ultraserver_rack_5",
+                "ultraserver_rack_6",
+            ),
+        ),
+        checkpoint_storage_gbps_per_accel=20.0,
+        power_kw_per_accel=0.65,
+        base_goodput_factor=0.64,
+        hourly_fixed_usd=2.15,
+        hourly_spot_usd=3.20,
+        provenance={
+            "scale_up.domain_size": _prov(
+                64,
+                "AWS Trainium UltraServer 64-chip NeuronLink scale-up domain architecture",
+            ),
+            "scale_up.bandwidth_gbps_per_accelerator_unidirectional": _prov(
+                2400.0,
+                "NeuronLink v3 unidirectional scale-up bandwidth modeling parameter",
+                basis="assumption",
+            ),
+            "scale_out.bandwidth_gbps_per_accelerator": _prov(
+                300.0,
+                "AWS EFAv3 SRD per-accelerator scale-out bandwidth modeling parameter",
+                basis="assumption",
+            ),
+            "scale_out.oversubscription": _prov(
+                1.2,
+                "Clos SRD multipath effective oversubscription modeling parameter",
+                basis="assumption",
+            ),
+            "scale_out.max_accelerators_per_fabric": _prov(
+                16384,
+                "Single-AZ UltraCluster coherent fabric ceiling",
+                basis="reference_architecture",
+            ),
+        },
+        evidence_class="SIMULATED",
+        region_scope="single_site_coherent",
+        is_single_coherent_site=True,
+        sites=("site-us-east-a",),
+    ),
+    "amd_mi355x_roce": FabricClusterSpec(
+        family="amd_mi355x_roce",
+        display_name="AMD MI355X RoCEv2/UEC Coherent Cluster",
+        parameter_date=PARAMETER_DATE_DEFAULT,
+        single_coherent_fabric=True,
+        scale_up=ScaleUpDomain(
+            interconnect="InfinityFabric_8Way",
+            domain_size=8,
+            bandwidth_gbps_per_accelerator_unidirectional=3200.0,
+        ),
+        scale_out=ScaleOutNetwork(
+            fabric_type="RoCEv2_UEC_400G",
+            bandwidth_gbps_per_accelerator=400.0,
+            oversubscription=1.15,
+            max_accelerators_per_fabric=16384,
+            topology="leaf_spine_clos",
+            congestion_control="DCQCN_PFC_ECN",
+            failure_domains=(
+                "leaf_pod_1",
+                "leaf_pod_2",
+                "leaf_pod_3",
+                "leaf_pod_4",
+                "leaf_pod_5",
+                "leaf_pod_6",
+                "leaf_pod_7",
+                "leaf_pod_8",
+            ),
+        ),
+        checkpoint_storage_gbps_per_accel=28.0,
+        power_kw_per_accel=1.05,
+        base_goodput_factor=0.58,
+        hourly_fixed_usd=2.75,
+        hourly_spot_usd=4.10,
+        provenance={
+            "scale_up.domain_size": _prov(
+                8,
+                "AMD Instinct MI355X 8-GPU OAM baseboard Infinity Fabric domain",
+            ),
+            "scale_up.bandwidth_gbps_per_accelerator_unidirectional": _prov(
+                3200.0,
+                "AMD Instinct MI355X Infinity Fabric unidirectional bandwidth modeling parameter",
+                basis="assumption",
+            ),
+            "scale_out.bandwidth_gbps_per_accelerator": _prov(
+                400.0,
+                "400GbE RoCEv2 / Ultra Ethernet NIC per GPU reference design",
+            ),
+            "scale_out.oversubscription": _prov(
+                1.15,
+                "Leaf-spine Clos RoCEv2 oversubscription modeling parameter",
+                basis="assumption",
+            ),
+            "scale_out.max_accelerators_per_fabric": _prov(
+                16384,
+                "Single-site 400GbE leaf-spine coherent fabric ceiling",
+                basis="reference_architecture",
+            ),
+        },
+        evidence_class="SIMULATED",
+        region_scope="single_site_coherent",
+        is_single_coherent_site=True,
+        sites=("site-eu-west-a",),
+    ),
+}
+
+# Canonical HGX H200 SXM profile (8-way NVSwitch, 900 GB/s bidirectional = 3,600 Gbps unidirectional)
+NVIDIA_HGX_H200_SXM_SPEC = FabricClusterSpec(
+    family="nvidia_hgx_h200_sxm",
+    display_name="NVIDIA HGX H200 SXM Coherent Cluster (8-way NVSwitch)",
+    parameter_date=PARAMETER_DATE_DEFAULT,
+    single_coherent_fabric=True,
+    scale_up=ScaleUpDomain(
+        interconnect="NVLink4_NVSwitch",
+        domain_size=8,
+        bandwidth_gbps_per_accelerator_unidirectional=3600.0,
+    ),
+    scale_out=ScaleOutNetwork(
+        fabric_type="InfiniBand_NDR",
+        bandwidth_gbps_per_accelerator=400.0,
+        oversubscription=1.0,
+        max_accelerators_per_fabric=32768,
+        topology="rail_optimized_fat_tree",
+        congestion_control="IB_ECN_Adaptive_Routing",
+        failure_domains=(
+            "su_pod_1",
+            "su_pod_2",
+            "su_pod_3",
+            "su_pod_4",
+            "su_pod_5",
+            "su_pod_6",
+            "su_pod_7",
+            "su_pod_8",
+        ),
+    ),
+    checkpoint_storage_gbps_per_accel=32.0,
+    power_kw_per_accel=0.95,
+    base_goodput_factor=0.64,
+    hourly_fixed_usd=3.25,
+    hourly_spot_usd=4.85,
+    provenance={
+        "scale_up.domain_size": _prov(
+            8,
+            "NVIDIA HGX H200 SXM Datasheet (8-way NVSwitch domain)",
+        ),
+        "scale_up.bandwidth_gbps_per_accelerator_unidirectional": _prov(
+            3600.0,
+            "NVIDIA HGX H200 SXM Datasheet (900 GB/s bidirectional = 3,600 Gbps unidirectional per GPU)",
+        ),
+        "scale_out.bandwidth_gbps_per_accelerator": _prov(
+            400.0,
+            "NVIDIA Quantum-2 InfiniBand NDR 400 Gbps per GPU reference architecture",
+        ),
+        "scale_out.oversubscription": _prov(
+            1.0,
+            "Non-blocking 1:1 rail-optimized fat-tree reference design",
+            basis="reference_architecture",
+        ),
+        "scale_out.max_accelerators_per_fabric": _prov(
+            32768,
+            "NVIDIA DGX SuperPOD NDR single-site coherent fabric ceiling",
+            basis="reference_architecture",
+        ),
+    },
+    evidence_class="SIMULATED",
+    region_scope="single_site_coherent",
+    is_single_coherent_site=True,
+    sites=("site-us-west-a",),
+)
+
+EXTENDED_FABRIC_CATALOG: dict[str, FabricClusterSpec] = {
+    **ACCELERATOR_FAMILIES,
+    "nvidia_hgx_h200_sxm": NVIDIA_HGX_H200_SXM_SPEC,
+}
+
+FAMILY_NAMES: tuple[str, ...] = tuple(ACCELERATOR_FAMILIES.keys())
+
+
+def _require_non_empty_str(value: Any, field_name: str) -> str:
+    if not isinstance(value, str) or not value.strip():
+        raise FabricValidationError(f"Missing or empty string for '{field_name}'.")
+    return value.strip()
+
+
+def _require_finite_positive(value: Any, field_name: str, *, allow_zero: bool = False) -> float:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise FabricValidationError(
+            f"Field '{field_name}' must be a finite number, got {type(value).__name__}."
+        )
+    num = float(value)
+    if not math.isfinite(num):
+        raise FabricValidationError(f"Field '{field_name}' must be finite (got {value}).")
+    if allow_zero:
+        if num < 0.0:
+            raise FabricValidationError(f"Field '{field_name}' must be >= 0 (got {num}).")
+    else:
+        if num <= 0.0:
+            raise FabricValidationError(f"Field '{field_name}' must be > 0 (got {num}).")
+    return num
+
+
+def _require_positive_int(value: Any, field_name: str) -> int:
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise FabricValidationError(f"Field '{field_name}' must be a positive integer.")
+    if value < 1:
+        raise FabricValidationError(f"Field '{field_name}' must be >= 1 (got {value}).")
+    return value
+
+
+def _coerce_scale_up(raw: Any) -> ScaleUpDomain:
+    if isinstance(raw, ScaleUpDomain):
+        su = raw
+    elif isinstance(raw, Mapping):
+        if "interconnect" not in raw:
+            raise FabricValidationError("Missing scale_up parameter 'interconnect'.")
+        if "domain_size" not in raw:
+            raise FabricValidationError("Missing scale_up parameter 'domain_size'.")
+        bw_val = raw.get("bandwidth_gbps_per_accelerator_unidirectional", raw.get("bw_gbps"))
+        if bw_val is None:
+            raise FabricValidationError(
+                "Missing scale_up parameter 'bandwidth_gbps_per_accelerator_unidirectional'."
+            )
+        su = ScaleUpDomain(
+            interconnect=raw["interconnect"],
+            domain_size=raw["domain_size"],
+            bandwidth_gbps_per_accelerator_unidirectional=bw_val,
+        )
+    else:
+        raise FabricValidationError("Missing or invalid 'scale_up' specification.")
+
+    _require_non_empty_str(su.interconnect, "scale_up.interconnect")
+    _require_positive_int(su.domain_size, "scale_up.domain_size")
+    _require_finite_positive(
+        su.bandwidth_gbps_per_accelerator_unidirectional,
+        "scale_up.bandwidth_gbps_per_accelerator_unidirectional",
+    )
+    return su
+
+
+def _coerce_scale_out(raw: Any) -> ScaleOutNetwork:
+    if isinstance(raw, ScaleOutNetwork):
+        so = raw
+    elif isinstance(raw, Mapping):
+        bw_val = raw.get("bandwidth_gbps_per_accelerator", raw.get("bw_gbps_per_accel"))
+        oversub_val = raw.get("oversubscription", raw.get("oversubscription_ratio"))
+        max_acc = raw.get("max_accelerators_per_fabric")
+        for key, val in (
+            ("fabric_type", raw.get("fabric_type")),
+            ("bandwidth_gbps_per_accelerator", bw_val),
+            ("oversubscription", oversub_val),
+            ("max_accelerators_per_fabric", max_acc),
+            ("topology", raw.get("topology")),
+            ("congestion_control", raw.get("congestion_control")),
+            ("failure_domains", raw.get("failure_domains")),
+        ):
+            if val is None:
+                raise FabricValidationError(f"Missing scale_out parameter '{key}'.")
+        raw_fd = raw["failure_domains"]
+        if isinstance(raw_fd, (list, tuple)):
+            fdoms = tuple(str(x).strip() for x in raw_fd)
+        else:
+            raise FabricValidationError(
+                "scale_out.failure_domains must be a non-empty list/tuple of domain identifiers."
+            )
+        so = ScaleOutNetwork(
+            fabric_type=raw["fabric_type"],
+            bandwidth_gbps_per_accelerator=bw_val,
+            oversubscription=oversub_val,
+            max_accelerators_per_fabric=max_acc,
+            topology=raw["topology"],
+            congestion_control=raw["congestion_control"],
+            failure_domains=fdoms,
+        )
+    else:
+        raise FabricValidationError("Missing or invalid 'scale_out' specification.")
+
+    _require_non_empty_str(so.fabric_type, "scale_out.fabric_type")
+    _require_finite_positive(so.bandwidth_gbps_per_accelerator, "scale_out.bandwidth_gbps_per_accelerator")
+    oversub = _require_finite_positive(so.oversubscription, "scale_out.oversubscription")
+    if oversub < 1.0:
+        raise FabricValidationError(
+            f"Field 'scale_out.oversubscription' must be >= 1.0 (got {oversub})."
+        )
+    _require_positive_int(so.max_accelerators_per_fabric, "scale_out.max_accelerators_per_fabric")
+    _require_non_empty_str(so.topology, "scale_out.topology")
+    _require_non_empty_str(so.congestion_control, "scale_out.congestion_control")
+    if not so.failure_domains or any(not isinstance(d, str) or not d.strip() for d in so.failure_domains):
+        raise FabricValidationError(
+            "Field 'scale_out.failure_domains' must be a non-empty sequence of non-empty strings."
+        )
+    return so
+
+
+def validate_fabric_spec(spec: FabricClusterSpec | Mapping[str, Any]) -> FabricClusterSpec:
+    """Fail-closed validator for coherent-cluster fabric specifications.
+
+    Enforces the vendored DIMAGGI fabric-qualification/v1 contract:
+      - Per-parameter dated provenance ({value, source, as_of}) for all 5 required parameters
+      - NaN / Inf / negative / zero numeric inputs refused
+      - Multi-site claims (single_coherent_fabric=False, is_single_coherent_site=False,
+        or len(sites) > 1) refused
+      - storage.checkpoint_bandwidth_gbps_per_accelerator must be positive number OR None with note
+      - Non-empty failure_domains required
+    """
+    if isinstance(spec, FabricClusterSpec):
+        raw_map: Mapping[str, Any] = {
+            "family": spec.family,
+            "display_name": spec.display_name,
+            "parameter_date": spec.parameter_date,
+            "single_coherent_fabric": spec.single_coherent_fabric,
+            "is_single_coherent_site": spec.is_single_coherent_site,
+            "sites": spec.sites,
+            "scale_up": spec.scale_up,
+            "scale_out": spec.scale_out,
+            "checkpoint_storage_gbps_per_accel": spec.checkpoint_storage_gbps_per_accel,
+            "checkpoint_storage_note": spec.checkpoint_storage_note,
+            "power_kw_per_accel": spec.power_kw_per_accel,
+            "base_goodput_factor": spec.base_goodput_factor,
+            "hourly_fixed_usd": spec.hourly_fixed_usd,
+            "hourly_spot_usd": spec.hourly_spot_usd,
+            "provenance": spec.provenance,
+            "evidence_class": spec.evidence_class,
+            "region_scope": spec.region_scope,
+        }
+    elif isinstance(spec, Mapping):
+        raw_map = spec
+    else:
+        raise FabricValidationError(f"Expected FabricClusterSpec or mapping, got {type(spec).__name__}.")
+
+    required_top = (
+        "family",
+        "display_name",
+        "parameter_date",
+        "single_coherent_fabric",
+        "scale_up",
+        "scale_out",
+        "power_kw_per_accel",
+        "base_goodput_factor",
+        "hourly_fixed_usd",
+        "hourly_spot_usd",
+        "provenance",
+    )
+    for field_name in required_top:
+        if field_name not in raw_map or raw_map[field_name] is None:
+            raise FabricValidationError(f"Missing required fabric parameter '{field_name}'.")
+    if "checkpoint_storage_gbps_per_accel" not in raw_map:
+        raise FabricValidationError(
+            "Missing required fabric parameter 'checkpoint_storage_gbps_per_accel' "
+            "(must be positive number or None with checkpoint_storage_note)."
+        )
+
+    family = _require_non_empty_str(raw_map["family"], "family")
+    display_name = _require_non_empty_str(raw_map["display_name"], "display_name")
+    parameter_date = _require_non_empty_str(raw_map["parameter_date"], "parameter_date")
+    if not _date_ok(parameter_date):
+        raise FabricValidationError(
+            f"Undated or malformed 'parameter_date': expected YYYY-MM-DD, got '{parameter_date}'."
+        )
+
+    single_coherent = raw_map["single_coherent_fabric"]
+    if not isinstance(single_coherent, bool) or not single_coherent:
+        raise FabricValidationError(
+            "Refusing non-coherent capacity: 'single_coherent_fabric' must be True. "
+            "Regional or multi-site inventories are not one interconnected fabric."
+        )
+
+    is_single_site = raw_map.get("is_single_coherent_site", True)
+    if not isinstance(is_single_site, bool) or not is_single_site:
+        raise FabricValidationError(
+            "Refusing multi-site capacity: 'is_single_coherent_site' must be True."
+        )
+
+    raw_sites = raw_map.get("sites", ("site-a",))
+    if isinstance(raw_sites, int) and not isinstance(raw_sites, bool):
+        if raw_sites != 1:
+            raise FabricValidationError(
+                f"Refusing multi-site capacity: sites={raw_sites} (must be 1 coherent site)."
+            )
+        sites_tuple = ("site-a",)
+    elif isinstance(raw_sites, (list, tuple)):
+        if len(raw_sites) != 1 or not isinstance(raw_sites[0], str) or not raw_sites[0].strip():
+            raise FabricValidationError(
+                f"Refusing multi-site or empty site claim: sites={raw_sites!r} must contain exactly 1 site."
+            )
+        sites_tuple = (raw_sites[0].strip(),)
+    else:
+        raise FabricValidationError("Invalid 'sites' specification; must be a single site identifier.")
+
+    scale_up = _coerce_scale_up(raw_map["scale_up"])
+    scale_out = _coerce_scale_out(raw_map["scale_out"])
+
+    raw_ckpt = raw_map["checkpoint_storage_gbps_per_accel"]
+    ckpt_note = str(raw_map.get("checkpoint_storage_note", "") or "").strip()
+    if raw_ckpt is None:
+        if not ckpt_note:
+            raise FabricValidationError(
+                "checkpoint_storage_gbps_per_accel is null without an explicit 'checkpoint_storage_note'."
+            )
+        ckpt_gbps: float | None = None
+    else:
+        ckpt_gbps = _require_finite_positive(raw_ckpt, "checkpoint_storage_gbps_per_accel")
+
+    power_kw = _require_finite_positive(raw_map["power_kw_per_accel"], "power_kw_per_accel")
+    goodput = _require_finite_positive(raw_map["base_goodput_factor"], "base_goodput_factor")
+    if goodput > 1.0:
+        raise FabricValidationError(f"Field 'base_goodput_factor' must be <= 1.0 (got {goodput}).")
+    hourly_fixed = _require_finite_positive(raw_map["hourly_fixed_usd"], "hourly_fixed_usd")
+    hourly_spot = _require_finite_positive(raw_map["hourly_spot_usd"], "hourly_spot_usd")
+
+    raw_prov = raw_map["provenance"]
+    if not isinstance(raw_prov, Mapping):
+        raise FabricValidationError("Field 'provenance' must be a mapping of parameter paths to dated entries.")
+    provenance_copy: dict[str, dict[str, Any]] = {
+        str(k): dict(v) if isinstance(v, Mapping) else {} for k, v in raw_prov.items()
+    }
+
+    evidence_class = str(raw_map.get("evidence_class", "SIMULATED"))
+    if evidence_class not in VALID_EVIDENCE_CLASSES:
+        raise FabricValidationError(
+            f"Invalid 'evidence_class': '{evidence_class}'. Must be one of {sorted(VALID_EVIDENCE_CLASSES)}."
+        )
+    region_scope = _require_non_empty_str(
+        raw_map.get("region_scope", "single_site_coherent"), "region_scope"
+    )
+
+    validated = FabricClusterSpec(
+        family=family,
+        display_name=display_name,
+        parameter_date=parameter_date,
+        single_coherent_fabric=True,
+        scale_up=scale_up,
+        scale_out=scale_out,
+        checkpoint_storage_gbps_per_accel=ckpt_gbps,
+        checkpoint_storage_note=ckpt_note,
+        power_kw_per_accel=power_kw,
+        base_goodput_factor=goodput,
+        hourly_fixed_usd=hourly_fixed,
+        hourly_spot_usd=hourly_spot,
+        provenance=provenance_copy,
+        evidence_class=evidence_class,
+        region_scope=region_scope,
+        is_single_coherent_site=True,
+        sites=sites_tuple,
+    )
+
+    # Normative fabric-qualification/v1 profile check
+    profile_errors = validate_fabric_qualification_profile(validated.to_fabric_qualification_profile())
+    if profile_errors:
+        raise FabricValidationError(
+            "fabric-qualification/v1 validation failed: " + "; ".join(profile_errors)
+        )
+
+    return validated
+
+
+def get_fabric_spec(family: str) -> FabricClusterSpec:
+    """Return a validated built-in FabricClusterSpec by family name."""
+    if family not in EXTENDED_FABRIC_CATALOG:
+        raise FabricValidationError(
+            f"Unknown accelerator family '{family}'. Valid families: {list(EXTENDED_FABRIC_CATALOG.keys())}."
+        )
+    return validate_fabric_spec(EXTENDED_FABRIC_CATALOG[family])
+
+
+def effective_cluster_goodput(spec: FabricClusterSpec, accelerators: float) -> dict[str, float]:
+    """Report cluster-level useful capacity metrics alongside raw accelerator counts.
+
+    Refuses any count exceeding spec.scale_out.max_accelerators_per_fabric.
+    """
+    validated = validate_fabric_spec(spec)
+    raw = _require_finite_positive(accelerators, "accelerators", allow_zero=True)
+    if raw > validated.scale_out.max_accelerators_per_fabric:
+        raise FabricValidationError(
+            f"Refusing non-coherent cluster claim: requested {raw:g} accelerators exceeds "
+            f"max_accelerators_per_fabric={validated.scale_out.max_accelerators_per_fabric} "
+            f"for '{validated.family}'."
+        )
+    # Oversubscription degrades effective collective goodput above 1.0
+    oversub_penalty = 1.0 / (1.0 + 0.08 * (validated.scale_out.oversubscription - 1.0))
+    effective_goodput_factor = validated.base_goodput_factor * oversub_penalty
+    useful_accels = raw * effective_goodput_factor
+    ckpt_tbps = (
+        round((raw * validated.checkpoint_storage_gbps_per_accel) / 8000.0, 4)
+        if validated.checkpoint_storage_gbps_per_accel is not None
+        else 0.0
+    )
+    return {
+        "raw_accelerators": raw,
+        "max_accelerators_per_fabric": float(validated.scale_out.max_accelerators_per_fabric),
+        "effective_goodput_factor": round(effective_goodput_factor, 6),
+        "useful_accelerator_equivalents": round(useful_accels, 4),
+        "cost_per_useful_accel_hour_fixed_usd": round(
+            validated.hourly_fixed_usd / effective_goodput_factor, 4
+        ),
+        "cost_per_useful_accel_hour_spot_usd": round(
+            validated.hourly_spot_usd / effective_goodput_factor, 4
+        ),
+        "cluster_power_mw": round((raw * validated.power_kw_per_accel) / 1000.0, 4),
+        "checkpoint_bandwidth_tbps": ckpt_tbps,
+    }
+
+
+@dataclass(frozen=True)
+class FabricInstance:
+    """A single physically distinct coherent fabric (owned or spot/burst)."""
+
+    fabric_id: str
+    spec: FabricClusterSpec
+    installed_accelerators: float
+    is_spot_fabric: bool = False
+    site_id: str = "site-a"
+
+    def __post_init__(self) -> None:
+        _require_non_empty_str(self.fabric_id, "fabric_id")
+        _require_non_empty_str(self.site_id, "site_id")
+        validated = validate_fabric_spec(self.spec)
+        inst = _require_finite_positive(
+            self.installed_accelerators, "installed_accelerators", allow_zero=True
+        )
+        if inst > validated.scale_out.max_accelerators_per_fabric:
+            raise FabricValidationError(
+                f"FabricInstance '{self.fabric_id}' installed_accelerators={inst:g} exceeds "
+                f"max_accelerators_per_fabric={validated.scale_out.max_accelerators_per_fabric}."
+            )
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "fabric_id": self.fabric_id,
+            "family": self.spec.family,
+            "installed_accelerators": self.installed_accelerators,
+            "max_accelerators_per_fabric": self.spec.scale_out.max_accelerators_per_fabric,
+            "is_spot_fabric": self.is_spot_fabric,
+            "site_id": self.site_id,
+            "evidence_class": self.spec.evidence_class,
+        }
+
+
+class FabricInventory:
+    """Set of distinct coherent fabrics; never pools spot capacity into owned fabrics."""
+
+    def __init__(self, fabrics: Sequence[FabricInstance] = ()) -> None:
+        self._fabrics: dict[str, FabricInstance] = {}
+        for inst in fabrics:
+            self.add_fabric(inst)
+
+    def add_fabric(self, instance: FabricInstance) -> None:
+        if instance.fabric_id in self._fabrics:
+            raise FabricValidationError(f"Duplicate fabric_id '{instance.fabric_id}'.")
+        self._fabrics[instance.fabric_id] = instance
+
+    @property
+    def fabrics(self) -> tuple[FabricInstance, ...]:
+        return tuple(self._fabrics.values())
+
+    def owned_fabrics(self, family: str | None = None) -> list[FabricInstance]:
+        return [
+            f
+            for f in self._fabrics.values()
+            if not f.is_spot_fabric and (family is None or f.spec.family == family)
+        ]
+
+    def spot_fabrics(self, family: str | None = None) -> list[FabricInstance]:
+        return [
+            f
+            for f in self._fabrics.values()
+            if f.is_spot_fabric and (family is None or f.spec.family == family)
+        ]
+
+    def owned_installed(self, family: str) -> float:
+        """Total installed accelerators across owned fabrics only (never includes spot)."""
+        return sum(f.installed_accelerators for f in self.owned_fabrics(family))
+
+    def spot_installed(self, family: str) -> float:
+        """Total installed accelerators across separate spot/burst fabrics."""
+        return sum(f.installed_accelerators for f in self.spot_fabrics(family))
+
+    def validate_placement(
+        self,
+        fabric_id: str,
+        job_accelerators: float,
+        *,
+        requires_checkpoint_storage: bool = False,
+    ) -> FabricInstance:
+        """Validate that a job fits inside a single coherent fabric instance."""
+        if fabric_id not in self._fabrics:
+            raise FabricValidationError(f"Unknown fabric_id '{fabric_id}'.")
+        inst = self._fabrics[fabric_id]
+        req = _require_finite_positive(job_accelerators, "job_accelerators")
+        if req > inst.spec.scale_out.max_accelerators_per_fabric:
+            raise FabricValidationError(
+                f"Placement refused on '{fabric_id}': job requires {req:g} accelerators > "
+                f"max_accelerators_per_fabric={inst.spec.scale_out.max_accelerators_per_fabric}."
+            )
+        if req > inst.installed_accelerators:
+            raise FabricValidationError(
+                f"Placement refused on '{fabric_id}': job requires {req:g} accelerators > "
+                f"installed={inst.installed_accelerators:g}."
+            )
+        if requires_checkpoint_storage and inst.spec.checkpoint_storage_gbps_per_accel is None:
+            raise FabricValidationError(
+                f"Placement refused on '{fabric_id}': checkpoint-sensitive workload cannot run "
+                f"on fabric with null checkpoint storage bandwidth ({inst.spec.checkpoint_storage_note})."
+            )
+        return inst

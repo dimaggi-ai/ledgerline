@@ -1,0 +1,26 @@
+name: Ledgerline CI
+
+on:
+  pull_request:
+  push:
+    branches: ["main"]
+
+permissions:
+  contents: read
+
+jobs:
+  test-and-verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+      - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6
+        with:
+          python-version: "3.12"
+      - name: Install numpy
+        run: python3 -m pip install --no-cache-dir "numpy==2.0.2"
+      - name: Run Ledgerline invariant and simulation test suite
+        run: PYTHONPATH=src python3 -m unittest discover -s tests -v
+      - name: Verify CLI end-to-end replay and invariants
+        run: PYTHONPATH=src python3 -m ledgerline.cli verify-invariants
+      - name: Check web JS syntax
+        run: node --check web/app.js

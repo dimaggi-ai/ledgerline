@@ -1,0 +1,131 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ledgerline.dimaggi.ai/schemas/fabric_cluster.schema.json",
+  "title": "FabricClusterSpec",
+  "description": "Coherent-cluster accelerator and fabric specification with dated parameters.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "family",
+    "display_name",
+    "parameter_date",
+    "single_coherent_fabric",
+    "scale_up",
+    "scale_out",
+    "checkpoint_storage_gbps_per_accel",
+    "power_kw_per_accel",
+    "base_goodput_factor",
+    "hourly_fixed_usd",
+    "hourly_spot_usd",
+    "evidence_class"
+  ],
+  "properties": {
+    "family": {
+      "type": "string",
+      "enum": [
+        "nvidia_h200_nvl",
+        "tpu_v6e_ici",
+        "trainium3_neuron",
+        "amd_mi355x_roce"
+      ]
+    },
+    "display_name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "parameter_date": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+    },
+    "single_coherent_fabric": {
+      "type": "boolean",
+      "const": true
+    },
+    "region_scope": {
+      "type": "string",
+      "minLength": 1
+    },
+    "scale_up": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["interconnect", "domain_size", "bw_gbps"],
+      "properties": {
+        "interconnect": {
+          "type": "string",
+          "minLength": 1
+        },
+        "domain_size": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "bw_gbps": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      }
+    },
+    "scale_out": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "fabric_type",
+        "bw_gbps_per_accel",
+        "oversubscription_ratio",
+        "topology",
+        "congestion_control",
+        "failure_domains"
+      ],
+      "properties": {
+        "fabric_type": {
+          "type": "string",
+          "minLength": 1
+        },
+        "bw_gbps_per_accel": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "oversubscription_ratio": {
+          "type": "number",
+          "minimum": 1.0
+        },
+        "topology": {
+          "type": "string",
+          "minLength": 1
+        },
+        "congestion_control": {
+          "type": "string",
+          "minLength": 1
+        },
+        "failure_domains": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "checkpoint_storage_gbps_per_accel": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "power_kw_per_accel": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "base_goodput_factor": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "maximum": 1.0
+    },
+    "hourly_fixed_usd": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "hourly_spot_usd": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "evidence_class": {
+      "type": "string",
+      "enum": ["SIMULATED", "MEASURED", "PRODUCTION_QUALIFIED"]
+    }
+  }
+}
