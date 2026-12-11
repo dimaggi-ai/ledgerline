@@ -1,0 +1,103 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ledgerline.dimaggi.ai/schemas/agent_proposal.schema.json",
+  "title": "AgentProposal",
+  "description": "Policy-Firewall-governed AI-agentic capacity proposal with rollback plan and lineage references.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "proposal_id",
+    "agent_name",
+    "action_type",
+    "target_id",
+    "week",
+    "pnl_impact_usd",
+    "recovered_gpu_hours",
+    "confidence_low",
+    "confidence_high",
+    "rollback_plan",
+    "lineage_node_ids",
+    "requires_human_approval",
+    "status",
+    "evidence_class"
+  ],
+  "properties": {
+    "proposal_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "agent_name": {
+      "type": "string",
+      "enum": [
+        "VarianceDetectiveAgent",
+        "ReclamationBrokerAgent",
+        "OverbuildSentinelAgent",
+        "TrancheGatekeeperAgent"
+      ]
+    },
+    "action_type": {
+      "type": "string",
+      "enum": [
+        "update_forecast_parameter",
+        "reclaim_stale_quota",
+        "downsize_quota_and_backfill",
+        "flag_overbuild_cliff",
+        "trigger_sla_termination",
+        "tranche_gate_memo",
+        "rebalance_non_accel_envelope"
+      ]
+    },
+    "target_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "week": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "pnl_impact_usd": {
+      "type": "number"
+    },
+    "recovered_gpu_hours": {
+      "type": "number",
+      "minimum": 0
+    },
+    "confidence_low": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "confidence_high": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "rollback_plan": {
+      "type": "string",
+      "minLength": 1
+    },
+    "lineage_node_ids": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "requires_human_approval": {
+      "type": "boolean"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "proposed",
+        "pending_human_approval",
+        "approved",
+        "rejected"
+      ]
+    },
+    "rationale": {
+      "type": "string"
+    },
+    "evidence_class": {
+      "type": "string",
+      "enum": ["SIMULATED", "MEASURED", "PRODUCTION_QUALIFIED"]
+    }
+  }
+}

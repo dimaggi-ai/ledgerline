@@ -1,0 +1,577 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Ledgerline — Interactive coherent-cluster AI infrastructure capacity ledger, demand-to-delivery planner, reclamation governance, and counterfactual regret sandbox by DIMAGGI AI." />
+  <title>Ledgerline · Coherent-Cluster Capacity Ledger · DIMAGGI AI</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+
+  <header class="site-header" role="banner">
+    <div class="header-inner">
+      <div class="brand-lockup">
+        <img
+          src="assets/shared-mark-dark.svg"
+          alt="DIMAGGI AI star mark"
+          class="brand-mark brand-mark-dark"
+          width="38"
+          height="38"
+        />
+        <img
+          src="assets/shared-mark-light.svg"
+          alt="DIMAGGI AI star mark"
+          class="brand-mark brand-mark-light"
+          width="38"
+          height="38"
+        />
+        <div class="brand-title-group">
+          <div class="brand-title-row">
+            <h1 class="brand-title">Ledgerline</h1>
+            <span class="brand-org">DIMAGGI AI</span>
+          </div>
+          <p class="brand-subtitle">Coherent-Cluster Capacity, Fabric Qualification &amp; Governed Reclamation</p>
+        </div>
+      </div>
+
+      <div class="header-right">
+        <span class="evidence-badge" role="status" aria-label="Evidence status">
+          <span class="evidence-dot" aria-hidden="true"></span>
+          SIMULATED · Synthetic 24-Month Frontier AI Org Model (Not Production Telemetry)
+        </span>
+        <span id="data-source-pill" class="source-pill" title="Active data source">Engine: Initializing…</span>
+        <button
+          id="theme-toggle"
+          type="button"
+          class="theme-toggle"
+          aria-pressed="false"
+          aria-label="Toggle light and dark theme"
+        >
+          <span id="theme-toggle-icon" aria-hidden="true">☀</span>
+          <span id="theme-toggle-label">Light</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="tab-nav-wrap">
+      <nav class="tab-nav" role="tablist" aria-label="Ledgerline views">
+        <button
+          id="tab-demand"
+          class="tab-btn"
+          role="tab"
+          type="button"
+          aria-selected="true"
+          aria-controls="panel-demand"
+          data-tab="demand"
+        >
+          1. Demand-to-Delivery
+        </button>
+        <button
+          id="tab-allocation"
+          class="tab-btn"
+          role="tab"
+          type="button"
+          aria-selected="false"
+          aria-controls="panel-allocation"
+          data-tab="allocation"
+        >
+          2. Allocation &amp; Reclamation
+          <span id="badge-proposals" class="tab-badge" aria-label="Pending proposals">0</span>
+        </button>
+        <button
+          id="tab-radar"
+          class="tab-btn"
+          role="tab"
+          type="button"
+          aria-selected="false"
+          aria-controls="panel-radar"
+          data-tab="radar"
+        >
+          3. Overbuild &amp; Slippage Radar
+          <span id="badge-terminable" class="tab-badge alert" aria-label="Terminable tranches">0</span>
+        </button>
+        <button
+          id="tab-lineage"
+          class="tab-btn"
+          role="tab"
+          type="button"
+          aria-selected="false"
+          aria-controls="panel-lineage"
+          data-tab="lineage"
+        >
+          4. Lineage &amp; Audit Inspector
+          <span id="badge-audit" class="tab-badge" aria-label="Audit log entries">0</span>
+        </button>
+        <button
+          id="tab-sandbox"
+          class="tab-btn"
+          role="tab"
+          type="button"
+          aria-selected="false"
+          aria-controls="panel-sandbox"
+          data-tab="sandbox"
+        >
+          5. Scenario Sandbox &amp; Red-Teamer
+          <span id="badge-shocks" class="tab-badge" aria-label="Active shocks">0</span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main-content" class="main-shell" tabindex="-1">
+    <!-- Persistent Fabric Qualification & Active Scenario Strip -->
+    <div class="context-strip" aria-live="polite">
+      <div>
+        <strong>Coherent-Cluster Rule (Dated 2026-12-10):</strong>
+        Raw accelerators count as <em>Placeable</em> only inside a qualified scale-up, scale-out, and checkpoint-storage fabric. Unqualified inventory is explicitly flagged and excluded from usable goodput.
+      </div>
+      <div class="active-shocks-bar" id="active-shocks-bar">
+        <span class="shock-chip baseline">Baseline · 0 Shocks Active</span>
+      </div>
+    </div>
+
+    <!-- =================================================================== -->
+    <!-- TAB 1: DEMAND-TO-DELIVERY COMMAND VIEW                              -->
+    <!-- =================================================================== -->
+    <section
+      id="panel-demand"
+      class="tab-panel"
+      role="tabpanel"
+      aria-labelledby="tab-demand"
+    >
+      <div id="kpi-strip" class="kpi-grid" aria-label="Key performance indicators"></div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">24-Month (104-Week) Demand vs. Coherent-Cluster Supply Stack &amp; Live Occupancy</h2>
+            <p class="card-desc">
+              Unconstrained demand envelope (P10 / P50 / P90) against Installed Raw GPUs, Fabric-Qualified Placeable Cluster Capacity, and Productive Occupancy. Hover any week for exact breakdown.
+            </p>
+          </div>
+          <div class="pill-group" role="group" aria-label="Accelerator family filter" id="family-filter-group">
+            <button type="button" class="pill-btn active" data-family="ALL">All Families</button>
+            <button type="button" class="pill-btn" data-family="NVIDIA">NVIDIA</button>
+            <button type="button" class="pill-btn" data-family="TPU">TPU</button>
+            <button type="button" class="pill-btn" data-family="Trainium">Trainium</button>
+            <button type="button" class="pill-btn" data-family="AMD">AMD</button>
+          </div>
+        </div>
+
+        <div class="chart-wrap" id="demand-chart-wrap">
+          <div id="demand-chart-mount"></div>
+          <div id="demand-tooltip" class="chart-tooltip" role="tooltip" aria-hidden="true"></div>
+        </div>
+
+        <div class="chart-legend" aria-label="Chart legend">
+          <span class="legend-item">
+            <span class="legend-swatch band" style="background: var(--series-demand-band); border: 1px solid var(--series-demand);"></span>
+            P10–P90 Unconstrained Demand Band
+          </span>
+          <span class="legend-item">
+            <span class="legend-swatch" style="background: var(--series-demand);"></span>
+            P50 Unconstrained Demand
+          </span>
+          <span class="legend-item">
+            <span class="legend-swatch dashed" style="color: var(--series-supply);"></span>
+            Installed Raw Accelerators
+          </span>
+          <span class="legend-item">
+            <span class="legend-swatch" style="background: var(--series-placeable);"></span>
+            Fabric-Qualified Placeable Capacity
+          </span>
+          <span class="legend-item">
+            <span class="legend-swatch" style="background: var(--series-occupancy);"></span>
+            Live Productive Occupancy
+          </span>
+        </div>
+      </div>
+
+      <div class="split-grid">
+        <div class="card col-8">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">4-Family Coherent-Cluster Breakdown &amp; Fabric Qualification</h2>
+              <p class="card-desc">
+                Dated fabric parameters (2026-12-10 · SIMULATED). Multi-site inventory is never merged into a single fabric.
+              </p>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Accelerator Family</th>
+                  <th class="num">Installed Raw</th>
+                  <th class="num">Placeable (Qualified)</th>
+                  <th class="num">Productive</th>
+                  <th>Scale-Up &amp; Scale-Out Fabric</th>
+                  <th class="num">Goodput</th>
+                  <th class="num">$/Useful Hr</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody id="family-table-body"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card col-4">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Non-Accelerator Cost Drivers</h2>
+              <p class="card-desc">Monthly spend attribution &amp; checkpoint bottleneck share (24-month avg).</p>
+            </div>
+          </div>
+          <div id="non-accel-chart-mount" class="chart-wrap"></div>
+          <div id="non-accel-summary" class="kpi-sub" style="margin-top: 0.7rem;"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- TAB 2: MULTI-TEAM ALLOCATION & RECLAMATION BOARD                    -->
+    <!-- =================================================================== -->
+    <section
+      id="panel-allocation"
+      class="tab-panel"
+      role="tabpanel"
+      aria-labelledby="tab-allocation"
+      hidden
+    >
+      <div class="split-grid">
+        <div class="card col-7">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">6-Team Coherent-Cluster Quota &amp; Live Utilization</h2>
+              <p class="card-desc">Tracks allocated coherent slices, productive goodput, stale holds (&gt;14d idle), and off-ledger side-trade flags.</p>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Team</th>
+                  <th class="num">Quota (GPUs)</th>
+                  <th class="num">Live Used</th>
+                  <th class="num">Productive %</th>
+                  <th class="num">Stale Hold</th>
+                  <th>Side-Trade</th>
+                  <th>Health</th>
+                </tr>
+              </thead>
+              <tbody id="teams-table-body"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card col-5">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">12-Month Team Utilization Heatmap</h2>
+              <p class="card-desc">Monthly productive utilization (%) by team. Darker teal = high goodput; vermilion = chronic under-use.</p>
+            </div>
+          </div>
+          <div id="heatmap-mount" class="chart-wrap"></div>
+        </div>
+      </div>
+
+      <div class="split-grid">
+        <div class="card col-5">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Stale-Hold &amp; Side-Trade Alerts</h2>
+              <p class="card-desc">Automated policy detectors flagging quota hoarding and unrecorded shadow transfers.</p>
+            </div>
+          </div>
+          <div id="reclamation-alerts" class="alert-list"></div>
+
+          <hr style="border: 0; border-top: 1px solid var(--border); margin: 1.05rem 0;" />
+
+          <div class="card-header" style="margin-bottom: 0.65rem;">
+            <div>
+              <h3 class="card-title" style="font-size: 0.92rem;">Internal Compute Reclamation Credit Ledger</h3>
+              <p class="card-desc">Teams returning idle slices earn priority burst credits redeemable during frontier runs.</p>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Team</th>
+                  <th class="num">Earned</th>
+                  <th class="num">Redeemed</th>
+                  <th class="num">Balance</th>
+                  <th>Burst Tier</th>
+                </tr>
+              </thead>
+              <tbody id="credit-ledger-body"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card col-7">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Governed Agent Proposals (Tool Guard Boundary)</h2>
+              <p class="card-desc">
+                One-click human Approve / Reject appends a SHA-256 hash-chained record to the local audit ledger (visible in Tab 4). Agents never self-approve.
+              </p>
+            </div>
+            <button id="reset-proposals-btn" type="button" class="btn btn-sm">Reset Decisions</button>
+          </div>
+          <div id="proposals-list" class="proposal-list" aria-live="polite"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- TAB 3: OVERBUILD, STRANDED-ASSET & SLIPPAGE RADAR                   -->
+    <!-- =================================================================== -->
+    <section
+      id="panel-radar"
+      class="tab-panel"
+      role="tabpanel"
+      aria-labelledby="tab-radar"
+      hidden
+    >
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Physical Readiness Calendar Matrix (Power, Cooling, Fabric &amp; Standby Site)</h2>
+            <p class="card-desc">
+              8-quarter physical readiness Gantt across active tranches. Tranches without qualified scale-out fabric or liquid cooling are flagged as stranded capital.
+            </p>
+          </div>
+        </div>
+        <div id="readiness-gantt-mount" class="chart-wrap"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Contract Clause &amp; Termination Radar</h2>
+            <p class="card-desc">
+              Monitors vendor delivery slippage against contractual cure periods, highlighting legally terminable tranches and recoverable capital ($M).
+            </p>
+          </div>
+          <div id="recoverable-total-pill" class="status-pill status-bad">Recoverable: $0.0M</div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Tranche / Vendor</th>
+                <th>Site &amp; Fabric</th>
+                <th class="num">MW / GPUs</th>
+                <th>Contract Date</th>
+                <th class="num">Slip (Days)</th>
+                <th class="num">Cure Window</th>
+                <th>Clause Status</th>
+                <th class="num">Recoverable ($M)</th>
+              </tr>
+            </thead>
+            <tbody id="contract-radar-body"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Forecast-Error Attribution Tree (Total Dollar Variance Decomposition)</h2>
+            <p class="card-desc">
+              Decomposes cumulative 24-month dollar forecast error (CFE $M) from top-level variance down to operational root causes.
+            </p>
+          </div>
+        </div>
+        <div id="error-tree-mount" class="chart-wrap"></div>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- TAB 4: LINEAGE & AUDIT INSPECTOR                                    -->
+    <!-- =================================================================== -->
+    <section
+      id="panel-lineage"
+      class="tab-panel"
+      role="tabpanel"
+      aria-labelledby="tab-lineage"
+      hidden
+    >
+      <div class="split-grid">
+        <div class="card col-7">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Clickable Computation Lineage DAG</h2>
+              <p class="card-desc">
+                Select any node in the chain (<code>Assumption → Forecast → Commitment → Allocation → Occupancy → Agent Proposal</code>) to inspect its exact Python/SQL formula and upstream dependencies.
+              </p>
+            </div>
+          </div>
+          <div id="lineage-dag-mount" class="chart-wrap"></div>
+        </div>
+
+        <div class="card col-5">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Lineage Node Inspector</h2>
+              <p class="card-desc">Exact deterministic formula, dated fabric parameters, and upstream node IDs.</p>
+            </div>
+          </div>
+          <div id="lineage-detail-panel" aria-live="polite"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Append-Only SHA-256 Hash-Chained Audit Log</h2>
+            <p class="card-desc">
+              Every proposal decision and red-team scenario run is cryptographically chained in-browser (<code>SHA-256(prev_hash || payload)</code>).
+            </p>
+          </div>
+          <button id="export-audit-btn" type="button" class="btn btn-primary btn-sm">Export Audit Log JSON</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Seq</th>
+                <th>Timestamp (UTC)</th>
+                <th>Actor</th>
+                <th>Action</th>
+                <th>Target / Node</th>
+                <th class="num">Impact ($M)</th>
+                <th>Prev Hash</th>
+                <th>Entry SHA-256</th>
+              </tr>
+            </thead>
+            <tbody id="audit-log-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- TAB 5: SCENARIO SANDBOX & RED-TEAMER                                -->
+    <!-- =================================================================== -->
+    <section
+      id="panel-sandbox"
+      class="tab-panel"
+      role="tabpanel"
+      aria-labelledby="tab-sandbox"
+      hidden
+    >
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">6 Real-World Infrastructure Shock Switches</h2>
+            <p class="card-desc">
+              Toggle any combination of shocks to recompute all 104 weeks, coherent-cluster stranding, WAPE/CFE, and regret live across all 5 tabs.
+            </p>
+          </div>
+          <button id="reset-shocks-btn" type="button" class="btn btn-sm">Reset to Baseline</button>
+        </div>
+        <div id="shock-switches-grid" class="shock-grid"></div>
+      </div>
+
+      <div class="split-grid">
+        <div class="card col-6">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Counterfactual Regret Replay (Fixed vs. Spot Commitment Mix)</h2>
+              <p class="card-desc">
+                Adjust Fixed Commitment % to compare 24-month Overbuild vs. Shortage Regret ($M) against Conservative, Balanced, and Aggressive baselines.
+              </p>
+            </div>
+          </div>
+
+          <div class="slider-control">
+            <div class="slider-header">
+              <label for="fixed-mix-slider">Your Fixed-Commitment Share (vs. Spot / Short-Term Reserve)</label>
+              <span id="fixed-mix-value" class="mono" style="color: var(--brand-teal-strong);">72% Fixed / 28% Spot</span>
+            </div>
+            <input
+              id="fixed-mix-slider"
+              type="range"
+              min="40"
+              max="95"
+              step="1"
+              value="72"
+              aria-label="Fixed commitment percentage"
+            />
+          </div>
+
+          <div id="regret-chart-mount" class="chart-wrap"></div>
+          <div class="table-wrap" style="margin-top: 0.85rem;">
+            <table>
+              <thead>
+                <tr>
+                  <th>Strategy</th>
+                  <th class="num">Fixed %</th>
+                  <th class="num">Overbuild ($M)</th>
+                  <th class="num">Shortage ($M)</th>
+                  <th class="num">Total Regret ($M)</th>
+                  <th class="num">Goodput %</th>
+                </tr>
+              </thead>
+              <tbody id="regret-table-body"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card col-6">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Natural-Language Scenario Red-Teamer</h2>
+              <p class="card-desc">
+                Type any infrastructure stress-test prompt or pick a preset. Deterministic in-browser parser translates intent into shock parameters and runs a live cluster audit.
+              </p>
+            </div>
+          </div>
+
+          <form id="redteam-form" class="redteam-form">
+            <label class="skip-link" for="redteam-input">Scenario stress-test prompt</label>
+            <input
+              id="redteam-input"
+              class="redteam-input"
+              type="text"
+              placeholder="e.g., What breaks if our Q3 100MW tranche slips 90 days while agentic inference grows 40%?"
+              autocomplete="off"
+            />
+            <button type="submit" class="btn btn-primary">Run Stress Test</button>
+          </form>
+
+          <div class="preset-prompts" aria-label="Preset stress-test prompts">
+            <button type="button" class="preset-btn" data-preset="What breaks if our Q3 100MW tranche slips 90 days while agentic inference grows 40%?">
+              Preset 1: Q3 100MW slips 90d + 40% agentic inference growth
+            </button>
+            <button type="button" class="preset-btn" data-preset="Stress test a 60-day safety release pause combined with 2.5x checkpoint storage retention and silent quota hoarding.">
+              Preset 2: 60d safety pause + 2.5x checkpoint retention + hoarding
+            </button>
+            <button type="button" class="preset-btn" data-preset="Compare 65% vs 85% fixed commitment if standby power delays 120 days and NVIDIA delivery slips 2 quarters.">
+              Preset 3: 65% vs 85% fixed mix + 120d standby power delay + 2Q NVIDIA slip
+            </button>
+          </div>
+
+          <div id="redteam-output" class="redteam-output" aria-live="polite"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer" role="contentinfo">
+    <div>
+      <strong>DIMAGGI AI · Ledgerline</strong> — Standalone static web product (zero CDN dependencies, offline &amp; <code>file://</code> ready).
+    </div>
+    <div>
+      Evidence label: <strong>SIMULATED · Synthetic 24-Month Frontier AI Org Model (Not Production Telemetry)</strong>
+    </div>
+  </footer>
+
+  <script defer src="app.js"></script>
+</body>
+</html>

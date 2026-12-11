@@ -1,0 +1,76 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ledgerline.dimaggi.ai/schemas/demand_forecast.schema.json",
+  "title": "DemandForecastWeek",
+  "description": "Weekly P10/P50/P90 unconstrained multi-resource demand forecast with provenance.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "week",
+    "accelerators_by_family",
+    "prefill_accelerators_by_family",
+    "decode_accelerators_by_family",
+    "training_accelerators_by_family",
+    "eval_rl_accelerators_by_family",
+    "tier1_checkpoint_bw_tbps",
+    "tier2_durable_retention_pb",
+    "network_egress_tb_week",
+    "host_cpu_cores",
+    "managed_sandboxes",
+    "evidence_class",
+    "formula_provenance"
+  ],
+  "$defs": {
+    "quantile_band": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["p10", "p50", "p90"],
+      "properties": {
+        "p10": { "type": "number", "minimum": 0 },
+        "p50": { "type": "number", "minimum": 0 },
+        "p90": { "type": "number", "minimum": 0 }
+      }
+    },
+    "family_quantile_map": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "nvidia_h200_nvl",
+        "tpu_v6e_ici",
+        "trainium3_neuron",
+        "amd_mi355x_roce"
+      ],
+      "properties": {
+        "nvidia_h200_nvl": { "$ref": "#/$defs/quantile_band" },
+        "tpu_v6e_ici": { "$ref": "#/$defs/quantile_band" },
+        "trainium3_neuron": { "$ref": "#/$defs/quantile_band" },
+        "amd_mi355x_roce": { "$ref": "#/$defs/quantile_band" }
+      }
+    }
+  },
+  "properties": {
+    "week": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "accelerators_by_family": { "$ref": "#/$defs/family_quantile_map" },
+    "prefill_accelerators_by_family": { "$ref": "#/$defs/family_quantile_map" },
+    "decode_accelerators_by_family": { "$ref": "#/$defs/family_quantile_map" },
+    "training_accelerators_by_family": { "$ref": "#/$defs/family_quantile_map" },
+    "eval_rl_accelerators_by_family": { "$ref": "#/$defs/family_quantile_map" },
+    "tier1_checkpoint_bw_tbps": { "$ref": "#/$defs/quantile_band" },
+    "tier2_durable_retention_pb": { "$ref": "#/$defs/quantile_band" },
+    "network_egress_tb_week": { "$ref": "#/$defs/quantile_band" },
+    "host_cpu_cores": { "$ref": "#/$defs/quantile_band" },
+    "managed_sandboxes": { "$ref": "#/$defs/quantile_band" },
+    "evidence_class": {
+      "type": "string",
+      "const": "SIMULATED"
+    },
+    "formula_provenance": {
+      "type": "object",
+      "additionalProperties": { "type": "string", "minLength": 1 },
+      "minProperties": 1
+    }
+  }
+}

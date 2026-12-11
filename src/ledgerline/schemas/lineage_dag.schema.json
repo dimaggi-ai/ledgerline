@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ledgerline.dimaggi.ai/schemas/lineage_dag.schema.json",
+  "title": "LineageDAG",
+  "description": "Directed acyclic graph tracking provenance from demand assumptions through supply gates to conserved ledger outcomes.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "dag_id",
+    "created_date",
+    "nodes",
+    "edges",
+    "evidence_class"
+  ],
+  "properties": {
+    "dag_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "created_date": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+    },
+    "nodes": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["node_id", "layer", "artifact_type", "digest_sha256", "evidence_class"],
+        "properties": {
+          "node_id": { "type": "string", "minLength": 1 },
+          "layer": {
+            "type": "string",
+            "enum": ["fabric", "forecast", "commitments", "ledger", "agent_loop"]
+          },
+          "artifact_type": { "type": "string", "minLength": 1 },
+          "digest_sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-fA-F]{64}$"
+          },
+          "evidence_class": {
+            "type": "string",
+            "enum": ["SIMULATED", "MEASURED", "PRODUCTION_QUALIFIED"]
+          }
+        }
+      }
+    },
+    "edges": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["source_node_id", "target_node_id", "relation"],
+        "properties": {
+          "source_node_id": { "type": "string", "minLength": 1 },
+          "target_node_id": { "type": "string", "minLength": 1 },
+          "relation": {
+            "type": "string",
+            "enum": ["constrains", "feeds", "gates", "reconciles", "audits"]
+          }
+        }
+      }
+    },
+    "evidence_class": {
+      "type": "string",
+      "enum": ["SIMULATED", "MEASURED", "PRODUCTION_QUALIFIED"]
+    }
+  }
+}

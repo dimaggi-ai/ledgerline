@@ -1,0 +1,59 @@
+\documentclass[11pt,twocolumn]{article}
+\usepackage[margin=0.8in]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{hyperref}
+
+\title{\textbf{Ledgerline: Transparent, Governed Demand-to-Delivery Capacity, Data-Center TCO, and Empirical Scale Calibration for Coherent AI Clusters}}
+\author{DIMAGGI AI Infrastructure Research \\ \texttt{https://github.com/dimaggi-ai/ledgerline}}
+\date{December 10, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Frontier AI infrastructure fails when organizations conflate forecasts, commitments, and live allocations, or rely on opaque TCO models that ignore rack space, utility power lead times, PUE, and financing WACC. We present \textbf{Ledgerline}, an open-source Demand-to-Delivery capacity and data-center economics engine governed by the DIMAGGI \texttt{fabric-qualification/v1} schema, failable closed-identity conservation laws, multi-dialect SQL views (SQLite, DuckDB, BigQuery), and a fail-closed \texttt{PolicyFirewall}. Verified across 45 unit/regression tests, 13 invariants, and 12 adversarial/physical chaos tests, Ledgerline models a 24-month six-team horizon (\texttt{SIMULATED}, \texttt{seed=42}) with assumptions informed by verbatim published traces (Meta Llama 3 405B \texttt{arXiv:2407.21783}, ByteDance MegaScale \texttt{arXiv:2402.15627}, InternLM/Acme \texttt{arXiv:2403.07648}) and industry CapEx surveys (JLL 2026, Cushman \& Wakefield, Uptime Institute). On a 100 MW gross (80 MW IT load, \$3.04B CapEx, using a \$30M--\$40M/MW fit-out assumption sensitivity range) build, TCO per useful GPU-hour spans \$2.26 (Hyperscaler IG Debt) to \$2.63 (Neocloud DDTL SPV), a 13-week power slip delays \$82.7M in $k$-model revenue, and four \texttt{SIMULATED} scale-lever assumptions cut Neocloud unit cost by 19.01\% (+\$322.9M/yr EBITDA).
+\end{abstract}
+
+\section{Coherent-Cluster Conservation \& Governance}
+Every accelerator family carries dated per-parameter provenance (\texttt{fabric-qualification/v1}); multi-site claims and oversized fabrics are refused, and spot fabrics are never pooled into owned installed capacity. Each conservation bucket is computed from physical fabric parameters and checked without residual fudging ($\epsilon = 10^{-6}$):
+\begin{equation}
+C_{\text{inst}} = C_{\text{down}} + C_{\text{stby}} + C_{\text{frag}} + C_{\text{coll}} + C_{\text{ckpt}} + C_{\text{rework}} + C_{\text{spare}} + C_{\text{prod}}
+\end{equation}
+Four autonomous agents operate behind a frozen, fail-closed \texttt{PolicyFirewall} blocking NaN/Inf inputs, self-approval, caller mutation, and silent allocation changes, backed by a SHA-256 hash-chained audit trail.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\linewidth]{figures/fig1_demand_and_conservation.png}
+\caption{104-week P10--P90 demand trajectory and coherent-cluster conservation waterfall (\texttt{SIMULATED}, \texttt{seed=42}).}
+\end{figure}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\linewidth]{figures/fig2_regret_replay.png}
+\caption{Counterfactual Regret Replay across Conservative, Balanced, and Aggressive commitment mixes (\texttt{SIMULATED}).}
+\end{figure}
+
+\section{Transparent Data Center TCO, Financing \& $k$-Model Alignment}
+Critical IT load $P_{\text{IT}} = P_{\text{gross}} / \text{PUE}$ and rack density $d_{\max}$ jointly bound installable accelerators. All-in economic TCO explicitly sums cash power/O\&M OpEx, 4-year silicon depreciation, 15-year facility depreciation, and WACC capital charges.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\linewidth]{figures/fig5_datacenter_tco_financing.png}
+\caption{100 MW build (\$3.04B CapEx) unit TCO/DSCR across three capital stacks and \$82.7M $k$-model delivery risk (\texttt{SIMULATED}).}
+\end{figure}
+
+\section{Published Traces, Scale Assumptions \& Chaos Verification}
+Modeling assumptions are informed by verbatim \texttt{EXTERNAL} traces: Meta Llama 3 405B (\texttt{arXiv:2407.21783} \S3.3.2: 16,384 H100s, 419 unexpected interruptions in 54 days, 38--43\% BF16 MFU, $>90\%$ effective time; derived interval 3.09h/interruption), ByteDance MegaScale (\texttt{arXiv:2402.15627} \S6.2--6.3: 12,288 GPUs, $>100$ restarts over several weeks, $>90\%$ effective time, 55.2\% MFU), and Acme/InternLM (\texttt{arXiv:2403.07648} \S1, \S2.2, \S3.3, \S5.2: 4,704 A100s, Mar--Aug 2023, $\sim 40\%$ median SM activity, $>82\%$ of failed GPU time from infra failures). Four \texttt{SIMULATED} scale-lever assumptions cut Neocloud DDTL TCO per useful GPU-hour by 19.01\% (\$2.63 to \$2.13/hr), while automated isolation lifts derived fault-storm availability from 80.5\% to 97.4\%. All 12 adversarial and physical chaos experiments pass fail-closed.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\linewidth]{figures/fig6_empirical_scale_levers_and_chaos.png}
+\caption{Unit-cost reduction across four \texttt{SIMULATED} scale-lever assumptions (informed by \texttt{EXTERNAL} traces), derived Llama-3 fault-storm availability, and 12/12 chaos verification.}
+\end{figure}
+
+\section{Scope Limits}
+All simulated financials and cluster trajectories are explicitly labeled \texttt{SIMULATED} offline models; published traces and CapEx surveys are labeled \texttt{EXTERNAL}. Production deployment requires live cluster telemetry integration.
+
+\end{document}
