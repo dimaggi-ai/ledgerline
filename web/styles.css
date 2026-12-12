@@ -117,6 +117,11 @@ tbody td { padding: 0.62rem 0.75rem; border-bottom: 1px solid var(--rule); verti
 tbody tr:last-child td { border-bottom: 0; }
 tbody tr:hover { background: var(--surface); }
 .num { text-align: right; font-family: var(--font-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* From 768 px up, headers wrap at spaces so wide tables fit their card; phones keep one line and scroll. */
+@media (min-width: 768px) {
+  thead th, thead th.num { white-space: normal; vertical-align: bottom; }
+  thead th, tbody td { padding-left: 0.65rem; padding-right: 0.65rem; }
+}
 .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
 .status-pill { display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.18rem 0.55rem; border-radius: 999px; font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em; white-space: nowrap; }
 .status-ok { background: var(--status-ok-bg); color: var(--status-ok); border: 1px solid var(--status-ok); }

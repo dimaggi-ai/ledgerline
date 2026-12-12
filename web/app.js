@@ -199,7 +199,7 @@
       id: 'node_assumption',
       stage: '1. Assumption',
       label: 'Fabric & Demand Assumptions',
-      x: 30, y: 78, w: 165, h: 66,
+      x: 30, y: 78, w: 165, h: 80,
       upstream: [],
       formulaLang: 'Python · FabricQualificationSpec',
       formula:
@@ -218,7 +218,7 @@ placeable_gpus = sum(
       id: 'node_forecast',
       stage: '2. Forecast',
       label: 'Probabilistic Demand (P10/50/90)',
-      x: 235, y: 78, w: 175, h: 66,
+      x: 235, y: 78, w: 175, h: 80,
       upstream: ['node_assumption'],
       formulaLang: 'SQL · ledgerline.weekly_demand_envelope',
       formula:
@@ -236,7 +236,7 @@ GROUP BY week_idx;`,
       id: 'node_commitment',
       stage: '3. Commitment',
       label: 'Supply Stack & Contract Clauses',
-      x: 450, y: 78, w: 175, h: 66,
+      x: 450, y: 78, w: 175, h: 80,
       upstream: ['node_assumption', 'node_forecast'],
       formulaLang: 'Python · CounterfactualRegretEngine',
       formula:
@@ -250,7 +250,7 @@ recoverable_m = sum(t.penalty_m + t.deposit_m for t in terminable)`,
       id: 'node_allocation',
       stage: '4. Allocation',
       label: 'Multi-Team Quota & Credit Ledger',
-      x: 235, y: 205, w: 175, h: 66,
+      x: 235, y: 205, w: 175, h: 80,
       upstream: ['node_commitment'],
       formulaLang: 'SQL · ledgerline.team_reclamation_credits',
       formula:
@@ -266,7 +266,7 @@ GROUP BY team_id;`,
       id: 'node_occupancy',
       stage: '5. Occupancy',
       label: 'Live Productive Goodput & CFE',
-      x: 450, y: 205, w: 175, h: 66,
+      x: 450, y: 205, w: 175, h: 80,
       upstream: ['node_forecast', 'node_allocation'],
       formulaLang: 'Python · GoodputAndTrackingSignal',
       formula:
@@ -280,7 +280,7 @@ cfe_usd_m = sum(abs(actual[w] - p50[w]) * blended_useful_hr_cost * 168) / 1e6`,
       id: 'node_proposal',
       stage: '6. Agent Proposal',
       label: 'Tool-Guarded Governed Action',
-      x: 665, y: 142, w: 175, h: 66,
+      x: 665, y: 142, w: 175, h: 80,
       upstream: ['node_commitment', 'node_allocation', 'node_occupancy'],
       formulaLang: 'Python · ToolGuardProposalAudit',
       formula:
@@ -648,6 +648,28 @@ assert actor == "human-reviewer"  # Agents propose; humans approve/reject`,
     return Math.round(n).toLocaleString('en-US');
   }
 
+  // SVG text does not wrap. Split a label at spaces into at most maxLines lines of
+  // about maxChars characters; the last line ends with an ellipsis if text remains.
+  function wrapWords(text, maxChars, maxLines) {
+    const lines = [];
+    let line = '';
+    for (const word of String(text).split(/\s+/).filter(Boolean)) {
+      if (line && (line + ' ' + word).length > maxChars) {
+        lines.push(line);
+        line = word;
+      } else {
+        line = line ? line + ' ' + word : word;
+      }
+    }
+    if (line) lines.push(line);
+    if (lines.length > maxLines) {
+      const kept = lines.slice(0, maxLines);
+      kept[maxLines - 1] = kept[maxLines - 1].slice(0, maxChars - 1) + '…';
+      return kept;
+    }
+    return lines.map((l) => (l.length > maxChars ? l.slice(0, maxChars - 1) + '…' : l));
+  }
+
   function cssVar(name) {
     return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
   }
@@ -817,7 +839,9 @@ assert actor == "human-reviewer"  # Agents propose; humans approve/reject`,
     const mount = document.getElementById('readiness-gantt-mount');
     const quarters = ['26-Q1', '26-Q2', '26-Q3', '26-Q4', '27-Q1', '27-Q2', '27-Q3', '27-Q4'];
     const tracks = ['Power', 'Cooling', 'Fabric', 'Standby'];
-    const W = 980, labelW = 290, qW = (W - labelW - 20) / 8;
+    // labelW holds two columns: the tranche title and site (x 8 to about 335) and the
+    // track names, right-aligned at labelW - 8.
+    const W = 980, labelW = 400, qW = (W - labelW - 20) / 8;
     const blockH = 56, H = 34 + sim.tranches.length * blockH + 16;
 
     const statusColor = (v) => v === 2 ? 'var(--status-ok)' : v === 1 ? 'var(--status-warn)' : 'var(--status-bad)';
@@ -829,10 +853,15 @@ assert actor == "human-reviewer"  # Agents propose; humans approve/reject`,
 
     sim.tranches.forEach((tr, r) => {
       const y0 = 34 + r * blockH;
+      const fullTitle = `${tr.id} · ${tr.name}`;
+      const titleLines = wrapWords(fullTitle, 40, 2);
+      const titleY = titleLines.length > 1 ? [y0 + 13, y0 + 27] : [y0 + 16];
+      const siteY = titleLines.length > 1 ? y0 + 43 : y0 + 34;
       svg += `
         <line x1="0" y1="${y0 - 4}" x2="${W}" y2="${y0 - 4}" stroke="var(--border)" />
-        <text x="8" y="${y0 + 16}" fill="var(--text)" font-size="12" font-weight="700">${tr.id} · ${tr.name.slice(0, 34)}</text>
-        <text x="8" y="${y0 + 34}" fill="${tr.fabricQualified ? 'var(--text-muted)' : 'var(--status-bad)'}" font-size="10.5" font-family="var(--font-mono)">
+        <text fill="var(--text)" font-size="12" font-weight="700"><title>${escapeHtml(fullTitle)}</title>${titleLines.map((l, i) =>
+          `<tspan x="8" y="${titleY[i]}">${escapeHtml(l)}</tspan>`).join('')}</text>
+        <text x="8" y="${siteY}" fill="${tr.fabricQualified ? 'var(--text-muted)' : 'var(--status-bad)'}" font-size="10.5" font-family="var(--font-mono)">
           ${tr.site} · ${tr.fabricQualified ? 'Fabric Qualified' : 'UNQUALIFIED FABRIC'}
         </text>
       `;
@@ -924,9 +953,10 @@ assert actor == "human-reviewer"  # Agents propose; humans approve/reject`,
       return `
         <g class="dag-node ${isSel ? 'selected' : ''}" data-node-id="${n.id}" tabindex="0" role="button" aria-label="Inspect ${n.stage}: ${n.label}">
           <rect x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}" rx="10" fill="var(--surface-elevated)" stroke="${stroke}" stroke-width="${isSel ? 2.8 : 1.5}" />
-          <text x="${n.x + 12}" y="${n.y + 22}" fill="var(--brand-teal-strong)" font-size="10.5" font-weight="700" font-family="var(--font-mono)">${n.stage}</text>
-          <text x="${n.x + 12}" y="${n.y + 42}" fill="var(--text)" font-size="11.5" font-weight="700">${n.label.slice(0, 24)}</text>
-          <text x="${n.x + 12}" y="${n.y + 57}" fill="var(--text-muted)" font-size="9.5" font-family="var(--font-mono)">${n.id}</text>
+          <text x="${n.x + 12}" y="${n.y + 20}" fill="var(--brand-teal-strong)" font-size="10.5" font-weight="700" font-family="var(--font-mono)">${n.stage}</text>
+          <text fill="var(--text)" font-size="11.5" font-weight="700">${wrapWords(n.label, 20, 2).map((l, i) =>
+            `<tspan x="${n.x + 12}" y="${n.y + 38 + i * 14}">${escapeHtml(l)}</tspan>`).join('')}</text>
+          <text x="${n.x + 12}" y="${n.y + 70}" fill="var(--text-muted)" font-size="9.5" font-family="var(--font-mono)">${n.id}</text>
         </g>
       `;
     }).join('');
