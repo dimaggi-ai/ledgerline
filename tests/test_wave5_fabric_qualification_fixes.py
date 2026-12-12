@@ -15,6 +15,8 @@ if str(SRC) not in sys.path:
 from ledgerline import (  # noqa: E402
     EVIDENCE_CLASSES,
     FABRIC_QUALIFICATION_SCHEMA,
+    MAX_TOKENS_PER_MIN_PER_ACCELERATOR,
+    MAX_TOKENS_PER_MIN_PER_ACCELERATOR_PROVENANCE,
     MEASURES,
     NEEDS_RECEIPT,
     RECEIPT_FIELDS,
@@ -355,6 +357,97 @@ class TestLG3ClaimMeasureVocabularyAndBounds(unittest.TestCase):
         no_receipt_claim.pop("measurement_receipt")
         errs = validate_fabric_qualification_claim(no_receipt_claim)
         self.assertTrue(any("measurement_receipt" in e for e in errs), errs)
+
+
+class TestReview2Findings2F1to2F3(unittest.TestCase):
+    def setUp(self) -> None:
+        self.base = get_fabric_spec("nvidia_h200_nvl")
+        self.profile = self.base.to_fabric_qualification_profile()
+
+    def test_2f1_tokens_per_minute_bounded_and_refuses_1e30(self) -> None:
+        self.assertEqual(MAX_TOKENS_PER_MIN_PER_ACCELERATOR, 250_000.0)
+        self.assertEqual(MAX_TOKENS_PER_MIN_PER_ACCELERATOR_PROVENANCE["evidence_class"], "ASSUMPTION")
+        self.assertTrue(MAX_TOKENS_PER_MIN_PER_ACCELERATOR_PROVENANCE["as_of"])
+
+        absurd_claim = {
+            "schema": FABRIC_QUALIFICATION_SCHEMA,
+            "kind": "claim",
+            "accelerators": 64,
+            "useful_capacity": {"value": 1e30, "unit": "tpm", "measure": "tokens_per_minute"},
+            "fabric": "x",
+        }
+        errs = validate_fabric_qualification_claim(absurd_claim, profiles={"x": self.profile})
+        self.assertTrue(any("tokens_per_minute exceeds 64 accelerators" in e for e in errs), errs)
+
+        # Boundary: exactly accelerators * MAX_TOKENS_PER_MIN_PER_ACCELERATOR passes, +1 fails
+        ceiling = 64 * MAX_TOKENS_PER_MIN_PER_ACCELERATOR
+        at_ceiling = dict(
+            absurd_claim,
+            useful_capacity={"value": ceiling, "unit": "tpm", "measure": "tokens_per_minute"},
+        )
+        self.assertEqual(validate_fabric_qualification_claim(at_ceiling, profiles={"x": self.profile}), [])
+
+        over_ceiling = dict(
+            absurd_claim,
+            useful_capacity={"value": ceiling + 1.0, "unit": "tpm", "measure": "tokens_per_minute"},
+        )
+        errs_over = validate_fabric_qualification_claim(over_ceiling, profiles={"x": self.profile})
+        self.assertTrue(any("tokens_per_minute exceeds 64 accelerators" in e for e in errs_over), errs_over)
+
+    def test_2f2_future_receipt_as_of_rejected_in_spec_and_claim(self) -> None:
+        future_receipt = dict(_VALID_RECEIPT, as_of="2999-01-01")
+        future_spec = dataclasses.replace(
+            self.base, evidence_class="MEASURED", evidence_receipt=future_receipt
+        )
+        with self.assertRaises(FabricValidationError) as ctx:
+            validate_fabric_spec(future_spec)
+        self.assertIn("in the future", str(ctx.exception))
+
+        future_claim = {
+            "schema": FABRIC_QUALIFICATION_SCHEMA,
+            "kind": "claim",
+            "accelerators": 64,
+            "useful_capacity": {
+                "value": 64.0,
+                "unit": "useful_accelerators",
+                "measure": "useful_accelerator_equivalents",
+            },
+            "fabric": self.profile,
+            "evidence_class": "MEASURED",
+            "measurement_receipt": future_receipt,
+        }
+        errs = validate_fabric_qualification_claim(future_claim)
+        self.assertTrue(any("in the future" in e for e in errs), errs)
+
+        # Deterministic reference_date boundary
+        dated_spec = dataclasses.replace(
+            self.base, evidence_class="MEASURED", evidence_receipt=_VALID_RECEIPT
+        )
+        with self.assertRaises(FabricValidationError):
+            validate_fabric_spec(dated_spec, reference_date="2026-12-09")
+        ok_spec = validate_fabric_spec(dated_spec, reference_date="2026-12-10")
+        self.assertEqual(ok_spec.evidence_class, "MEASURED")
+
+        dated_claim = dict(future_claim, measurement_receipt=_VALID_RECEIPT)
+        errs_det = validate_fabric_qualification_claim(dated_claim, reference_date="2026-12-09")
+        self.assertTrue(any("in the future" in e for e in errs_det), errs_det)
+        self.assertEqual(
+            validate_fabric_qualification_claim(dated_claim, reference_date="2026-12-10"), []
+        )
+
+    def test_2f3_effective_cluster_goodput_reports_evidence_class_and_as_of(self) -> None:
+        res = effective_cluster_goodput(self.base, 512)
+        self.assertIn("evidence_class", res)
+        self.assertIn("as_of", res)
+        self.assertEqual(res["evidence_class"], self.base.evidence_class)
+        self.assertEqual(res["as_of"], self.base.parameter_date)
+
+        measured_spec = dataclasses.replace(
+            self.base, evidence_class="MEASURED", evidence_receipt=_VALID_RECEIPT
+        )
+        res_measured = effective_cluster_goodput(measured_spec, 512)
+        self.assertEqual(res_measured["evidence_class"], "MEASURED")
+        self.assertEqual(res_measured["as_of"], measured_spec.parameter_date)
 
 
 if __name__ == "__main__":

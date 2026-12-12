@@ -29,6 +29,16 @@ MEASURES: tuple[str, ...] = (
     "useful_accelerator_equivalents",
     "tokens_per_minute",
 )
+# Conservative upper bound for tokens_per_minute per accelerator (ASSUMPTION, dated 2026-12-10).
+# Used to reject physically absurd tokens_per_minute claims (e.g. 1e30 tpm on 64 accelerators).
+MAX_TOKENS_PER_MIN_PER_ACCELERATOR: float = 250_000.0
+MAX_TOKENS_PER_MIN_PER_ACCELERATOR_PROVENANCE: dict[str, Any] = {
+    "value": MAX_TOKENS_PER_MIN_PER_ACCELERATOR,
+    "unit": "tokens_per_minute_per_accelerator",
+    "evidence_class": "ASSUMPTION",
+    "as_of": PARAMETER_DATE_DEFAULT,
+    "source": "Conservative upper-bound sanity ceiling for single-accelerator inference throughput",
+}
 # Evidence classes a spec or claim may carry. Production qualification is a human acceptance gate
 # and can never be granted by a schema or fabric validator.
 EVIDENCE_CLASSES: tuple[str, ...] = (
@@ -56,14 +66,17 @@ class FabricValidationError(ValueError):
     """Raised when a fabric cluster specification or claim fails fail-closed validation."""
 
 
-def _date_ok(value: Any) -> bool:
+def _parse_iso_date(value: Any) -> dt.date | None:
     if not isinstance(value, str) or not _ISO_DATE_RE.match(value.strip()):
-        return False
+        return None
     try:
-        dt.date.fromisoformat(value.strip())
-        return True
+        return dt.date.fromisoformat(value.strip())
     except ValueError:
-        return False
+        return None
+
+
+def _date_ok(value: Any) -> bool:
+    return _parse_iso_date(value) is not None
 
 
 def _num_errors(path: str, value: Any) -> list[str]:
@@ -79,7 +92,9 @@ def _num_errors(path: str, value: Any) -> list[str]:
     return [] if value > 0 else [f"{path}: must be > 0"]
 
 
-def validate_fabric_qualification_profile(doc: Any) -> list[str]:
+def validate_fabric_qualification_profile(
+    doc: Any, reference_date: str | None = None
+) -> list[str]:
     """Validate a fabric-qualification/v1 profile document (vendored normative logic)."""
     errors: list[str] = []
     if (
@@ -130,7 +145,7 @@ def validate_fabric_qualification_profile(doc: Any) -> list[str]:
     ):
         errors.append("failure_domains: must be a non-empty list of non-empty strings")
     if "evidence_class" in doc:
-        errors += _check_evidence(doc)
+        errors += _check_evidence(doc, reference_date=reference_date)
     return errors
 
 
@@ -153,10 +168,17 @@ def _check_measure(cap: Mapping[str, Any], value: float | int | None, acc: Any) 
             return [
                 f"useful_capacity: {value:g} useful accelerator-hours exceeds {acc} accelerators x {h:g} h"
             ]
+    if measure == "tokens_per_minute":
+        max_tpm = acc * MAX_TOKENS_PER_MIN_PER_ACCELERATOR
+        if value > max_tpm:
+            return [
+                f"useful_capacity: {value:g} tokens_per_minute exceeds {acc} accelerators x "
+                f"{MAX_TOKENS_PER_MIN_PER_ACCELERATOR:g} tokens/min/accelerator ceiling ({max_tpm:g})"
+            ]
     return []
 
 
-def _check_evidence(doc: Mapping[str, Any]) -> list[str]:
+def _check_evidence(doc: Mapping[str, Any], reference_date: str | None = None) -> list[str]:
     """A caller cannot raise an evidence class by naming it: measured classes need a receipt."""
     ev = doc.get("evidence_class", "SIMULATED")
     if not isinstance(ev, str) or ev not in EVIDENCE_CLASSES:
@@ -173,13 +195,27 @@ def _check_evidence(doc: Mapping[str, Any]) -> list[str]:
         missing = [f for f in RECEIPT_FIELDS if not isinstance(r.get(f), str) or not r[f].strip()]
         if missing:
             return [f"measurement_receipt: missing {missing}"]
-        if not _date_ok(r.get("as_of")):
+        as_of_date = _parse_iso_date(r.get("as_of"))
+        if as_of_date is None:
             return ["measurement_receipt.as_of: must be an ISO date"]
+        if reference_date is None:
+            ref_date = dt.date.today()
+        else:
+            ref_date = _parse_iso_date(reference_date)
+            if ref_date is None:
+                return [f"reference_date: must be an ISO date, got {reference_date!r}"]
+        if as_of_date > ref_date:
+            return [
+                f"measurement_receipt.as_of: {as_of_date.isoformat()} is in the future "
+                f"(> reference_date {ref_date.isoformat()})"
+            ]
     return []
 
 
 def validate_fabric_qualification_claim(
-    doc: Any, profiles: Mapping[str, Mapping[str, Any]] | None = None
+    doc: Any,
+    profiles: Mapping[str, Mapping[str, Any]] | None = None,
+    reference_date: str | None = None,
 ) -> list[str]:
     """Validate a fabric-qualification/v1 capacity claim document."""
     if (
@@ -201,7 +237,7 @@ def validate_fabric_qualification_claim(
             errors.append("useful_capacity.value: must be a finite number >= 0")
             v = None
         errors += _check_measure(cap, v, acc)
-    errors += _check_evidence(doc)
+    errors += _check_evidence(doc, reference_date=reference_date)
     fabric = doc.get("fabric")
     if fabric is None:
         return errors + [
@@ -214,7 +250,7 @@ def validate_fabric_qualification_claim(
             return errors + [f"fabric: profile {fabric!r} not found"]
     elif isinstance(fabric, Mapping):
         profile = fabric
-        perr = validate_fabric_qualification_profile(profile)
+        perr = validate_fabric_qualification_profile(profile, reference_date=reference_date)
         if perr:
             return errors + [f"fabric (inline): {e}" for e in perr]
     else:
@@ -238,14 +274,16 @@ def validate_fabric_qualification_claim(
 
 
 def validate_fabric_qualification_document(
-    doc: Any, profiles: Mapping[str, Mapping[str, Any]] | None = None
+    doc: Any,
+    profiles: Mapping[str, Mapping[str, Any]] | None = None,
+    reference_date: str | None = None,
 ) -> list[str]:
     """Dispatch validation for a fabric-qualification/v1 profile or claim document."""
     kind = doc.get("kind") if isinstance(doc, Mapping) else None
     if kind == "profile":
-        return validate_fabric_qualification_profile(doc)
+        return validate_fabric_qualification_profile(doc, reference_date=reference_date)
     if kind == "claim":
-        return validate_fabric_qualification_claim(doc, profiles)
+        return validate_fabric_qualification_claim(doc, profiles, reference_date=reference_date)
     return [f"kind must be 'profile' or 'claim' ({FABRIC_QUALIFICATION_SCHEMA})"]
 
 
@@ -812,7 +850,10 @@ def _coerce_scale_out(raw: Any) -> ScaleOutNetwork:
     return so
 
 
-def validate_fabric_spec(spec: FabricClusterSpec | Mapping[str, Any]) -> FabricClusterSpec:
+def validate_fabric_spec(
+    spec: FabricClusterSpec | Mapping[str, Any],
+    reference_date: str | None = None,
+) -> FabricClusterSpec:
     """Fail-closed validator for coherent-cluster fabric specifications.
 
     Enforces the vendored DIMAGGI fabric-qualification/v1 contract:
@@ -940,7 +981,10 @@ def validate_fabric_spec(spec: FabricClusterSpec | Mapping[str, Any]) -> FabricC
     raw_receipt = raw_map.get("evidence_receipt")
     if raw_receipt is None:
         raw_receipt = raw_map.get("measurement_receipt")
-    ev_errors = _check_evidence({"evidence_class": raw_ev, "measurement_receipt": raw_receipt})
+    ev_errors = _check_evidence(
+        {"evidence_class": raw_ev, "measurement_receipt": raw_receipt},
+        reference_date=reference_date,
+    )
     if ev_errors:
         raise FabricValidationError("; ".join(ev_errors))
     evidence_class = str(raw_ev)
@@ -973,7 +1017,10 @@ def validate_fabric_spec(spec: FabricClusterSpec | Mapping[str, Any]) -> FabricC
     )
 
     # Normative fabric-qualification/v1 profile check
-    profile_errors = validate_fabric_qualification_profile(validated.to_fabric_qualification_profile())
+    profile_errors = validate_fabric_qualification_profile(
+        validated.to_fabric_qualification_profile(),
+        reference_date=reference_date,
+    )
     if profile_errors:
         raise FabricValidationError(
             "fabric-qualification/v1 validation failed: " + "; ".join(profile_errors)
@@ -1179,6 +1226,8 @@ def effective_cluster_goodput(
         "scale_up_overhead": round(su_overhead, 6),
         "scale_out_overhead": round(so_overhead, 6),
         "checkpoint_overhead": round(ckpt_overhead, 6),
+        "evidence_class": validated.evidence_class,
+        "as_of": validated.parameter_date,
     }
 
 
