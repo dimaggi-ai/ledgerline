@@ -1,0 +1,425 @@
+"""Wave 6 tests: fabric-qualification/v1 workload requirements contract, gates, and call-site audit.
+
+Contract version: 1
+Normative conformance vectors:
+  - Source path: fabric/conformance/workload_requirements.json
+  - Source PR / commit: usable-compute#11 @ 40940f7cf05c4790204da7628069995ea40ad269
+  - Local data copy: tests/conformance/workload_requirements.json
+"""
+
+from __future__ import annotations
+
+import ast
+import dataclasses
+import inspect
+import json
+import pathlib
+import sys
+import unittest
+from typing import Any
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+SRC = ROOT / "src"
+if str(SRC) not in sys.path:
+    sys.path.insert(0, str(SRC))
+
+from ledgerline import (  # noqa: E402
+    FABRIC_QUALIFICATION_SCHEMA,
+    WORKLOAD_REQUIREMENTS_CONTRACT_VERSION,
+    FabricInstance,
+    FabricInventory,
+    FabricValidationError,
+    WorkloadFabricProfile,
+    check_workload_requirements,
+    effective_cluster_goodput,
+    get_fabric_spec,
+    validate_fabric_qualification_claim,
+)
+
+CONTRACT_VERSION = 1
+CONFORMANCE_SOURCE_PATH = "fabric/conformance/workload_requirements.json"
+CONFORMANCE_SOURCE_COMMIT = "40940f7cf05c4790204da7628069995ea40ad269"
+CONFORMANCE_VECTORS_PATH = ROOT / "tests" / "conformance" / "workload_requirements.json"
+
+# Explicit ASSUMPTION workload requirements used for valid placement verification.
+# Evidence class: ASSUMPTION (dated 2026-12-12)
+# Source: Reference single-fabric training placement floor (4-way scale-up domain for H200 NVL/HGX,
+# >=100 Gbps/accel effective scale-out, >=10 Gbps/accel checkpoint bandwidth, <=2:1 oversubscription).
+ASSUMPTION_TRAINING_WORKLOAD_REQUIREMENTS: dict[str, Any] = {
+    "min_scale_up_domain": 4,
+    "min_scale_out_gbps_per_accel": 100.0,
+    "min_checkpoint_gbps_per_accel": 10.0,
+    "max_oversubscription": 2.0,
+}
+
+# Every function in the ledgerline package that returns a fabric-qualification or placement-gate result.
+LISTED_QUALIFICATION_GATES: tuple[tuple[str, str, str | None], ...] = (
+    # (relative_module_path, function_name, enclosing_class_or_None)
+    ("src/ledgerline/fabric.py", "validate_placement", "FabricInventory"),
+    ("src/ledgerline/fabric.py", "validate_fabric_qualification_claim", None),
+)
+
+
+def _decode_vector_value(value: Any) -> Any:
+    """Decode conformance JSON encoding: 'NaN' string -> IEEE float('nan')."""
+    if isinstance(value, str) and value == "NaN":
+        return float("nan")
+    if isinstance(value, dict):
+        return {k: _decode_vector_value(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_decode_vector_value(v) for v in value]
+    return value
+
+
+def _find_function_node(
+    tree: ast.Module,
+    func_name: str,
+    class_name: str | None,
+) -> ast.FunctionDef | None:
+    if class_name is None:
+        for node in tree.body:
+            if isinstance(node, ast.FunctionDef) and node.name == func_name:
+                return node
+        return None
+    for node in tree.body:
+        if isinstance(node, ast.ClassDef) and node.name == class_name:
+            for item in node.body:
+                if isinstance(item, ast.FunctionDef) and item.name == func_name:
+                    return item
+    return None
+
+
+class TestWorkloadRequirementsConformanceV1(unittest.TestCase):
+    def test_contract_metadata_and_22_conformance_rows(self) -> None:
+        self.assertEqual(WORKLOAD_REQUIREMENTS_CONTRACT_VERSION, CONTRACT_VERSION)
+        self.assertTrue(CONFORMANCE_VECTORS_PATH.exists(), f"Missing {CONFORMANCE_VECTORS_PATH}")
+
+        payload = json.loads(CONFORMANCE_VECTORS_PATH.read_text(encoding="utf-8"))
+        self.assertEqual(payload["version"], CONTRACT_VERSION)
+        cases = payload["cases"]
+        self.assertEqual(len(cases), 22, "Conformance table must contain all 22 rows")
+
+        for case in cases:
+            cid = case["id"]
+            fabric = _decode_vector_value(case["fabric"])
+            requirements = _decode_vector_value(case["requirements"])
+            expected_qualifies = case["expected"]["qualifies"]
+            expected_reason = case["expected"]["reason_code"]
+            with self.subTest(case_id=cid):
+                actual_qualifies, actual_reason = check_workload_requirements(fabric, requirements)
+                self.assertEqual(actual_qualifies, expected_qualifies, f"{cid}: qualifies mismatch")
+                self.assertEqual(actual_reason, expected_reason, f"{cid}: reason_code mismatch")
+
+    def test_raw_nan_string_and_edge_cases_never_raise(self) -> None:
+        base_fabric = {
+            "scale_up_domain": 8,
+            "scale_out_gbps_per_accel": 800,
+            "oversubscription": 1.0,
+            "checkpoint_gbps_per_accel": 1.0,
+        }
+        base_reqs = {
+            "min_scale_up_domain": 8,
+            "min_scale_out_gbps_per_accel": 100,
+            "min_checkpoint_gbps_per_accel": 0.5,
+        }
+
+        # Raw "NaN" string (without JSON decoding) is also refused as fabric_invalid
+        self.assertEqual(
+            check_workload_requirements(dict(base_fabric, oversubscription="NaN"), base_reqs),
+            (False, "fabric_invalid"),
+        )
+        # Non-mapping requirements -> bad_value
+        for bad_req in ([1, 2], "scale_out", 42, True):
+            self.assertEqual(check_workload_requirements(base_fabric, bad_req), (False, "bad_value"))
+        # Extra key in fabric -> fabric_invalid
+        self.assertEqual(
+            check_workload_requirements(dict(base_fabric, extra=1), base_reqs),
+            (False, "fabric_invalid"),
+        )
+        # Boolean or float in fabric integer field -> fabric_invalid
+        self.assertEqual(
+            check_workload_requirements(dict(base_fabric, scale_up_domain=True), base_reqs),
+            (False, "fabric_invalid"),
+        )
+        self.assertEqual(
+            check_workload_requirements(dict(base_fabric, scale_up_domain=8.0), base_reqs),
+            (False, "fabric_invalid"),
+        )
+        # Zero checkpoint bandwidth in fabric -> fabric_invalid (must be > 0 or None)
+        self.assertEqual(
+            check_workload_requirements(dict(base_fabric, checkpoint_gbps_per_accel=0), base_reqs),
+            (False, "fabric_invalid"),
+        )
+        # Negative huge integer never triggers OverflowError
+        self.assertEqual(
+            check_workload_requirements(base_fabric, dict(base_reqs, min_scale_out_gbps_per_accel=-(10**400))),
+            (False, "bad_value"),
+        )
+        self.assertEqual(
+            check_workload_requirements(dict(base_fabric, scale_out_gbps_per_accel=-(10**400)), base_reqs),
+            (False, "fabric_invalid"),
+        )
+
+
+class TestPlacementAndClaimGatesStep4(unittest.TestCase):
+    def _make_degraded_scale_out_spec(self):
+        """Step 4 regression fabric: oversubscription=8.0, scale_out=25, checkpoint=1.0."""
+        base = get_fabric_spec("nvidia_h200_nvl")
+        return dataclasses.replace(
+            base,
+            scale_out=dataclasses.replace(
+                base.scale_out,
+                bandwidth_gbps_per_accelerator=25.0,
+                oversubscription=8.0,
+            ),
+            checkpoint_storage_gbps_per_accel=1.0,
+        )
+
+    def test_validate_placement_mandatory_requirements_and_no_checkpoint_flag(self) -> None:
+        sig = inspect.signature(FabricInventory.validate_placement)
+        self.assertNotIn("requires_checkpoint_storage", sig.parameters)
+        self.assertIn("workload_requirements", sig.parameters)
+        self.assertIs(sig.parameters["workload_requirements"].default, inspect.Parameter.empty)
+
+        spec = get_fabric_spec("nvidia_h200_nvl")
+        inv = FabricInventory([FabricInstance("f-ok", spec, installed_accelerators=512.0)])
+
+        # Missing workload_requirements raises TypeError
+        with self.assertRaises(TypeError):
+            inv.validate_placement("f-ok", 64)  # type: ignore[call-arg]
+
+        # None and {} are refused with empty_requirements
+        for empty_req in (None, {}):
+            with self.assertRaises(FabricValidationError) as ctx:
+                inv.validate_placement("f-ok", 64, empty_req)  # type: ignore[arg-type]
+            self.assertTrue(
+                str(ctx.exception).startswith("empty_requirements"),
+                f"Expected empty_requirements prefix, got: {ctx.exception}",
+            )
+
+        # Valid placement passes with explicit ASSUMPTION requirements
+        admitted = inv.validate_placement("f-ok", 64, ASSUMPTION_TRAINING_WORKLOAD_REQUIREMENTS)
+        self.assertEqual(admitted.fabric_id, "f-ok")
+
+        # Null checkpoint fabric is refused even when min_checkpoint_gbps_per_accel == 0
+        null_ckpt_spec = dataclasses.replace(
+            spec,
+            checkpoint_storage_gbps_per_accel=None,
+            checkpoint_storage_note="No shared checkpoint storage attached.",
+        )
+        inv_null = FabricInventory([FabricInstance("f-null", null_ckpt_spec, installed_accelerators=512.0)])
+        with self.assertRaises(FabricValidationError) as ctx:
+            inv_null.validate_placement(
+                "f-null",
+                64,
+                {
+                    "min_scale_up_domain": 1,
+                    "min_scale_out_gbps_per_accel": 100.0,
+                    "min_checkpoint_gbps_per_accel": 0.0,
+                },
+            )
+        self.assertTrue(str(ctx.exception).startswith("checkpoint_null"), str(ctx.exception))
+
+    def test_step4_regression_validate_placement_refuses_scale_out(self) -> None:
+        bad_spec = self._make_degraded_scale_out_spec()
+        inv = FabricInventory([FabricInstance("f-degraded", bad_spec, installed_accelerators=512.0)])
+        reqs = {
+            "min_scale_up_domain": 1,
+            "min_scale_out_gbps_per_accel": 100,
+            "min_checkpoint_gbps_per_accel": 0.0,
+        }
+        with self.assertRaises(FabricValidationError) as ctx:
+            inv.validate_placement("f-degraded", 64, reqs)
+        self.assertTrue(
+            str(ctx.exception).startswith("scale_out"),
+            f"Expected scale_out refusal, got: {ctx.exception}",
+        )
+
+    def test_step4_regression_validate_claim_refuses_scale_out_and_multisite(self) -> None:
+        bad_spec = self._make_degraded_scale_out_spec()
+        bad_profile = bad_spec.to_fabric_qualification_profile()
+        reqs = {
+            "min_scale_up_domain": 1,
+            "min_scale_out_gbps_per_accel": 100,
+            "min_checkpoint_gbps_per_accel": 0.0,
+        }
+        claim = {
+            "schema": FABRIC_QUALIFICATION_SCHEMA,
+            "kind": "claim",
+            "accelerators": 64,
+            "useful_capacity": {
+                "value": 32.0,
+                "unit": "useful_accelerators",
+                "measure": "useful_accelerator_equivalents",
+            },
+            "fabric": bad_profile,
+            "workload_requirements": reqs,
+        }
+        errs = validate_fabric_qualification_claim(claim)
+        self.assertTrue(
+            any(e.startswith("scale_out") for e in errs),
+            f"Expected error starting with 'scale_out', got: {errs}",
+        )
+
+        # Claim with workload_requirements=None or {} is refused with empty_requirements
+        for empty_req in (None, {}):
+            empty_claim = dict(claim, workload_requirements=empty_req)
+            empty_errs = validate_fabric_qualification_claim(empty_claim)
+            self.assertTrue(
+                any(e.startswith("empty_requirements") for e in empty_errs),
+                f"Expected empty_requirements error for {empty_req!r}, got: {empty_errs}",
+            )
+
+        # Multi-site claim carrying workload_requirements is refused even with single_fabric=False
+        good_profile = get_fabric_spec("nvidia_h200_nvl").to_fabric_qualification_profile()
+        for single_fabric in (False, True):
+            ms_claim = {
+                "schema": FABRIC_QUALIFICATION_SCHEMA,
+                "kind": "claim",
+                "accelerators": 64,
+                "useful_capacity": {
+                    "value": 32.0,
+                    "unit": "useful_accelerators",
+                    "measure": "useful_accelerator_equivalents",
+                },
+                "fabric": good_profile,
+                "sites": 2,
+                "single_fabric": single_fabric,
+                "workload_requirements": ASSUMPTION_TRAINING_WORKLOAD_REQUIREMENTS,
+            }
+            ms_errs = validate_fabric_qualification_claim(ms_claim)
+            self.assertTrue(ms_errs, f"Multi-site claim (single_fabric={single_fabric}) must be refused")
+
+        # Valid single-site claim with qualifying workload_requirements passes
+        ok_claim = {
+            "schema": FABRIC_QUALIFICATION_SCHEMA,
+            "kind": "claim",
+            "accelerators": 64,
+            "useful_capacity": {
+                "value": 32.0,
+                "unit": "useful_accelerators",
+                "measure": "useful_accelerator_equivalents",
+            },
+            "fabric": good_profile,
+            "workload_requirements": ASSUMPTION_TRAINING_WORKLOAD_REQUIREMENTS,
+        }
+        self.assertEqual(validate_fabric_qualification_claim(ok_claim), [])
+
+        # Raw fabric profile extraction: missing oversubscription in referenced profile -> fabric_invalid
+        raw_bad_profile = {
+            "scale_up": {"domain_size": 8},
+            "scale_out": {"bandwidth_gbps_per_accelerator": 400.0},
+            "storage": {"checkpoint_bandwidth_gbps_per_accelerator": 16.0},
+        }
+        ref_claim = dict(ok_claim, fabric="broken_ref")
+        ref_errs = validate_fabric_qualification_claim(ref_claim, profiles={"broken_ref": raw_bad_profile})
+        self.assertTrue(
+            any(e.startswith("fabric_invalid") for e in ref_errs),
+            f"Expected fabric_invalid error, got: {ref_errs}",
+        )
+
+        # Null checkpoint profile with workload_requirements (min_checkpoint=0) -> checkpoint_null
+        null_profile = dict(
+            good_profile,
+            storage={
+                "checkpoint_bandwidth_gbps_per_accelerator": None,
+                "note": "No checkpoint tier",
+            },
+        )
+        null_claim = dict(
+            ok_claim,
+            fabric=null_profile,
+            workload_requirements={
+                "min_scale_up_domain": 1,
+                "min_scale_out_gbps_per_accel": 100.0,
+                "min_checkpoint_gbps_per_accel": 0.0,
+            },
+        )
+        null_errs = validate_fabric_qualification_claim(null_claim)
+        self.assertTrue(
+            any(e.startswith("checkpoint_null") for e in null_errs),
+            f"Expected checkpoint_null error, got: {null_errs}",
+        )
+
+
+class TestQualificationGateCallSiteAudit(unittest.TestCase):
+    def test_all_listed_gates_call_check_workload_requirements_and_avoid_goodput_estimators(self) -> None:
+        listed_set = set(LISTED_QUALIFICATION_GATES)
+        discovered_gate_names = {"validate_placement", "validate_fabric_qualification_claim"}
+        found_in_pkg: set[tuple[str, str, str | None]] = set()
+
+        for py_path in sorted((ROOT / "src" / "ledgerline").rglob("*.py")):
+            rel = py_path.relative_to(ROOT).as_posix()
+            tree = ast.parse(py_path.read_text(encoding="utf-8"), filename=rel)
+            for node in tree.body:
+                if isinstance(node, ast.FunctionDef) and node.name in discovered_gate_names:
+                    found_in_pkg.add((rel, node.name, None))
+                elif isinstance(node, ast.ClassDef):
+                    for item in node.body:
+                        if isinstance(item, ast.FunctionDef) and item.name in discovered_gate_names:
+                            found_in_pkg.add((rel, item.name, node.name))
+
+        self.assertEqual(
+            found_in_pkg,
+            listed_set,
+            f"Package qualification/placement gates drifted from LISTED_QUALIFICATION_GATES: {found_in_pkg ^ listed_set}",
+        )
+
+        for rel, func_name, class_name in LISTED_QUALIFICATION_GATES:
+            tree = ast.parse((ROOT / rel).read_text(encoding="utf-8"), filename=rel)
+            fn_node = _find_function_node(tree, func_name, class_name)
+            self.assertIsNotNone(fn_node, f"Listed gate {rel}:{class_name}.{func_name} not found")
+            assert fn_node is not None
+
+            called_names: set[str] = set()
+            referenced_names: set[str] = set()
+            for sub in ast.walk(fn_node):
+                if isinstance(sub, ast.Call):
+                    if isinstance(sub.func, ast.Name):
+                        called_names.add(sub.func.id)
+                    elif isinstance(sub.func, ast.Attribute):
+                        called_names.add(sub.func.attr)
+                if isinstance(sub, ast.Name):
+                    referenced_names.add(sub.id)
+                elif isinstance(sub, ast.Attribute):
+                    referenced_names.add(sub.attr)
+                # Ensure no `if workload_requirements:` truthiness skip exists in any gate
+                if isinstance(sub, ast.If) and isinstance(sub.test, ast.Name):
+                    self.assertNotEqual(
+                        sub.test.id,
+                        "workload_requirements",
+                        f"Gate {rel}:{func_name} must not have an 'if workload_requirements:' skip",
+                    )
+
+            self.assertIn(
+                "check_workload_requirements",
+                called_names,
+                f"Gate {rel}:{func_name} does not call check_workload_requirements",
+            )
+            self.assertNotIn(
+                "effective_cluster_goodput",
+                referenced_names,
+                f"Gate {rel}:{func_name} must not consume effective_cluster_goodput",
+            )
+            self.assertNotIn(
+                "WorkloadFabricProfile",
+                referenced_names,
+                f"Gate {rel}:{func_name} must not consume WorkloadFabricProfile",
+            )
+
+    def test_goodput_estimator_and_workload_fabric_profile_unchanged(self) -> None:
+        base = get_fabric_spec("nvidia_h200_nvl")
+        res = effective_cluster_goodput(base, 256, workload_profile="balanced_training")
+        self.assertGreater(res["useful_accelerator_equivalents"], 0.0)
+        self.assertEqual(res["evidence_class"], "SIMULATED")
+        custom = WorkloadFabricProfile(
+            name="estimator_check",
+            scale_up_demand_gbps=180.0,
+            scale_out_demand_gbps=20.0,
+            checkpoint_demand_gbps=1.6,
+        )
+        self.assertEqual(custom.name, "estimator_check")
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -19,6 +19,27 @@ from dataclasses import asdict, dataclass, field
 from typing import Any, Mapping, Sequence
 
 FABRIC_QUALIFICATION_SCHEMA = "fabric-qualification/v1"
+WORKLOAD_REQUIREMENTS_CONTRACT_VERSION = 1
+WORKLOAD_REQUIREMENT_REQUIRED_KEYS = frozenset(
+    {
+        "min_scale_up_domain",
+        "min_scale_out_gbps_per_accel",
+        "min_checkpoint_gbps_per_accel",
+    }
+)
+WORKLOAD_REQUIREMENT_OPTIONAL_KEYS = frozenset({"max_oversubscription"})
+WORKLOAD_REQUIREMENT_ALLOWED_KEYS = (
+    WORKLOAD_REQUIREMENT_REQUIRED_KEYS | WORKLOAD_REQUIREMENT_OPTIONAL_KEYS
+)
+WORKLOAD_FABRIC_REQUIRED_KEYS = frozenset(
+    {
+        "scale_up_domain",
+        "scale_out_gbps_per_accel",
+        "oversubscription",
+        "checkpoint_gbps_per_accel",
+    }
+)
+WORKLOAD_REQUIREMENT_MAX_MAGNITUDE = 10**15
 PARAMETER_DATE_DEFAULT = "2026-12-10"
 _ISO_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
@@ -212,6 +233,145 @@ def _check_evidence(doc: Mapping[str, Any], reference_date: str | None = None) -
     return []
 
 
+def _is_valid_contract_int(value: Any, *, min_value: int = 1) -> bool:
+    """Validate an integer contract field without coercing floats or overflowing on huge ints."""
+    if isinstance(value, bool) or not isinstance(value, int):
+        return False
+    return min_value <= value <= WORKLOAD_REQUIREMENT_MAX_MAGNITUDE
+
+
+def _is_valid_contract_number(
+    value: Any,
+    *,
+    min_value: float,
+    strict_min: bool = False,
+) -> bool:
+    """Validate a finite numeric contract field without overflowing on huge ints like 10**400."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return False
+    if isinstance(value, float):
+        if not math.isfinite(value):
+            return False
+        if abs(value) > WORKLOAD_REQUIREMENT_MAX_MAGNITUDE:
+            return False
+    else:
+        if abs(value) > WORKLOAD_REQUIREMENT_MAX_MAGNITUDE:
+            return False
+    if strict_min:
+        return value > min_value
+    return value >= min_value
+
+
+def check_workload_requirements(
+    fabric: Any,
+    requirements: Any,
+) -> tuple[bool, str | None]:
+    """Check a raw 4-key fabric dict against fabric-qualification/v1 workload requirements.
+
+    Contract version 1 (first match wins):
+      1. empty_requirements (None or {})
+      2. bad_value (requirements not a mapping, or any known field wrong type/range/>1e15)
+      3. unknown_key (any key outside the closed 4-key set)
+      4. missing_key (any of the 3 required keys absent)
+      5. fabric_invalid (fabric not a mapping, missing/extra keys, or invalid value/>1e15)
+      6. checkpoint_null (checkpoint_gbps_per_accel is None, refused for every workload)
+      7. scale_up_domain (scale_up_domain < min_scale_up_domain)
+      8. scale_out (scale_out_gbps_per_accel / oversubscription < min_scale_out_gbps_per_accel)
+      9. checkpoint (checkpoint_gbps_per_accel < min_checkpoint_gbps_per_accel)
+     10. oversubscription_limit (max_oversubscription present and oversubscription > limit)
+    """
+    if requirements is None or (isinstance(requirements, Mapping) and len(requirements) == 0):
+        return (False, "empty_requirements")
+    if not isinstance(requirements, Mapping):
+        return (False, "bad_value")
+
+    if "min_scale_up_domain" in requirements and not _is_valid_contract_int(
+        requirements["min_scale_up_domain"], min_value=1
+    ):
+        return (False, "bad_value")
+    if "min_scale_out_gbps_per_accel" in requirements and not _is_valid_contract_number(
+        requirements["min_scale_out_gbps_per_accel"], min_value=0.0, strict_min=False
+    ):
+        return (False, "bad_value")
+    if "min_checkpoint_gbps_per_accel" in requirements and not _is_valid_contract_number(
+        requirements["min_checkpoint_gbps_per_accel"], min_value=0.0, strict_min=False
+    ):
+        return (False, "bad_value")
+    if "max_oversubscription" in requirements and not _is_valid_contract_number(
+        requirements["max_oversubscription"], min_value=1.0, strict_min=False
+    ):
+        return (False, "bad_value")
+
+    req_keys = set(requirements.keys())
+    if req_keys - WORKLOAD_REQUIREMENT_ALLOWED_KEYS:
+        return (False, "unknown_key")
+    if WORKLOAD_REQUIREMENT_REQUIRED_KEYS - req_keys:
+        return (False, "missing_key")
+
+    if not isinstance(fabric, Mapping):
+        return (False, "fabric_invalid")
+    if set(fabric.keys()) != WORKLOAD_FABRIC_REQUIRED_KEYS:
+        return (False, "fabric_invalid")
+
+    scale_up_domain = fabric["scale_up_domain"]
+    scale_out_bw = fabric["scale_out_gbps_per_accel"]
+    oversub = fabric["oversubscription"]
+    ckpt_bw = fabric["checkpoint_gbps_per_accel"]
+
+    if not _is_valid_contract_int(scale_up_domain, min_value=1):
+        return (False, "fabric_invalid")
+    if not _is_valid_contract_number(scale_out_bw, min_value=0.0, strict_min=True):
+        return (False, "fabric_invalid")
+    if not _is_valid_contract_number(oversub, min_value=1.0, strict_min=False):
+        return (False, "fabric_invalid")
+    if ckpt_bw is not None and not _is_valid_contract_number(
+        ckpt_bw, min_value=0.0, strict_min=True
+    ):
+        return (False, "fabric_invalid")
+
+    if ckpt_bw is None:
+        return (False, "checkpoint_null")
+
+    if scale_up_domain < requirements["min_scale_up_domain"]:
+        return (False, "scale_up_domain")
+    if (scale_out_bw / oversub) < requirements["min_scale_out_gbps_per_accel"]:
+        return (False, "scale_out")
+    if ckpt_bw < requirements["min_checkpoint_gbps_per_accel"]:
+        return (False, "checkpoint")
+    if "max_oversubscription" in requirements and oversub > requirements["max_oversubscription"]:
+        return (False, "oversubscription_limit")
+
+    return (True, None)
+
+
+def _extract_raw_contract_fabric_from_profile(profile: Mapping[str, Any]) -> dict[str, Any]:
+    """Extract raw 4-key fabric fields from a profile mapping without coercion or defaults."""
+    raw: dict[str, Any] = {}
+    scale_up = profile.get("scale_up")
+    if isinstance(scale_up, Mapping) and "domain_size" in scale_up:
+        raw["scale_up_domain"] = scale_up["domain_size"]
+    scale_out = profile.get("scale_out")
+    if isinstance(scale_out, Mapping):
+        if "bandwidth_gbps_per_accelerator" in scale_out:
+            raw["scale_out_gbps_per_accel"] = scale_out["bandwidth_gbps_per_accelerator"]
+        if "oversubscription" in scale_out:
+            raw["oversubscription"] = scale_out["oversubscription"]
+    storage = profile.get("storage")
+    if isinstance(storage, Mapping) and "checkpoint_bandwidth_gbps_per_accelerator" in storage:
+        raw["checkpoint_gbps_per_accel"] = storage["checkpoint_bandwidth_gbps_per_accelerator"]
+    return raw
+
+
+def _extract_raw_contract_fabric_from_spec(spec: FabricClusterSpec) -> dict[str, Any]:
+    """Extract raw 4-key fabric fields from a FabricClusterSpec without coercion or defaults."""
+    return {
+        "scale_up_domain": spec.scale_up.domain_size,
+        "scale_out_gbps_per_accel": spec.scale_out.bandwidth_gbps_per_accelerator,
+        "oversubscription": spec.scale_out.oversubscription,
+        "checkpoint_gbps_per_accel": spec.checkpoint_storage_gbps_per_accel,
+    }
+
+
 def validate_fabric_qualification_claim(
     doc: Any,
     profiles: Mapping[str, Mapping[str, Any]] | None = None,
@@ -270,6 +430,24 @@ def validate_fabric_qualification_claim(
                 f"accelerators {acc} exceed max_accelerators_per_fabric {limit}: "
                 "not one coherent cluster"
             )
+    if "workload_requirements" in doc:
+        is_multi_site = (
+            isinstance(sites, int) and not isinstance(sites, bool) and sites > 1
+        ) or (doc.get("single_fabric", True) is False)
+        if is_multi_site:
+            errors.append(
+                "fabric_invalid: multi-site claim with workload_requirements is refused by "
+                "this single-fabric mirror; qualify each site fabric individually"
+            )
+        else:
+            raw_fabric = _extract_raw_contract_fabric_from_profile(profile)
+            qualifies, reason_code = check_workload_requirements(
+                raw_fabric, doc["workload_requirements"]
+            )
+            if not qualifies:
+                errors.append(
+                    f"{reason_code}: workload_requirements not satisfied by fabric profile"
+                )
     return errors
 
 
@@ -1309,13 +1487,19 @@ class FabricInventory:
         self,
         fabric_id: str,
         job_accelerators: float,
-        *,
-        requires_checkpoint_storage: bool = False,
+        workload_requirements: Mapping[str, Any],
     ) -> FabricInstance:
-        """Validate that a job fits inside a single coherent fabric instance."""
+        """Validate that a job fits inside a single coherent fabric and meets workload requirements."""
         if fabric_id not in self._fabrics:
             raise FabricValidationError(f"Unknown fabric_id '{fabric_id}'.")
         inst = self._fabrics[fabric_id]
+        raw_fabric = _extract_raw_contract_fabric_from_spec(inst.spec)
+        qualifies, reason_code = check_workload_requirements(raw_fabric, workload_requirements)
+        if not qualifies:
+            raise FabricValidationError(
+                f"{reason_code}: placement refused on '{fabric_id}' because fabric does not "
+                f"satisfy workload_requirements."
+            )
         req = _require_finite_positive(job_accelerators, "job_accelerators")
         if req > inst.spec.scale_out.max_accelerators_per_fabric:
             raise FabricValidationError(
@@ -1326,10 +1510,5 @@ class FabricInventory:
             raise FabricValidationError(
                 f"Placement refused on '{fabric_id}': job requires {req:g} accelerators > "
                 f"installed={inst.installed_accelerators:g}."
-            )
-        if requires_checkpoint_storage and inst.spec.checkpoint_storage_gbps_per_accel is None:
-            raise FabricValidationError(
-                f"Placement refused on '{fabric_id}': checkpoint-sensitive workload cannot run "
-                f"on fabric with null checkpoint storage bandwidth ({inst.spec.checkpoint_storage_note})."
             )
         return inst
