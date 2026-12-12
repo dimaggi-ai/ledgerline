@@ -21,7 +21,36 @@ from typing import Any, Mapping, Sequence
 FABRIC_QUALIFICATION_SCHEMA = "fabric-qualification/v1"
 PARAMETER_DATE_DEFAULT = "2026-12-10"
 _ISO_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
-VALID_EVIDENCE_CLASSES = frozenset({"SIMULATED", "MEASURED", "PRODUCTION_QUALIFIED"})
+
+# Matched verbatim to usable-compute/fabric/validate_fabric.py@86b95ac:
+# What a useful-capacity number measures. "unit" stays free text for people; "measure" is checked.
+MEASURES: tuple[str, ...] = (
+    "useful_accelerator_hours",
+    "useful_accelerator_equivalents",
+    "tokens_per_minute",
+)
+# Conservative upper bound for tokens_per_minute per accelerator (ASSUMPTION, dated 2026-12-10).
+# Used to reject physically absurd tokens_per_minute claims (e.g. 1e30 tpm on 64 accelerators).
+MAX_TOKENS_PER_MIN_PER_ACCELERATOR: float = 250_000.0
+MAX_TOKENS_PER_MIN_PER_ACCELERATOR_PROVENANCE: dict[str, Any] = {
+    "value": MAX_TOKENS_PER_MIN_PER_ACCELERATOR,
+    "unit": "tokens_per_minute_per_accelerator",
+    "evidence_class": "ASSUMPTION",
+    "as_of": PARAMETER_DATE_DEFAULT,
+    "source": "Conservative upper-bound sanity ceiling for single-accelerator inference throughput",
+}
+# Evidence classes a spec or claim may carry. Production qualification is a human acceptance gate
+# and can never be granted by a schema or fabric validator.
+EVIDENCE_CLASSES: tuple[str, ...] = (
+    "ASSUMPTION",
+    "scenario",
+    "SIMULATED",
+    "EMULATED-MEASURED",
+    "MEASURED",
+)
+VALID_EVIDENCE_CLASSES = frozenset(EVIDENCE_CLASSES)
+NEEDS_RECEIPT: tuple[str, ...] = ("EMULATED-MEASURED", "MEASURED")
+RECEIPT_FIELDS: tuple[str, ...] = ("source", "as_of", "cluster_id", "run_id")
 
 REQUIRED_PROVENANCE_PATHS: tuple[tuple[str, str], ...] = (
     ("scale_up", "domain_size"),
@@ -37,14 +66,17 @@ class FabricValidationError(ValueError):
     """Raised when a fabric cluster specification or claim fails fail-closed validation."""
 
 
-def _date_ok(value: Any) -> bool:
+def _parse_iso_date(value: Any) -> dt.date | None:
     if not isinstance(value, str) or not _ISO_DATE_RE.match(value.strip()):
-        return False
+        return None
     try:
-        dt.date.fromisoformat(value.strip())
-        return True
+        return dt.date.fromisoformat(value.strip())
     except ValueError:
-        return False
+        return None
+
+
+def _date_ok(value: Any) -> bool:
+    return _parse_iso_date(value) is not None
 
 
 def _num_errors(path: str, value: Any) -> list[str]:
@@ -60,7 +92,9 @@ def _num_errors(path: str, value: Any) -> list[str]:
     return [] if value > 0 else [f"{path}: must be > 0"]
 
 
-def validate_fabric_qualification_profile(doc: Any) -> list[str]:
+def validate_fabric_qualification_profile(
+    doc: Any, reference_date: str | None = None
+) -> list[str]:
     """Validate a fabric-qualification/v1 profile document (vendored normative logic)."""
     errors: list[str] = []
     if (
@@ -110,11 +144,78 @@ def validate_fabric_qualification_profile(doc: Any) -> list[str]:
         or any(not isinstance(fd, str) or not fd.strip() for fd in fdoms)
     ):
         errors.append("failure_domains: must be a non-empty list of non-empty strings")
+    if "evidence_class" in doc:
+        errors += _check_evidence(doc, reference_date=reference_date)
     return errors
 
 
+def _check_measure(cap: Mapping[str, Any], value: float | int | None, acc: Any) -> list[str]:
+    """Bind the number to a known measure and bound it by the accelerators claimed."""
+    measure = cap.get("measure")
+    if measure not in MEASURES:
+        return [f"useful_capacity.measure: must be one of {MEASURES}"]
+    if value is None or isinstance(acc, bool) or not isinstance(acc, int) or acc < 1:
+        return []
+    if measure == "useful_accelerator_equivalents" and value > acc:
+        return [
+            f"useful_capacity: {value:g} useful accelerator-equivalents exceeds the {acc} accelerators claimed"
+        ]
+    if measure == "useful_accelerator_hours":
+        h = cap.get("horizon_hours")
+        if isinstance(h, bool) or not isinstance(h, (int, float)) or not math.isfinite(h) or h <= 0:
+            return ["useful_capacity.horizon_hours: must be a finite number > 0 for useful_accelerator_hours"]
+        if value > acc * h:
+            return [
+                f"useful_capacity: {value:g} useful accelerator-hours exceeds {acc} accelerators x {h:g} h"
+            ]
+    if measure == "tokens_per_minute":
+        max_tpm = acc * MAX_TOKENS_PER_MIN_PER_ACCELERATOR
+        if value > max_tpm:
+            return [
+                f"useful_capacity: {value:g} tokens_per_minute exceeds {acc} accelerators x "
+                f"{MAX_TOKENS_PER_MIN_PER_ACCELERATOR:g} tokens/min/accelerator ceiling ({max_tpm:g})"
+            ]
+    return []
+
+
+def _check_evidence(doc: Mapping[str, Any], reference_date: str | None = None) -> list[str]:
+    """A caller cannot raise an evidence class by naming it: measured classes need a receipt."""
+    ev = doc.get("evidence_class", "SIMULATED")
+    if not isinstance(ev, str) or ev not in EVIDENCE_CLASSES:
+        return [
+            f"evidence_class: {ev!r} is not one of {EVIDENCE_CLASSES}; production qualification "
+            "cannot be granted by a schema validator"
+        ]
+    if ev in NEEDS_RECEIPT:
+        r = doc.get("measurement_receipt")
+        if r is None:
+            r = doc.get("evidence_receipt")
+        if not isinstance(r, Mapping):
+            return [f"evidence_class {ev}: needs a measurement_receipt with {RECEIPT_FIELDS}"]
+        missing = [f for f in RECEIPT_FIELDS if not isinstance(r.get(f), str) or not r[f].strip()]
+        if missing:
+            return [f"measurement_receipt: missing {missing}"]
+        as_of_date = _parse_iso_date(r.get("as_of"))
+        if as_of_date is None:
+            return ["measurement_receipt.as_of: must be an ISO date"]
+        if reference_date is None:
+            ref_date = dt.date.today()
+        else:
+            ref_date = _parse_iso_date(reference_date)
+            if ref_date is None:
+                return [f"reference_date: must be an ISO date, got {reference_date!r}"]
+        if as_of_date > ref_date:
+            return [
+                f"measurement_receipt.as_of: {as_of_date.isoformat()} is in the future "
+                f"(> reference_date {ref_date.isoformat()})"
+            ]
+    return []
+
+
 def validate_fabric_qualification_claim(
-    doc: Any, profiles: Mapping[str, Mapping[str, Any]] | None = None
+    doc: Any,
+    profiles: Mapping[str, Mapping[str, Any]] | None = None,
+    reference_date: str | None = None,
 ) -> list[str]:
     """Validate a fabric-qualification/v1 capacity claim document."""
     if (
@@ -134,6 +235,9 @@ def validate_fabric_qualification_claim(
         v = cap.get("value")
         if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v) or v < 0:
             errors.append("useful_capacity.value: must be a finite number >= 0")
+            v = None
+        errors += _check_measure(cap, v, acc)
+    errors += _check_evidence(doc, reference_date=reference_date)
     fabric = doc.get("fabric")
     if fabric is None:
         return errors + [
@@ -146,7 +250,7 @@ def validate_fabric_qualification_claim(
             return errors + [f"fabric: profile {fabric!r} not found"]
     elif isinstance(fabric, Mapping):
         profile = fabric
-        perr = validate_fabric_qualification_profile(profile)
+        perr = validate_fabric_qualification_profile(profile, reference_date=reference_date)
         if perr:
             return errors + [f"fabric (inline): {e}" for e in perr]
     else:
@@ -170,14 +274,16 @@ def validate_fabric_qualification_claim(
 
 
 def validate_fabric_qualification_document(
-    doc: Any, profiles: Mapping[str, Mapping[str, Any]] | None = None
+    doc: Any,
+    profiles: Mapping[str, Mapping[str, Any]] | None = None,
+    reference_date: str | None = None,
 ) -> list[str]:
     """Dispatch validation for a fabric-qualification/v1 profile or claim document."""
     kind = doc.get("kind") if isinstance(doc, Mapping) else None
     if kind == "profile":
-        return validate_fabric_qualification_profile(doc)
+        return validate_fabric_qualification_profile(doc, reference_date=reference_date)
     if kind == "claim":
-        return validate_fabric_qualification_claim(doc, profiles)
+        return validate_fabric_qualification_claim(doc, profiles, reference_date=reference_date)
     return [f"kind must be 'profile' or 'claim' ({FABRIC_QUALIFICATION_SCHEMA})"]
 
 
@@ -252,9 +358,15 @@ class FabricClusterSpec:
     provenance: dict[str, dict[str, Any]] = field(default_factory=dict)
     checkpoint_storage_note: str = ""
     evidence_class: str = "SIMULATED"
+    evidence_receipt: dict[str, Any] | None = None
     region_scope: str = "single_site_coherent"
     is_single_coherent_site: bool = True
     sites: tuple[str, ...] = ("site-a",)
+
+    @property
+    def measurement_receipt(self) -> dict[str, Any] | None:
+        """Alias matching fabric-qualification/v1 claim receipt naming."""
+        return self.evidence_receipt
 
     @property
     def max_accelerators_per_fabric(self) -> int:
@@ -267,7 +379,7 @@ class FabricClusterSpec:
         }
         if self.checkpoint_storage_note:
             storage["note"] = self.checkpoint_storage_note
-        return {
+        profile: dict[str, Any] = {
             "schema": FABRIC_QUALIFICATION_SCHEMA,
             "kind": "profile",
             "id": self.family,
@@ -290,6 +402,9 @@ class FabricClusterSpec:
             "failure_domains": list(self.scale_out.failure_domains),
             "provenance": {k: dict(v) for k, v in self.provenance.items()},
         }
+        if self.evidence_receipt is not None:
+            profile["measurement_receipt"] = dict(self.evidence_receipt)
+        return profile
 
     def to_dict(self) -> dict[str, Any]:
         """Serialize to a JSON-compatible dictionary."""
@@ -735,7 +850,10 @@ def _coerce_scale_out(raw: Any) -> ScaleOutNetwork:
     return so
 
 
-def validate_fabric_spec(spec: FabricClusterSpec | Mapping[str, Any]) -> FabricClusterSpec:
+def validate_fabric_spec(
+    spec: FabricClusterSpec | Mapping[str, Any],
+    reference_date: str | None = None,
+) -> FabricClusterSpec:
     """Fail-closed validator for coherent-cluster fabric specifications.
 
     Enforces the vendored DIMAGGI fabric-qualification/v1 contract:
@@ -764,6 +882,7 @@ def validate_fabric_spec(spec: FabricClusterSpec | Mapping[str, Any]) -> FabricC
             "hourly_spot_usd": spec.hourly_spot_usd,
             "provenance": spec.provenance,
             "evidence_class": spec.evidence_class,
+            "evidence_receipt": spec.evidence_receipt,
             "region_scope": spec.region_scope,
         }
     elif isinstance(spec, Mapping):
@@ -858,11 +977,20 @@ def validate_fabric_spec(spec: FabricClusterSpec | Mapping[str, Any]) -> FabricC
         str(k): dict(v) if isinstance(v, Mapping) else {} for k, v in raw_prov.items()
     }
 
-    evidence_class = str(raw_map.get("evidence_class", "SIMULATED"))
-    if evidence_class not in VALID_EVIDENCE_CLASSES:
-        raise FabricValidationError(
-            f"Invalid 'evidence_class': '{evidence_class}'. Must be one of {sorted(VALID_EVIDENCE_CLASSES)}."
-        )
+    raw_ev = raw_map.get("evidence_class", "SIMULATED")
+    raw_receipt = raw_map.get("evidence_receipt")
+    if raw_receipt is None:
+        raw_receipt = raw_map.get("measurement_receipt")
+    ev_errors = _check_evidence(
+        {"evidence_class": raw_ev, "measurement_receipt": raw_receipt},
+        reference_date=reference_date,
+    )
+    if ev_errors:
+        raise FabricValidationError("; ".join(ev_errors))
+    evidence_class = str(raw_ev)
+    evidence_receipt_copy: dict[str, Any] | None = (
+        dict(raw_receipt) if isinstance(raw_receipt, Mapping) else None
+    )
     region_scope = _require_non_empty_str(
         raw_map.get("region_scope", "single_site_coherent"), "region_scope"
     )
@@ -882,13 +1010,17 @@ def validate_fabric_spec(spec: FabricClusterSpec | Mapping[str, Any]) -> FabricC
         hourly_spot_usd=hourly_spot,
         provenance=provenance_copy,
         evidence_class=evidence_class,
+        evidence_receipt=evidence_receipt_copy,
         region_scope=region_scope,
         is_single_coherent_site=True,
         sites=sites_tuple,
     )
 
     # Normative fabric-qualification/v1 profile check
-    profile_errors = validate_fabric_qualification_profile(validated.to_fabric_qualification_profile())
+    profile_errors = validate_fabric_qualification_profile(
+        validated.to_fabric_qualification_profile(),
+        reference_date=reference_date,
+    )
     if profile_errors:
         raise FabricValidationError(
             "fabric-qualification/v1 validation failed: " + "; ".join(profile_errors)
@@ -906,12 +1038,119 @@ def get_fabric_spec(family: str) -> FabricClusterSpec:
     return validate_fabric_spec(EXTENDED_FABRIC_CATALOG[family])
 
 
-def effective_cluster_goodput(spec: FabricClusterSpec, accelerators: float) -> dict[str, float]:
+@dataclass(frozen=True)
+class WorkloadFabricProfile:
+    """Workload communication and checkpoint demand profile for cluster goodput modeling."""
+
+    name: str
+    scale_up_demand_gbps: float
+    scale_out_demand_gbps: float
+    checkpoint_demand_gbps: float
+    tensor_parallel_degree: int = 4
+    requires_checkpoint_storage: bool = True
+
+
+WORKLOAD_FABRIC_PROFILES: dict[str, WorkloadFabricProfile] = {
+    "balanced_training": WorkloadFabricProfile(
+        name="balanced_training",
+        scale_up_demand_gbps=180.0,
+        scale_out_demand_gbps=20.0,
+        checkpoint_demand_gbps=1.6,
+        tensor_parallel_degree=4,
+        requires_checkpoint_storage=True,
+    ),
+    "scale_up_bound": WorkloadFabricProfile(
+        name="scale_up_bound",
+        scale_up_demand_gbps=900.0,
+        scale_out_demand_gbps=10.0,
+        checkpoint_demand_gbps=0.5,
+        tensor_parallel_degree=8,
+        requires_checkpoint_storage=True,
+    ),
+    "scale_out_bound": WorkloadFabricProfile(
+        name="scale_out_bound",
+        scale_up_demand_gbps=120.0,
+        scale_out_demand_gbps=200.0,
+        checkpoint_demand_gbps=1.6,
+        tensor_parallel_degree=4,
+        requires_checkpoint_storage=True,
+    ),
+    "checkpoint_bound": WorkloadFabricProfile(
+        name="checkpoint_bound",
+        scale_up_demand_gbps=120.0,
+        scale_out_demand_gbps=20.0,
+        checkpoint_demand_gbps=16.0,
+        tensor_parallel_degree=4,
+        requires_checkpoint_storage=True,
+    ),
+    "inference": WorkloadFabricProfile(
+        name="inference",
+        scale_up_demand_gbps=240.0,
+        scale_out_demand_gbps=8.0,
+        checkpoint_demand_gbps=0.0,
+        tensor_parallel_degree=4,
+        requires_checkpoint_storage=False,
+    ),
+}
+
+
+def _resolve_workload_profile(
+    workload_profile: str | WorkloadFabricProfile | None,
+) -> WorkloadFabricProfile:
+    if workload_profile is None:
+        return WORKLOAD_FABRIC_PROFILES["balanced_training"]
+    if isinstance(workload_profile, WorkloadFabricProfile):
+        _require_non_empty_str(workload_profile.name, "workload_profile.name")
+        _require_finite_positive(
+            workload_profile.scale_up_demand_gbps,
+            "workload_profile.scale_up_demand_gbps",
+            allow_zero=True,
+        )
+        _require_finite_positive(
+            workload_profile.scale_out_demand_gbps,
+            "workload_profile.scale_out_demand_gbps",
+            allow_zero=True,
+        )
+        _require_finite_positive(
+            workload_profile.checkpoint_demand_gbps,
+            "workload_profile.checkpoint_demand_gbps",
+            allow_zero=True,
+        )
+        _require_positive_int(
+            workload_profile.tensor_parallel_degree,
+            "workload_profile.tensor_parallel_degree",
+        )
+        return workload_profile
+    if isinstance(workload_profile, str):
+        if workload_profile not in WORKLOAD_FABRIC_PROFILES:
+            raise FabricValidationError(
+                f"Unknown workload_profile '{workload_profile}'. "
+                f"Valid profiles: {sorted(WORKLOAD_FABRIC_PROFILES.keys())}."
+            )
+        return WORKLOAD_FABRIC_PROFILES[workload_profile]
+    raise FabricValidationError(
+        f"Expected workload_profile str, WorkloadFabricProfile, or None; got {type(workload_profile).__name__}."
+    )
+
+
+def effective_cluster_goodput(
+    spec: FabricClusterSpec,
+    accelerators: float,
+    workload_profile: str | WorkloadFabricProfile | None = None,
+) -> dict[str, Any]:
     """Report cluster-level useful capacity metrics alongside raw accelerator counts.
+
+    Models exposed overheads from the workload's limiting fabric resources:
+      - scale-up bandwidth and domain size (spilling tensor parallelism across
+        scale-out when tensor_parallel_degree > scale_up.domain_size),
+      - scale-out bandwidth and oversubscription (growing with domain count),
+      - checkpoint storage bandwidth (refusing null checkpoint storage on
+        checkpoint-sensitive workloads).
 
     Refuses any count exceeding spec.scale_out.max_accelerators_per_fabric.
     """
     validated = validate_fabric_spec(spec)
+    profile = _resolve_workload_profile(workload_profile)
     raw = _require_finite_positive(accelerators, "accelerators", allow_zero=True)
     if raw > validated.scale_out.max_accelerators_per_fabric:
         raise FabricValidationError(
@@ -919,10 +1158,50 @@ def effective_cluster_goodput(spec: FabricClusterSpec, accelerators: float) -> d
             f"max_accelerators_per_fabric={validated.scale_out.max_accelerators_per_fabric} "
             f"for '{validated.family}'."
         )
-    # Oversubscription degrades effective collective goodput above 1.0
-    oversub_penalty = 1.0 / (1.0 + 0.08 * (validated.scale_out.oversubscription - 1.0))
-    effective_goodput_factor = validated.base_goodput_factor * oversub_penalty
+
+    needs_ckpt = profile.requires_checkpoint_storage or profile.checkpoint_demand_gbps > 0.0
+    if needs_ckpt and validated.checkpoint_storage_gbps_per_accel is None:
+        raise FabricValidationError(
+            f"Refusing checkpoint-sensitive workload '{profile.name}' on fabric '{validated.family}': "
+            f"checkpoint_storage_gbps_per_accel is null ({validated.checkpoint_storage_note})."
+        )
+
+    effective_so_bw = (
+        validated.scale_out.bandwidth_gbps_per_accelerator / validated.scale_out.oversubscription
+    )
+    su_bw = validated.scale_up.bandwidth_gbps_per_accelerator_unidirectional
+    domain_size = validated.scale_up.domain_size
+
+    if profile.tensor_parallel_degree > domain_size and raw > domain_size:
+        in_domain_frac = domain_size / float(profile.tensor_parallel_degree)
+        effective_su_bw = 1.0 / (
+            (in_domain_frac / su_bw) + ((1.0 - in_domain_frac) / effective_so_bw)
+        )
+    else:
+        effective_su_bw = su_bw
+
+    su_overhead = profile.scale_up_demand_gbps / effective_su_bw
+    domains = max(1.0, raw / float(domain_size)) if raw > 0.0 else 1.0
+    so_overhead = (profile.scale_out_demand_gbps / effective_so_bw) * (
+        1.0 + 0.05 * math.log2(domains)
+    )
+    if validated.checkpoint_storage_gbps_per_accel is not None and profile.checkpoint_demand_gbps > 0.0:
+        ckpt_overhead = profile.checkpoint_demand_gbps / validated.checkpoint_storage_gbps_per_accel
+    else:
+        ckpt_overhead = 0.0
+
+    fabric_efficiency = 1.0 / (1.0 + su_overhead + so_overhead + ckpt_overhead)
+    effective_goodput_factor = validated.base_goodput_factor * fabric_efficiency
     useful_accels = raw * effective_goodput_factor
+
+    overheads = {
+        "scale_up": su_overhead,
+        "scale_out": so_overhead,
+        "checkpoint_storage": ckpt_overhead,
+    }
+    max_overhead_key = max(overheads, key=lambda k: overheads[k])
+    limiting_resource = max_overhead_key if overheads[max_overhead_key] > 0.0 else "compute"
+
     ckpt_tbps = (
         round((raw * validated.checkpoint_storage_gbps_per_accel) / 8000.0, 4)
         if validated.checkpoint_storage_gbps_per_accel is not None
@@ -941,6 +1220,14 @@ def effective_cluster_goodput(spec: FabricClusterSpec, accelerators: float) -> d
         ),
         "cluster_power_mw": round((raw * validated.power_kw_per_accel) / 1000.0, 4),
         "checkpoint_bandwidth_tbps": ckpt_tbps,
+        "workload_profile": profile.name,
+        "limiting_resource": limiting_resource,
+        "fabric_efficiency": round(fabric_efficiency, 6),
+        "scale_up_overhead": round(su_overhead, 6),
+        "scale_out_overhead": round(so_overhead, 6),
+        "checkpoint_overhead": round(ckpt_overhead, 6),
+        "evidence_class": validated.evidence_class,
+        "as_of": validated.parameter_date,
     }
 
 
