@@ -65,151 +65,134 @@
   }
 
   /* =========================================================================
-   * 2. Static Reference Definitions (Shocks, Families, Teams, Lineage, Proposals)
+   * 2. Scenario Inputs and Validation (data/scenario.js)
    * ========================================================================= */
-  const SHOCK_DEFS = [
-    {
-      id: 'inference_surge',
-      name: '3x Inference Surge',
-      short: '3x Inference',
-      desc: 'Agentic reasoning & tool-use traffic triples inference demand from Week 38 onward, stressing KV-cache & egress.'
-    },
-    {
-      id: 'vendor_slip',
-      name: '2-Quarter Vendor Slip',
-      short: '2Q Vendor Slip',
-      desc: 'Primary GB200 NVL72 & liquid-cooled rack tranche slips 26 weeks, triggering contractual cure breaches.'
-    },
-    {
-      id: 'standby_power',
-      name: 'Delayed Standby Power',
-      short: 'Standby Power Delay',
-      desc: 'Substation interconnect & 100MW standby site energization slip 18 weeks, stranding delivered racks without fabric power.'
-    },
-    {
-      id: 'quota_hoarding',
-      name: 'Silent Quota Hoarding',
-      short: 'Quota Hoarding',
-      desc: 'Research groups park idle coherent slices (>14d stale holds) and run off-ledger side trades, cutting productive goodput.'
-    },
-    {
-      id: 'checkpoint_expansion',
-      name: 'Checkpoint Retention Expansion',
-      short: 'Checkpoint Expansion',
-      desc: 'Compliance & RLHF rollback policies expand Tier-1 NVMe checkpoint retention 2.5x, adding storage & stall overhead.'
-    },
-    {
-      id: 'safety_pause',
-      name: 'Safety Release Pause',
-      short: 'Safety Pause',
-      desc: '60-day frontier release gate pauses production rollout, shifting capacity to red-teaming while idling inference reservations.'
-    }
-  ];
+  const SCENARIO = window.LEDGERLINE_SCENARIO;
+  const EFFECTS = ['reclaim', 'cure_notice', 'formalize_side_trade', 'quarantine', 'checkpoint_compaction'];
+  const SHOCK_IDS = ['inference_surge', 'vendor_slip', 'standby_power', 'quota_hoarding', 'checkpoint_expansion', 'safety_pause'];
+  const FAMILY_IDS = ['NVIDIA', 'TPU', 'Trainium', 'AMD'];
+  const TEAM_IDS = ['pretrain', 'posttrain', 'inference', 'agentic', 'multimodal', 'safety'];
 
-  const FAMILY_BASE = [
-    {
-      id: 'NVIDIA',
-      label: 'NVIDIA GB200 / B200 NVL72',
-      raw: 24576,
-      placeableRatio: 0.92,
-      productiveRatio: 0.84,
-      fabricSpec: 'NVLink 5 (1.8 TB/s) · 800G IB NDR/XDR (1:1) · 320 GB/s NVMe-Lustre',
-      costPerUsefulHr: 4.18,
-      qualified: true
-    },
-    {
-      id: 'TPU',
-      label: 'TPU v6e / v5p Slices',
-      raw: 16384,
-      placeableRatio: 0.94,
-      productiveRatio: 0.87,
-      fabricSpec: '3D Torus ICI + OCS Optical Slices · Regional NVMe-GCS',
-      costPerUsefulHr: 3.12,
-      qualified: true
-    },
-    {
-      id: 'Trainium',
-      label: 'AWS Trainium2 UltraClusters',
-      raw: 10240,
-      placeableRatio: 0.89,
-      productiveRatio: 0.81,
-      fabricSpec: 'NeuronLink v2 · EFAv3 3.2 Tbps/node · FSx Lustre',
-      costPerUsefulHr: 2.74,
-      qualified: true
-    },
-    {
-      id: 'AMD',
-      label: 'AMD MI325X / MI355X Pods',
-      raw: 6144,
-      placeableRatio: 0.71,
-      productiveRatio: 0.62,
-      fabricSpec: 'Infinity Fabric · 400G RoCEv2 (2:1 oversubscribed · Tranche-D ECN pending)',
-      costPerUsefulHr: 3.65,
-      qualified: false
-    }
-  ];
+  // Check the scenario before rendering. On failure, show the error in place of the dashboard.
+  function showScenarioError(message) {
+    const show = () => {
+      const main = document.getElementById('main-content');
+      if (!main) return;
+      main.innerHTML = '<div class="card" role="alert"><h2 class="card-title">Demo data could not load</h2><p class="card-desc"></p></div>';
+      main.querySelector('p').textContent = message;
+      const tabs = document.querySelector('.tab-nav-wrap');
+      if (tabs) tabs.hidden = true;
+      const toggle = document.getElementById('theme-toggle');
+      if (toggle) toggle.hidden = true;
+    };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', show);
+    else show();
+  }
 
-  const TEAM_BASE = [
-    { id: 'pretrain', name: 'Frontier Pre-Training', quota: 18432, util: 0.89, staleHrs: 420, sideTrade: false, creditsEarned: 1420, creditsRedeemed: 890 },
-    { id: 'posttrain', name: 'Post-Training & RL', quota: 9216, util: 0.82, staleHrs: 1840, sideTrade: false, creditsEarned: 2180, creditsRedeemed: 640 },
-    { id: 'inference', name: 'Production Inference', quota: 11264, util: 0.91, staleHrs: 190, sideTrade: false, creditsEarned: 960, creditsRedeemed: 910 },
-    { id: 'agentic', name: 'Agentic Coding & Tools', quota: 5120, util: 0.78, staleHrs: 2950, sideTrade: true, creditsEarned: 740, creditsRedeemed: 310 },
-    { id: 'multimodal', name: 'Multimodal Research', quota: 4608, util: 0.66, staleHrs: 4820, sideTrade: true, creditsEarned: 1890, creditsRedeemed: 220 },
-    { id: 'safety', name: 'Safety & Red-Teaming', quota: 2560, util: 0.84, staleHrs: 310, sideTrade: false, creditsEarned: 1310, creditsRedeemed: 400 }
-  ];
+  function validateScenario(sc) {
+    if (!sc) return ['data/scenario.js did not load (window.LEDGERLINE_SCENARIO missing)'];
+    const errs = [];
+    const num = (v) => typeof v === 'number' && Number.isFinite(v);
+    const str = (v) => typeof v === 'string' && v.length > 0;
+    const bool = (v) => typeof v === 'boolean';
+    const need = (obj, where, fields, test, kind) => fields.forEach((k) => {
+      if (!obj || !test(obj[k])) errs.push(`${where}.${k} must be ${kind}`);
+    });
+    const optNum = (obj, where, fields) => fields.forEach((k) => {
+      if (obj && obj[k] !== undefined && !num(obj[k])) errs.push(`${where}.${k} must be a number`);
+    });
+    const list = (arr) => (Array.isArray(arr) ? arr : []);
+    const ids = (arr) => list(arr).map((x) => x && x.id).sort().join(',');
+    const quarters = (arr) => Array.isArray(arr) && arr.length === 8 && arr.every((q) => q === 0 || q === 1 || q === 2);
 
-  const BASE_PROPOSALS = [
-    {
-      id: 'PROP-2026-104',
-      title: 'Reclaim 1,024 stale-hold GPUs from Multimodal Research (>19d idle)',
-      team: 'Multimodal Research → Production Inference',
-      impactUsdM: 4.8,
-      creditsAwarded: 640,
-      lineageNode: 'node_proposal',
-      policyGate: 'Tool Guard · QuotaReclaimPolicy v2.1 (Human Sign-Off Required)',
-      rationale: '1,024 GPUs in Slice MM-04 recorded <4.2% SM occupancy over 19 consecutive days with no active checkpoint writer.'
-    },
-    {
-      id: 'PROP-2026-109',
-      title: 'Issue Cure-Period Default Notice on Vendor-A Q3 100MW Tranche',
-      team: 'Capacity Procurement · Legal & SRE',
-      impactUsdM: 18.6,
-      creditsAwarded: 0,
-      lineageNode: 'node_commitment',
-      policyGate: 'Tool Guard · ContractClauseRadar v1.4 (Human Sign-Off Required)',
-      rationale: 'Liquid-cooled delivery slipped 74 days past contractual cure window (60d); triggers penalty & termination option.'
-    },
-    {
-      id: 'PROP-2026-112',
-      title: 'Formalize Off-Ledger Side-Trade between Agentic Coding & Post-Training',
-      team: 'Agentic Coding & Tools ↔ Post-Training & RL',
-      impactUsdM: 2.3,
-      creditsAwarded: 380,
-      lineageNode: 'node_allocation',
-      policyGate: 'Tool Guard · ShadowTransferDetector v1.2 (Human Sign-Off Required)',
-      rationale: 'Detected 512 GPU-slice transfer executed outside Ledgerline quota table; re-recording restores WAPE attribution.'
-    },
-    {
-      id: 'PROP-2026-118',
-      title: 'Quarantine 1,782 Unqualified AMD RoCEv2 GPUs from Frontier Training Pool',
-      team: 'Fabric Qualification · NetOps',
-      impactUsdM: 3.9,
-      creditsAwarded: 210,
-      lineageNode: 'node_assumption',
-      policyGate: 'Tool Guard · CoherentClusterGate v3.0 (Human Sign-Off Required)',
-      rationale: 'Tranche-D 2:1 RoCEv2 oversubscription fails AllReduce p99 tail-latency threshold; route only to single-node inference.'
-    },
-    {
-      id: 'PROP-2026-121',
-      title: 'Activate Tiered Checkpoint Compaction to Cut Tier-1 NVMe Spillover',
-      team: 'Storage SRE · Pre-Training',
-      impactUsdM: 5.4,
-      creditsAwarded: 490,
-      lineageNode: 'node_occupancy',
-      policyGate: 'Tool Guard · StorageGuard v1.8 (Human Sign-Off Required)',
-      rationale: 'Async FP8 delta-checkpointing reduces Tier-1 NVMe occupancy by 38% without increasing recovery RPO.'
-    }
-  ];
+    if (!str(sc.redTeamPreset)) errs.push('redTeamPreset must be text');
+
+    const d = sc.demand;
+    need(d, 'demand', ['startP50', 'endP50', 'growthExponent', 'seasonalAmp', 'baseInstalled'], num, 'a number');
+    if (!d || !Array.isArray(d.supplySteps)) errs.push('demand.supplySteps must be a list');
+    else d.supplySteps.forEach((st, i) => {
+      need(st, `demand.supplySteps[${i}]`, ['week', 'gpus'], num, 'a number');
+      optNum(st, `demand.supplySteps[${i}]`, ['weekVendorShock']);
+    });
+
+    if (ids(sc.families) !== [...FAMILY_IDS].sort().join(',')) errs.push(`families ids must be ${FAMILY_IDS.join(', ')}`);
+    list(sc.families).forEach((f) => {
+      need(f, `family ${f && f.id}`, ['raw', 'placeableRatio', 'productiveRatio', 'costPerUsefulHr', 'weight'], num, 'a number');
+      need(f, `family ${f && f.id}`, ['label', 'fabricSpec'], str, 'text');
+      need(f, `family ${f && f.id}`, ['qualified'], bool, 'true or false');
+    });
+
+    if (ids(sc.teams) !== [...TEAM_IDS].sort().join(',')) errs.push(`teams ids must be ${TEAM_IDS.join(', ')}`);
+    list(sc.teams).forEach((t) => {
+      need(t, `team ${t && t.id}`, ['quota', 'util', 'staleHrs', 'creditsEarned', 'creditsRedeemed'], num, 'a number');
+      need(t, `team ${t && t.id}`, ['name'], str, 'text');
+      need(t, `team ${t && t.id}`, ['sideTrade'], bool, 'true or false');
+    });
+
+    const trIds = new Set(list(sc.tranches).map((t) => t && t.id));
+    if (!Array.isArray(sc.tranches) || sc.tranches.length < 1) errs.push('tranches must be a non-empty list');
+    else if (trIds.size !== sc.tranches.length) errs.push('tranche ids must be unique');
+    list(sc.tranches).forEach((t) => {
+      const w = `tranche ${t && t.id}`;
+      need(t, w, ['id'], str, 'text');
+      need(t, w, ['mw', 'gpus', 'slipDays', 'cureDays', 'recoverableBaseM'], num, 'a number');
+      optNum(t, w, ['slipDaysVendorShock', 'slipDaysStandbyShock']);
+      need(t, w, ['name', 'site', 'contractDate'], str, 'text');
+      need(t, w, ['fabricQualified'], bool, 'true or false');
+      if (t && t.standbySite !== undefined && !bool(t.standbySite)) errs.push(`${w}.standbySite must be true or false`);
+      ['powerQ', 'coolingQ', 'fabricQ', 'standbyQ'].forEach((k) => {
+        if (!t || !quarters(t[k])) errs.push(`${w}.${k} must be 8 values of 0, 1 or 2`);
+      });
+      ['powerQStandbyShock', 'standbyQStandbyShock'].forEach((k) => {
+        if (t && t[k] !== undefined && !quarters(t[k])) errs.push(`${w}.${k} must be 8 values of 0, 1 or 2`);
+      });
+    });
+
+    const props = Array.isArray(sc.proposals) ? sc.proposals : [];
+    if (props.map((x) => x && x.effect).sort().join(',') !== [...EFFECTS].sort().join(',')) errs.push(`proposals must have one each of ${EFFECTS.join(', ')}`);
+    if (new Set(props.map((x) => x && x.id)).size !== props.length) errs.push('proposal ids must be unique');
+    props.forEach((p) => {
+      const w = `proposal ${p && p.id}`;
+      need(p, w, ['gpus', 'impactUsdM', 'creditsAwarded'], num, 'a number');
+      need(p, w, ['id', 'title', 'team', 'rationale', 'policyGate', 'lineageNode'], str, 'text');
+      if (!p) return;
+      ['fromTeam', 'toTeam'].forEach((k) => {
+        if (p[k] !== null && !TEAM_IDS.includes(p[k])) errs.push(`${w}.${k} must be null or a known team id`);
+      });
+      if (p.effect === 'reclaim' && (p.fromTeam === null || p.toTeam === null)) errs.push(`${w} must name fromTeam and toTeam`);
+      if (p.trancheId !== undefined && !trIds.has(p.trancheId)) errs.push(`${w}.trancheId must be a known tranche id`);
+      if (p.effect === 'cure_notice' && p.trancheId === undefined) errs.push(`${w} must name a trancheId`);
+    });
+
+    if (!Array.isArray(sc.nonAccel) || sc.nonAccel.length < 1) errs.push('nonAccel must be a non-empty list');
+    else if (new Set(sc.nonAccel.map((n) => n && n.id)).size !== sc.nonAccel.length) errs.push('nonAccel ids must be unique');
+    list(sc.nonAccel).forEach((n) => {
+      need(n, `nonAccel ${n && n.id}`, ['monthlyUsdM'], num, 'a number');
+      need(n, `nonAccel ${n && n.id}`, ['id', 'name'], str, 'text');
+    });
+
+    if (ids(sc.shocks) !== [...SHOCK_IDS].sort().join(',')) errs.push(`shocks ids must be ${SHOCK_IDS.join(', ')}`);
+    list(sc.shocks).forEach((s) => need(s, `shock ${s && s.id}`, ['name', 'short', 'desc'], str, 'text'));
+    return errs;
+  }
+  let scenarioErrors;
+  try {
+    scenarioErrors = validateScenario(SCENARIO);
+  } catch (e) {
+    scenarioErrors = [`check failed (${e && e.message})`];
+  }
+  if (scenarioErrors.length) {
+    const message = 'Ledgerline: data/scenario.js is invalid: ' + scenarioErrors.join('; ');
+    showScenarioError(message);
+    throw new Error(message);
+  }
+
+  const SHOCK_DEFS = SCENARIO.shocks;
+  const FAMILY_BASE = SCENARIO.families;
+  const TEAM_BASE = SCENARIO.teams;
+  const BASE_PROPOSALS = SCENARIO.proposals;
+  const proposalByEffect = (effect) => BASE_PROPOSALS.find((x) => x.effect === effect);
+  const isApproved = (effect) => state.proposalDecisions[proposalByEffect(effect).id] === 'APPROVED';
 
   const LINEAGE_NODES = [
     {
@@ -229,8 +212,7 @@ placeable_gpus = sum(
        and cluster.ckpt_bw_gbps >= 200
        and cluster.power_cooling_ready
 )`,
-      params: `Scale-Up: NVLink5 / ICI / NeuronLink · Scale-Out <= 1.25:1 · Checkpoint >= 200 GB/s · Multi-site never merged`,
-      evidence: EVIDENCE_LABEL
+      params: `Scale-Up: NVLink5 / ICI / NeuronLink · Scale-Out <= 1.25:1 · Checkpoint >= 200 GB/s · Multi-site never merged`
     },
     {
       id: 'node_forecast',
@@ -248,8 +230,7 @@ placeable_gpus = sum(
 FROM sim_demand_draws
 WHERE fabric_qualified = TRUE
 GROUP BY week_idx;`,
-      params: `Horizon: 104 weeks (24 months) · Draws: 500 deterministic seeded paths · Non-accel drivers coupled`,
-      evidence: EVIDENCE_LABEL
+      params: `Horizon: 104 weeks (24 months) · Draws: 500 deterministic seeded paths · Non-accel drivers coupled`
     },
     {
       id: 'node_commitment',
@@ -263,8 +244,7 @@ GROUP BY week_idx;`,
 shortage_m  = sum(max(0, demand[w] - placeable[w]) * spot_or_opp_cost * 168 for w in weeks)
 terminable  = [t for t in tranches if t.slip_days > t.cure_window_days]
 recoverable_m = sum(t.penalty_m + t.deposit_m for t in terminable)`,
-      params: `Fixed/Spot Mix: User-controlled slider · Cure Windows: 45–60 days · Standby Power Tracked Separately`,
-      evidence: EVIDENCE_LABEL
+      params: `Fixed/Spot Mix: User-controlled slider · Cure Windows: 45–60 days · Standby Power Tracked Separately`
     },
     {
       id: 'node_allocation',
@@ -280,8 +260,7 @@ recoverable_m = sum(t.penalty_m + t.deposit_m for t in terminable)`,
   SUM(CASE WHEN idle_days > 14 THEN gpu_hrs ELSE 0 END) AS stale_hold_hrs
 FROM coherent_slice_allocations
 GROUP BY team_id;`,
-      params: `6 Frontier Teams · Stale-Hold Threshold: 14 consecutive days <5% SM occupancy`,
-      evidence: EVIDENCE_LABEL
+      params: `6 Frontier Teams · Stale-Hold Threshold: 14 consecutive days <5% SM occupancy`
     },
     {
       id: 'node_occupancy',
@@ -295,8 +274,7 @@ GROUP BY team_id;`,
 signed_bias = mean((p50[w] - actual[w]) / actual[w])
 tracking_signal = sum(actual[w] - p50[w]) / mad_error
 cfe_usd_m = sum(abs(actual[w] - p50[w]) * blended_useful_hr_cost * 168) / 1e6`,
-      params: `Goodput excludes checkpoint stalls, stale holds, and unqualified RoCEv2 fabric`,
-      evidence: EVIDENCE_LABEL
+      params: `Goodput excludes checkpoint stalls, stale holds, and unqualified RoCEv2 fabric`
     },
     {
       id: 'node_proposal',
@@ -309,8 +287,7 @@ cfe_usd_m = sum(abs(actual[w] - p50[w]) * blended_useful_hr_cost * 168) / 1e6`,
 `entry_payload = f"{seq}|{utc_iso}|{actor}|{action}|{target}|{impact_m:.2f}"
 entry_hash = sha256(f"{prev_hash}||{entry_payload}")
 assert actor == "human-reviewer"  # Agents propose; humans approve/reject`,
-      params: `Append-Only SHA-256 Chain · Zero Agent Self-Approval · Exportable JSON`,
-      evidence: EVIDENCE_LABEL
+      params: `Append-Only SHA-256 Chain · Zero Agent Self-Approval · Exportable JSON`
     }
   ];
 
@@ -330,13 +307,11 @@ assert actor == "human-reviewer"  # Agents propose; humans approve/reject`,
    * 3. Application State
    * ========================================================================= */
   const state = {
-    theme: 'dark',
+    theme: document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light',
     activeTab: 'demand',
     selectedFamily: 'ALL',
     fixedMixPct: 72,
     selectedLineageId: 'node_proposal',
-    dataSourceLabel: 'Engine: Embedded 104-Wk Simulator',
-    externalBundle: null,
     shocks: {
       inference_surge: false,
       vendor_slip: false,
@@ -369,8 +344,10 @@ assert actor == "human-reviewer"  # Agents propose; humans approve/reject`,
   function seedInitialAuditLog() {
     state.auditLog = [];
     appendAuditEntry('ledgerline-engine', 'INIT_MODEL', 'node_assumption', 0.0, 'Seeded 104-week synthetic coherent-cluster ledger');
-    appendAuditEntry('ledgerline-agent', 'PROPOSE_RECLAIM', 'PROP-2026-104', 4.8, 'Flagged 1,024 stale-hold GPUs (>19d idle)');
-    appendAuditEntry('ledgerline-agent', 'PROPOSE_CURE_NOTICE', 'PROP-2026-109', 18.6, 'Vendor-A Q3 100MW tranche exceeded 60d cure window');
+    const reclaim = proposalByEffect('reclaim');
+    const cure = proposalByEffect('cure_notice');
+    appendAuditEntry('ledgerline-agent', 'PROPOSE_RECLAIM', reclaim.id, reclaim.impactUsdM, reclaim.title);
+    appendAuditEntry('ledgerline-agent', 'PROPOSE_CURE_NOTICE', cure.id, cure.impactUsdM, cure.title);
   }
 
   /* =========================================================================
@@ -386,19 +363,17 @@ assert actor == "human-reviewer"  # Agents propose; humans approve/reject`,
     const fixedMix = (fixedMixOverride !== null ? fixedMixOverride : state.fixedMixPct) / 100;
 
     // Count approved proposals for live reclamation feedback
-    const approvedReclaim = state.proposalDecisions['PROP-2026-104'] === 'APPROVED' ? 1024 : 0;
-    const approvedCkptOpt = state.proposalDecisions['PROP-2026-121'] === 'APPROVED' ? 0.35 : 0;
-    const approvedQuarantine = state.proposalDecisions['PROP-2026-118'] === 'APPROVED';
+    const reclaimProp = proposalByEffect('reclaim');
+    const sideTradeProp = proposalByEffect('formalize_side_trade');
+    const approvedReclaim = isApproved('reclaim') ? reclaimProp.gpus : 0;
+    const approvedCkptOpt = isApproved('checkpoint_compaction') ? 0.35 : 0;
+    const approvedQuarantine = isApproved('quarantine');
+    const D = SCENARIO.demand;
 
     // 104-week series
     const weeks = [];
-    const familyWeight = {
-      ALL: 1.0,
-      NVIDIA: 0.43,
-      TPU: 0.285,
-      Trainium: 0.178,
-      AMD: 0.107
-    }[state.selectedFamily] || 1.0;
+    const famSel = FAMILY_BASE.find((f) => f.id === state.selectedFamily);
+    const familyWeight = famSel ? famSel.weight : 1.0;
 
     let absErrSum = 0;
     let actualSum = 0;
@@ -411,8 +386,8 @@ assert actor == "human-reviewer"  # Agents propose; humans approve/reject`,
       const wkNum = (w % 52) + 1;
       const label = `${year}-W${String(wkNum).padStart(2, '0')}`;
 
-      // Baseline organic frontier org demand growth: 32k -> 78k GPUs
-      let p50 = (32500 + 44500 * Math.pow(progress, 1.12)) * (1 + 0.035 * Math.sin(w / 5.5));
+      // Baseline organic demand growth from the scenario
+      let p50 = (D.startP50 + (D.endP50 - D.startP50) * Math.pow(progress, D.growthExponent)) * (1 + D.seasonalAmp * Math.sin(w / 5.5));
       if (s.inference_surge && w >= 36) {
         const ramp = Math.min(1, (w - 36) / 14);
         p50 *= 1 + 0.58 * ramp; // 3x inference portion (~29% of total) -> +58% org-wide
@@ -426,11 +401,11 @@ assert actor == "human-reviewer"  # Agents propose; humans approve/reject`,
       const p90 = p50 * (1 + spread * 1.12);
 
       // Step-function tranche supply (Installed Raw)
-      let installedRaw = 36864;
-      if (w >= 16) installedRaw += 6144;
-      if (w >= (s.vendor_slip ? 58 : 32)) installedRaw += 8192; // Q3 100MW tranche
-      if (w >= (s.vendor_slip ? 76 : 52)) installedRaw += 8192;
-      if (w >= 78) installedRaw += 10240;
+      let installedRaw = D.baseInstalled;
+      D.supplySteps.forEach((st) => {
+        const landWeek = s.vendor_slip && st.weekVendorShock != null ? st.weekVendorShock : st.week;
+        if (w >= landWeek) installedRaw += st.gpus;
+      });
 
       // Fabric-qualified placeable capacity
       let qualRatio = 0.905;
@@ -483,12 +458,16 @@ assert actor == "human-reviewer"  # Agents propose; humans approve/reject`,
     // Non-accelerator cost drivers ($M/mo)
     const ckptMult = s.checkpoint_expansion ? (2.5 - approvedCkptOpt * 0.85) : 1.0;
     const egressMult = s.inference_surge ? 1.85 : 1.0;
-    const nonAccel = [
-      { id: 'tier1', name: 'Tier-1 NVMe / Checkpoint', monthlyUsdM: +(8.4 * ckptMult).toFixed(1), color: 'var(--series-demand)' },
-      { id: 'tier2', name: 'Tier-2 Object / Data Lake', monthlyUsdM: +(4.2 * (s.checkpoint_expansion ? 1.3 : 1)).toFixed(1), color: 'var(--series-placeable)' },
-      { id: 'egress', name: 'Cross-Region Egress', monthlyUsdM: +(3.6 * egressMult).toFixed(1), color: 'var(--series-supply)' },
-      { id: 'host', name: 'Host CPU, RAM & Control Plane', monthlyUsdM: 5.1, color: 'var(--series-purple)' }
-    ];
+    const naMult = {
+      tier1: ckptMult,
+      tier2: s.checkpoint_expansion ? 1.3 : 1,
+      egress: egressMult,
+      host: 1
+    };
+    const naColor = { tier1: 'var(--series-demand)', tier2: 'var(--series-placeable)', egress: 'var(--series-supply)', host: 'var(--series-occupancy)' };
+    const nonAccel = SCENARIO.nonAccel.map((n) => ({
+      id: n.id, name: n.name, monthlyUsdM: +(n.monthlyUsdM * (naMult[n.id] || 1)).toFixed(1), color: naColor[n.id] || 'var(--series-demand)'
+    }));
     const nonAccelTotalM = nonAccel.reduce((a, b) => a + b.monthlyUsdM, 0);
     const accelMonthlyM = (latest.installedRaw * 3.45 * 730) / 1e6 / Math.max(0.1, familyWeight);
     const nonAccelSharePct = (nonAccelTotalM / (nonAccelTotalM + accelMonthlyM)) * 100;
@@ -524,18 +503,18 @@ assert actor == "human-reviewer"  # Agents propose; humans approve/reject`,
       let sideTrade = t.sideTrade;
       let creditsEarned = t.creditsEarned;
 
-      if (t.id === 'multimodal' && approvedReclaim > 0) {
+      if (t.id === reclaimProp.fromTeam && approvedReclaim > 0) {
         quota -= approvedReclaim;
         staleHrs = Math.max(400, staleHrs - 3200);
         util = Math.min(0.92, util + 0.14);
-        creditsEarned += 640;
+        creditsEarned += reclaimProp.creditsAwarded;
       }
-      if (t.id === 'inference' && approvedReclaim > 0) {
+      if (t.id === reclaimProp.toTeam && approvedReclaim > 0) {
         quota += approvedReclaim;
       }
-      if (t.id === 'agentic' && state.proposalDecisions['PROP-2026-112'] === 'APPROVED') {
+      if (t.id === sideTradeProp.fromTeam && isApproved('formalize_side_trade')) {
         sideTrade = false;
-        creditsEarned += 380;
+        creditsEarned += sideTradeProp.creditsAwarded;
       }
       if (s.quota_hoarding && (t.id === 'multimodal' || t.id === 'agentic' || t.id === 'posttrain')) {
         util -= 0.15;
@@ -561,83 +540,16 @@ assert actor == "human-reviewer"  # Agents propose; humans approve/reject`,
     });
 
     // Physical Readiness Tranches & Contract Radar
-    const tranches = [
-      {
-        id: 'TR-A1',
-        name: 'Vendor-A · Q3 100MW Liquid-Cooled (GB200 NVL72)',
-        site: 'US-West-02 · 800G IB',
-        mw: 100, gpus: 8192,
-        contractDate: '2026-09-15',
-        slipDays: s.vendor_slip ? 182 : 74,
-        cureDays: 60,
-        recoverableBaseM: 18.6,
-        powerQ: [1, 1, 1, 2, 2, 2, 2, 2],
-        coolingQ: [0, 1, 1, 1, 2, 2, 2, 2],
-        fabricQ: [0, 0, 1, 1, 2, 2, 2, 2],
-        standbyQ: s.standby_power ? [0, 0, 0, 1, 1, 1, 2, 2] : [1, 1, 2, 2, 2, 2, 2, 2],
-        fabricQualified: true
-      },
-      {
-        id: 'TR-B2',
-        name: 'Vendor-B · TPU v6e Optical Slice Expansion',
-        site: 'US-Central-01 · ICI+OCS',
-        mw: 64, gpus: 8192,
-        contractDate: '2026-11-01',
-        slipDays: s.vendor_slip ? 48 : 12,
-        cureDays: 45,
-        recoverableBaseM: 9.4,
-        powerQ: [2, 2, 2, 2, 2, 2, 2, 2],
-        coolingQ: [1, 2, 2, 2, 2, 2, 2, 2],
-        fabricQ: [1, 1, 2, 2, 2, 2, 2, 2],
-        standbyQ: [1, 2, 2, 2, 2, 2, 2, 2],
-        fabricQualified: true
-      },
-      {
-        id: 'TR-C3',
-        name: 'Standby-Site-East · 100MW Substation & Switchyard',
-        site: 'US-East-04 · Dual-Feed',
-        mw: 100, gpus: 6144,
-        contractDate: '2026-10-01',
-        slipDays: s.standby_power ? 126 : 38,
-        cureDays: 60,
-        recoverableBaseM: 14.2,
-        powerQ: s.standby_power ? [0, 0, 1, 1, 1, 2, 2, 2] : [1, 1, 2, 2, 2, 2, 2, 2],
-        coolingQ: [1, 1, 1, 2, 2, 2, 2, 2],
-        fabricQ: [0, 1, 1, 2, 2, 2, 2, 2],
-        standbyQ: s.standby_power ? [0, 0, 0, 0, 1, 1, 2, 2] : [1, 1, 1, 2, 2, 2, 2, 2],
-        fabricQualified: !s.standby_power
-      },
-      {
-        id: 'TR-D4',
-        name: 'Vendor-D · MI355X RoCEv2 Pod (2:1 Oversubscribed)',
-        site: 'EU-North-01 · 400G RoCE',
-        mw: 42, gpus: 4096,
-        contractDate: '2027-01-15',
-        slipDays: s.vendor_slip ? 92 : 68,
-        cureDays: 45,
-        recoverableBaseM: 11.8,
-        powerQ: [1, 2, 2, 2, 2, 2, 2, 2],
-        coolingQ: [1, 1, 2, 2, 2, 2, 2, 2],
-        fabricQ: [0, 0, 0, 1, 1, 1, 1, 1], // Unqualified fabric!
-        standbyQ: [1, 1, 2, 2, 2, 2, 2, 2],
-        fabricQualified: false
-      },
-      {
-        id: 'TR-E5',
-        name: 'Vendor-C · Trainium2 UltraCluster Reserve',
-        site: 'US-West-03 · EFAv3',
-        mw: 55, gpus: 6144,
-        contractDate: '2027-03-01',
-        slipDays: 14,
-        cureDays: 45,
-        recoverableBaseM: 7.5,
-        powerQ: [2, 2, 2, 2, 2, 2, 2, 2],
-        coolingQ: [2, 2, 2, 2, 2, 2, 2, 2],
-        fabricQ: [1, 2, 2, 2, 2, 2, 2, 2],
-        standbyQ: [2, 2, 2, 2, 2, 2, 2, 2],
-        fabricQualified: true
-      }
-    ].map((tr) => {
+    const tranches = SCENARIO.tranches.map((t) => {
+      const pick = (base, shocked, on) => (on && shocked != null ? shocked : base);
+      return {
+        ...t,
+        slipDays: s.standby_power && t.slipDaysStandbyShock != null ? t.slipDaysStandbyShock : pick(t.slipDays, t.slipDaysVendorShock, s.vendor_slip),
+        powerQ: pick(t.powerQ, t.powerQStandbyShock, s.standby_power),
+        standbyQ: pick(t.standbyQ, t.standbyQStandbyShock, s.standby_power),
+        fabricQualified: t.standbySite && s.standby_power ? false : t.fabricQualified
+      };
+    }).map((tr) => {
       const terminable = tr.slipDays > tr.cureDays;
       const recoverableM = terminable ? +(tr.recoverableBaseM * (1 + (tr.slipDays - tr.cureDays) / 180)).toFixed(1) : 0;
       return { ...tr, terminable, recoverableM };
@@ -736,6 +648,10 @@ assert actor == "human-reviewer"  # Agents propose; humans approve/reject`,
     return Math.round(n).toLocaleString('en-US');
   }
 
+  function cssVar(name) {
+    return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  }
+
   function renderDemandChart(sim) {
     const mount = document.getElementById('demand-chart-mount');
     const tooltip = document.getElementById('demand-tooltip');
@@ -791,9 +707,9 @@ assert actor == "human-reviewer"  # Agents propose; humans approve/reject`,
         ${xSvg}
         <polygon points="${upper} ${lower}" fill="var(--series-demand-band)" />
         <path d="${pathOf('installedRaw')}" fill="none" stroke="var(--series-supply)" stroke-width="2" stroke-dasharray="6,4" />
-        <path d="${pathOf('placeable')}" fill="none" stroke="var(--series-placeable)" stroke-width="2.5" />
+        <path d="${pathOf('placeable')}" fill="none" stroke="var(--series-placeable)" stroke-width="2.5" stroke-dasharray="2,3" stroke-linecap="round" />
         <path d="${pathOf('p50')}" fill="none" stroke="var(--series-demand)" stroke-width="2.5" />
-        <path d="${pathOf('productive')}" fill="none" stroke="var(--series-occupancy)" stroke-width="2.5" />
+        <path d="${pathOf('productive')}" fill="none" stroke="var(--series-occupancy)" stroke-width="2.5" stroke-dasharray="10,4" />
         <line id="demand-crosshair" x1="0" y1="${pad.top}" x2="0" y2="${H - pad.bottom}" stroke="var(--text-muted)" stroke-width="1" stroke-dasharray="3,3" opacity="0" />
         <rect id="demand-hover-layer" x="${pad.left}" y="${pad.top}" width="${plotW}" height="${plotH}" fill="transparent" />
       </svg>
@@ -856,7 +772,7 @@ assert actor == "human-reviewer"  # Agents propose; humans approve/reject`,
 
     mount.innerHTML = `<svg class="chart-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Non-accelerator monthly cost drivers">${rows}</svg>`;
     document.getElementById('non-accel-summary').textContent =
-      `Total Non-Accelerator Spend: $${sim.nonAccelTotalM.toFixed(1)}M/mo · ${sim.kpis.nonAccelSharePct}% of total cluster TCO`;
+      `Total other spend: $${sim.nonAccelTotalM.toFixed(1)}M/mo · ${sim.kpis.nonAccelSharePct}% of total cluster cost`;
   }
 
   function renderHeatmap(sim) {
@@ -878,16 +794,16 @@ assert actor == "human-reviewer"  # Agents propose; humans approve/reject`,
       svg += `<text x="${labelW - 8}" y="${y + 19}" text-anchor="end" fill="var(--text-secondary)" font-size="11">${shortName}</text>`;
       t.months.forEach((pct, c) => {
         const x = labelW + c * (cellW + gap);
-        let fill = 'rgba(118, 176, 190, 0.85)';
-        let txt = '#081018';
-        if (pct < 60) { fill = 'rgba(224, 108, 58, 0.82)'; txt = '#ffffff'; }
-        else if (pct < 75) { fill = 'rgba(230, 159, 0, 0.72)'; txt = '#0b0f15'; }
-        else if (pct < 86) { fill = 'rgba(118, 176, 190, 0.55)'; txt = 'var(--text)'; }
-        else { fill = 'rgba(0, 158, 115, 0.82)'; txt = '#ffffff'; }
+        const isLow = pct < 60;
+        const step = isLow ? 0 : pct < 75 ? 1 : pct < 86 ? 2 : 3;
+        const fill = cssVar(`--heat-${step}`);
+        const txt = isLow ? cssVar('--heat-low-text') : cssVar(`--heat-${step}-text`);
+        const stroke = isLow ? cssVar('--error-ink') : 'none';
+        const strokeW = isLow ? 1.5 : 0;
 
         svg += `
-          <rect x="${x}" y="${y}" width="${cellW}" height="${cellH}" rx="4" fill="${fill}">
-            <title>${t.name} · ${monthLabels[c]}: ${pct}% productive</title>
+          <rect x="${x}" y="${y}" width="${cellW}" height="${cellH}" rx="4" fill="${fill}" stroke="${stroke}" stroke-width="${strokeW}">
+            <title>${t.name} · ${monthLabels[c]}: ${pct}% productive${isLow ? ' (low)' : ''}</title>
           </rect>
           <text x="${x + cellW / 2}" y="${y + 19}" text-anchor="middle" fill="${txt}" font-size="10" font-weight="700" font-family="var(--font-mono)">${pct}</text>
         `;
@@ -954,7 +870,7 @@ assert actor == "human-reviewer"  # Agents propose; humans approve/reject`,
 
     const branchY = [24, 118, 212];
     const leafY = [8, 52, 102, 146, 196, 240];
-    const branchColors = ['var(--series-demand)', 'var(--series-danger)', 'var(--series-supply)'];
+    const branchColors = ['var(--series-demand)', 'var(--series-placeable)', 'var(--series-occupancy)'];
 
     tree.branches.forEach((b, bi) => {
       const bx = 295, by = branchY[bi], bw = 225, bh = 54;
@@ -1065,9 +981,6 @@ assert actor == "human-reviewer"  # Agents propose; humans approve/reject`,
       <div style="font-size:0.76rem; color:var(--text-secondary); margin-top:0.5rem;">
         <strong>Dated Parameters (${FABRIC_DATE}):</strong> ${escapeHtml(node.params)}
       </div>
-      <div style="font-size:0.74rem; color:var(--status-warn); margin-top:0.4rem;">
-        <strong>Evidence:</strong> ${escapeHtml(node.evidence)}
-      </div>
     `;
   }
 
@@ -1173,9 +1086,10 @@ assert actor == "human-reviewer"  # Agents propose; humans approve/reject`,
     }
 
     const activeNames = SHOCK_DEFS.filter((d) => parsedShocks[d.id]).map((d) => d.short);
+    const cureTranche = SCENARIO.tranches.find((t) => t.id === proposalByEffect('cure_notice').trancheId) || SCENARIO.tranches[0];
     const recommendations = [];
     if (parsedShocks.vendor_slip || slipDays > 60) {
-      recommendations.push(`Trigger cure-period default notice (${slipDays || 90}d slip > 60d cure window); $${recoverableM.toFixed(1)}M legally recoverable.`);
+      recommendations.push(`Trigger cure-period default notice (${slipDays || 90}d slip > ${cureTranche.cureDays}d cure window); $${recoverableM.toFixed(1)}M legally recoverable.`);
     }
     if (parsedShocks.inference_surge) {
       recommendations.push('Reclaim stale-hold research slices and shift non-critical batch evals to spot/short-term reserve.');
@@ -1291,7 +1205,7 @@ assert actor == "human-reviewer"  # Agents propose; humans approve/reject`,
     const activeShockDefs = SHOCK_DEFS.filter((d) => state.shocks[d.id]);
     const shocksBar = document.getElementById('active-shocks-bar');
     if (activeShockDefs.length === 0) {
-      shocksBar.innerHTML = `<span class="shock-chip baseline">Baseline · 0 Shocks Active</span>`;
+      shocksBar.innerHTML = `<span class="shock-chip baseline">Baseline · 0 shocks active</span>`;
     } else {
       shocksBar.innerHTML = activeShockDefs
         .map((d) => `<span class="shock-chip">${escapeHtml(d.short)}</span>`)
@@ -1305,43 +1219,49 @@ assert actor == "human-reviewer"  # Agents propose; humans approve/reject`,
     document.getElementById('badge-audit').textContent = String(state.auditLog.length);
     document.getElementById('badge-shocks').textContent = String(activeShockDefs.length);
     document.getElementById('badge-shocks').classList.toggle('alert', activeShockDefs.length > 0);
-    document.getElementById('data-source-pill').textContent = state.dataSourceLabel;
 
-    // --- TAB 1: KPI Strip ---
+    // --- Overview tab: KPI strip ---
     const placeablePct = ((sim.kpis.placeable / Math.max(1, sim.kpis.installedRaw)) * 100).toFixed(1);
     const productivePct = ((sim.kpis.productive / Math.max(1, sim.kpis.placeable)) * 100).toFixed(1);
     document.getElementById('kpi-strip').innerHTML = `
       <div class="kpi-card">
-        <span class="kpi-label">Installed → Placeable → Productive</span>
-        <span class="kpi-value">${fmtInt(sim.kpis.installedRaw)} / ${fmtInt(sim.kpis.placeable)} / ${fmtInt(sim.kpis.productive)}</span>
-        <span class="kpi-sub ${Number(placeablePct) < 82 ? 'warn' : 'good'}">${placeablePct}% fabric-qualified · ${productivePct}% goodput</span>
+        <span class="kpi-label">Productive in use</span>
+        <span class="kpi-value">${fmtInt(sim.kpis.productive)}</span>
+        <span class="kpi-sub ${Number(placeablePct) < 82 ? 'warn' : 'good'}">of ${fmtInt(sim.kpis.placeable)} placeable, of ${fmtInt(sim.kpis.installedRaw)} installed · ${placeablePct}% qualified · ${productivePct}% goodput</span>
       </div>
       <div class="kpi-card">
-        <span class="kpi-label">WAPE (24-Mo Forecast Error)</span>
+        <span class="kpi-label">Forecast error (WAPE)</span>
         <span class="kpi-value">${sim.kpis.wapePct.toFixed(1)}%</span>
-        <span class="kpi-sub ${sim.kpis.wapePct > 11 ? 'bad' : sim.kpis.wapePct > 8 ? 'warn' : 'good'}">Target ≤ 8.0% · 104-week horizon</span>
+        <span class="kpi-sub ${sim.kpis.wapePct > 11 ? 'bad' : sim.kpis.wapePct > 8 ? 'warn' : 'good'}">Target 8.0% or less · 104 weeks</span>
       </div>
       <div class="kpi-card">
-        <span class="kpi-label">Signed Bias</span>
+        <span class="kpi-label">Signed bias</span>
         <span class="kpi-value">${sim.kpis.signedBiasPct >= 0 ? '+' : ''}${sim.kpis.signedBiasPct.toFixed(1)}%</span>
-        <span class="kpi-sub ${Math.abs(sim.kpis.signedBiasPct) > 5 ? 'warn' : 'good'}">${sim.kpis.signedBiasPct >= 0 ? 'Under-forecasting demand' : 'Over-forecasting demand'}</span>
+        <span class="kpi-sub ${Math.abs(sim.kpis.signedBiasPct) > 5 ? 'warn' : 'good'}">${sim.kpis.signedBiasPct >= 0 ? 'Forecast is low' : 'Forecast is high'}</span>
       </div>
       <div class="kpi-card">
-        <span class="kpi-label">Tracking Signal</span>
+        <span class="kpi-label">Tracking signal</span>
         <span class="kpi-value">${sim.kpis.trackingSignal >= 0 ? '+' : ''}${sim.kpis.trackingSignal.toFixed(2)}</span>
-        <span class="kpi-sub ${Math.abs(sim.kpis.trackingSignal) > 4 ? 'bad' : 'good'}">Control band: [-4.0, +4.0]</span>
+        <span class="kpi-sub ${Math.abs(sim.kpis.trackingSignal) > 4 ? 'bad' : 'good'}">Safe range: -4.0 to +4.0</span>
       </div>
       <div class="kpi-card">
-        <span class="kpi-label">Cumulative Forecast Error (CFE)</span>
+        <span class="kpi-label">Forecast error cost</span>
         <span class="kpi-value">$${sim.kpis.cfeUsdM.toFixed(1)}M</span>
         <span class="kpi-sub ${sim.kpis.cfeUsdM > 140 ? 'bad' : 'warn'}">24-month dollar variance</span>
       </div>
       <div class="kpi-card">
-        <span class="kpi-label">Non-Accel Cost Attribution</span>
+        <span class="kpi-label">Other costs share</span>
         <span class="kpi-value">${sim.kpis.nonAccelSharePct.toFixed(1)}%</span>
-        <span class="kpi-sub">Storage, Egress &amp; Host ($${sim.nonAccelTotalM.toFixed(1)}M/mo)</span>
+        <span class="kpi-sub">Storage, egress and host ($${sim.nonAccelTotalM.toFixed(1)}M/mo)</span>
       </div>
     `;
+    const alertCount = sim.teams.reduce((n, tm) => n + (tm.staleHrs >= 2500 ? 1 : 0) + (tm.sideTrade ? 1 : 0), 0);
+    const recoverableTotal = sim.tranches.reduce((a, b) => a + b.recoverableM, 0);
+    const setText = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+    setText('decision-pending-count', String(pendingCount));
+    setText('decision-terminable-count', String(terminableCount));
+    setText('decision-alert-count', String(alertCount));
+    setText('decision-recoverable', `$${recoverableTotal.toFixed(1)}M recoverable`);
 
     renderDemandChart(sim);
     renderNonAccelChart(sim);
@@ -1364,7 +1284,7 @@ assert actor == "human-reviewer"  # Agents propose; humans approve/reject`,
       </tr>
     `).join('');
 
-    // --- TAB 2: Multi-Team Allocation & Reclamation ---
+    // --- Decisions tab: team allocation and reclamation ---
     document.getElementById('teams-table-body').innerHTML = sim.teams.map((t) => {
       const pct = (t.util * 100).toFixed(1);
       const healthCls = t.util < 0.72 || t.sideTrade ? 'status-bad' : t.util < 0.82 ? 'status-warn' : 'status-ok';
@@ -1390,17 +1310,17 @@ assert actor == "human-reviewer"  # Agents propose; humans approve/reject`,
       if (t.staleHrs >= 2500) {
         alerts.push({
           severe: true,
-          title: `Stale-Hold Alert · ${t.name}`,
+          title: `Stale hold · ${t.name}`,
           metric: `${fmtInt(t.staleHrs)} idle GPU-hrs`,
-          body: `Coherent slices held >14 days below 5% SM occupancy. Eligible for governed reclamation credit award.`
+          body: `Slices held over 14 days below 5% use. Eligible for reclamation credit.`
         });
       }
       if (t.sideTrade) {
         alerts.push({
           severe: false,
-          title: `Shadow Side-Trade Detected · ${t.name}`,
+          title: `Off-ledger use · ${t.name}`,
           metric: 'Off-Ledger Transfer',
-          body: `Observed workload job IDs from another org unit running inside this team's reserved slice without quota ledger update.`
+          body: `Jobs from another team are running in this team's slice, with no ledger update.`
         });
       }
     });
@@ -1414,7 +1334,7 @@ assert actor == "human-reviewer"  # Agents propose; humans approve/reject`,
             <div style="color:var(--text-secondary);">${escapeHtml(a.body)}</div>
           </div>
         `).join('')
-      : `<div class="alert-item" style="border-left-color:var(--status-ok);">All 6 teams within stale-hold and ledger hygiene bounds.</div>`;
+      : `<div class="alert-item" style="border-left-color:var(--status-ok);">All 6 teams are within stale-hold and ledger bounds.</div>`;
 
     // Credit Ledger
     document.getElementById('credit-ledger-body').innerHTML = sim.teams.map((t) => `
@@ -1467,7 +1387,7 @@ assert actor == "human-reviewer"  # Agents propose; humans approve/reject`,
       });
     });
 
-    // --- TAB 3: Overbuild, Stranded-Asset & Slippage Radar ---
+    // --- Deliveries tab: tranche readiness and contract radar ---
     renderReadinessGantt(sim);
 
     const totalRecoverable = sim.tranches.reduce((a, b) => a + b.recoverableM, 0);
@@ -1494,7 +1414,7 @@ assert actor == "human-reviewer"  # Agents propose; humans approve/reject`,
 
     renderErrorTree(sim);
 
-    // --- TAB 4: Lineage & Audit Inspector ---
+    // --- Evidence tab: lineage and audit log ---
     renderLineageDAG();
     renderLineageInspector();
 
@@ -1511,8 +1431,19 @@ assert actor == "human-reviewer"  # Agents propose; humans approve/reject`,
       </tr>
     `).join('');
 
-    // --- TAB 5: Scenario Sandbox & Red-Teamer ---
-    document.getElementById('shock-switches-grid').innerHTML = SHOCK_DEFS.map((sh) => {
+    // --- Scenarios tab: shocks, commitment slider and scenario test ---
+    const shockGrid = document.getElementById('shock-switches-grid');
+    if (shockGrid.children.length === SHOCK_DEFS.length) {
+      SHOCK_DEFS.forEach((sh) => {
+        const inp = shockGrid.querySelector(`[data-shock-id="${sh.id}"]`);
+        if (inp) {
+          inp.checked = Boolean(state.shocks[sh.id]);
+          const card = inp.closest('.shock-card');
+          if (card) card.classList.toggle('active', Boolean(state.shocks[sh.id]));
+        }
+      });
+    } else {
+    shockGrid.innerHTML = SHOCK_DEFS.map((sh) => {
       const checked = state.shocks[sh.id];
       return `
         <div class="shock-card ${checked ? 'active' : ''}">
@@ -1520,15 +1451,18 @@ assert actor == "human-reviewer"  # Agents propose; humans approve/reject`,
             <div class="shock-name">${escapeHtml(sh.name)}</div>
             <div class="shock-desc">${escapeHtml(sh.desc)}</div>
           </div>
-          <label class="switch" aria-label="Toggle ${escapeHtml(sh.name)}">
-            <input type="checkbox" data-shock-id="${sh.id}" ${checked ? 'checked' : ''} />
+          <label class="switch">
+            <input type="checkbox" data-shock-id="${sh.id}" aria-label="${escapeHtml(sh.name)}" ${checked ? 'checked' : ''} />
             <span class="switch-slider"></span>
           </label>
         </div>
       `;
     }).join('');
+    }
 
     document.querySelectorAll('[data-shock-id]').forEach((inp) => {
+      if (inp.dataset.wired) return;
+      inp.dataset.wired = '1';
       inp.addEventListener('change', () => {
         const id = inp.getAttribute('data-shock-id');
         state.shocks[id] = inp.checked;
@@ -1558,41 +1492,63 @@ assert actor == "human-reviewer"  # Agents propose; humans approve/reject`,
   }
 
   /* =========================================================================
-   * 9. Event Wiring, Theme Toggle, Tabs & Bundle Loader
+   * 9. Event Wiring, Theme Toggle & Tabs
    * ========================================================================= */
   function setActiveTab(tabId) {
     state.activeTab = tabId;
     document.querySelectorAll('.tab-btn').forEach((btn) => {
       const isMatch = btn.getAttribute('data-tab') === tabId;
       btn.setAttribute('aria-selected', isMatch ? 'true' : 'false');
+      btn.tabIndex = isMatch ? 0 : -1;
     });
     document.querySelectorAll('.tab-panel').forEach((panel) => {
       panel.hidden = panel.id !== `panel-${tabId}`;
     });
   }
 
+  function syncThemeToggle() {
+    const themeBtn = document.getElementById('theme-toggle');
+    if (!themeBtn) return;
+    themeBtn.setAttribute('aria-label', state.theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme');
+    document.getElementById('theme-toggle-icon').textContent = state.theme === 'dark' ? '☀' : '☾';
+    document.getElementById('theme-toggle-label').textContent = state.theme === 'dark' ? 'Light' : 'Dark';
+  }
+
   function wireEvents() {
     // Theme toggle
     const themeBtn = document.getElementById('theme-toggle');
+    syncThemeToggle();
     themeBtn.addEventListener('click', () => {
       state.theme = state.theme === 'dark' ? 'light' : 'dark';
       document.documentElement.setAttribute('data-theme', state.theme);
-      themeBtn.setAttribute('aria-pressed', state.theme === 'light' ? 'true' : 'false');
-      document.getElementById('theme-toggle-icon').textContent = state.theme === 'dark' ? '☀' : '☾';
-      document.getElementById('theme-toggle-label').textContent = state.theme === 'dark' ? 'Light' : 'Dark';
+      try { localStorage.setItem('ledgerline-theme', state.theme); } catch (e) { /* storage unavailable */ }
+      syncThemeToggle();
+      renderAll();
     });
 
-    // Tab navigation + keyboard arrow support
+    // Tab navigation: arrow keys, Home and End; only the selected tab is in the Tab order
+    setActiveTab(state.activeTab);
     const tabBtns = Array.from(document.querySelectorAll('.tab-btn'));
     tabBtns.forEach((btn, idx) => {
       btn.addEventListener('click', () => setActiveTab(btn.getAttribute('data-tab')));
       btn.addEventListener('keydown', (e) => {
-        if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+        const moves = { ArrowRight: idx + 1, ArrowLeft: idx - 1, Home: 0, End: tabBtns.length - 1 };
+        if (e.key in moves) {
           e.preventDefault();
-          const next = tabBtns[(idx + (e.key === 'ArrowRight' ? 1 : -1) + tabBtns.length) % tabBtns.length];
+          const next = tabBtns[(moves[e.key] + tabBtns.length) % tabBtns.length];
           next.focus();
           setActiveTab(next.getAttribute('data-tab'));
         }
+      });
+    });
+
+    document.querySelectorAll('[data-goto-tab]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const tabId = btn.getAttribute('data-goto-tab');
+        setActiveTab(tabId);
+        const tabBtn = document.getElementById(`tab-${tabId}`);
+        if (tabBtn) tabBtn.focus();
+        window.scrollTo(0, 0);
       });
     });
 
@@ -1675,31 +1631,11 @@ assert actor == "human-reviewer"  # Agents propose; humans approve/reject`,
     });
   }
 
-  async function tryLoadBundle() {
-    if (window.location.protocol === 'file:') {
-      state.dataSourceLabel = 'Engine: Embedded 104-Wk (file://)';
-      return;
-    }
-    try {
-      const resp = await fetch('data/ledgerline_bundle.json', { cache: 'no-store' });
-      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-      const bundle = await resp.json();
-      if (bundle && typeof bundle === 'object') {
-        state.externalBundle = bundle;
-        const ver = bundle.version || bundle.schema_version || 'v1';
-        state.dataSourceLabel = `Bundle: ledgerline_bundle.json (${ver})`;
-      }
-    } catch (_) {
-      state.dataSourceLabel = 'Engine: Embedded 104-Wk Simulator';
-    }
-  }
-
-  async function init() {
+  function init() {
     seedInitialAuditLog();
     wireEvents();
-    await tryLoadBundle();
-    // Pre-populate Red-Teamer with Preset 1 so Tab 5 is immediately rich on first open
-    const defaultPreset = 'What breaks if our Q3 100MW tranche slips 90 days while agentic inference grows 40%?';
+    // Run preset 1 in the scenario test so the Scenarios tab has a result on first open
+    const defaultPreset = SCENARIO.redTeamPreset;
     document.getElementById('redteam-input').value = defaultPreset;
     state.lastRedTeam = parseAndRunRedTeam(defaultPreset);
     renderAll();
