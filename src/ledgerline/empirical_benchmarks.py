@@ -71,41 +71,35 @@ EXTERNAL_EMPIRICAL_BENCHMARKS: List[EmpiricalClusterRecord] = [
     EmpiricalClusterRecord(
         benchmark_id="meta_llama3_405b_2024",
         title="Meta Llama 3 405B Pre-Training Cluster (16,384 H100 GPUs)",
-        source_citation="Dubey et al., 'The Llama 3 Herd of Models', arXiv:2407.21783",
-        publication_date="2024-07-23",
+        source_citation="Dubey et al., 'The Llama 3 Herd of Models', arXiv:2407.21783v3",
+        publication_date="2024-11-23",
         cluster_gpus=ExternalField(
             value=16_384,
-            source_locator="arXiv:2407.21783 §3.3.2",
-            quote="16K H100 GPUs",
+            source_locator="arXiv:2407.21783v3 Table 4",
         ),
         observation_window=ExternalField(
             value="54 days",
-            source_locator="arXiv:2407.21783 §3.3.2",
-            quote="54-day snapshot of pre-training",
+            source_locator="arXiv:2407.21783v3 §3.3.4",
         ),
         unexpected_interruptions=ExternalField(
             value=419,
-            source_locator="arXiv:2407.21783 §3.3.2, Table 4",
-            quote="419 unexpected interruptions",
+            source_locator="arXiv:2407.21783v3 §3.3.4, Table 5",
         ),
         mtbf_hours=ExternalField(
             value=None,
-            source_locator="arXiv:2407.21783 §3.3.2 (MTBF not explicitly stated; see derived_metrics)",
+            source_locator="arXiv:2407.21783v3 §3.3.4 (MTBF not explicitly stated; see derived_metrics)",
         ),
         effective_training_time=ExternalField(
             value=">90%",
-            source_locator="arXiv:2407.21783 §3.3.2",
-            quote="effective training time of over 90%",
+            source_locator="arXiv:2407.21783v3 §3.3.4",
         ),
         reported_mfu=ExternalField(
             value="38-43%",
-            source_locator="arXiv:2407.21783 §3.3.2",
-            quote="38-43% BF16 MFU",
+            source_locator="arXiv:2407.21783v3 Table 4 (all configurations)",
         ),
         key_failure_driver=ExternalField(
-            value="30.1% GPU/NVLink + 17.2% HBM3; 3 of 419 required manual intervention",
-            source_locator="arXiv:2407.21783 §3.3.2, Table 4",
-            quote="only 3 of these interruptions required significant manual intervention",
+            value="Faulty GPU: 148 (printed 30.1%, inconsistent with 148/419). HBM3: 72. Significant manual interventions: 3.",
+            source_locator="arXiv:2407.21783v3 §3.3.4, Table 5",
         ),
         derived_metrics={
             "mean_hours_between_unexpected_interruptions": DerivedMetric(
@@ -233,7 +227,7 @@ SCALE_PERFORMANCE_LEVERS: List[ScalePerformanceLever] = [
         mechanism="Replaces manual ticket triage (45m MTTR assumption) with heartbeat eviction & warm spares (5m MTTR assumption).",
         goodput_gain_pp=4.2,
         downtime_or_rework_reduction_pp=3.8,
-        inspired_by="Meta Llama 3 (arXiv:2407.21783 §3.3.2: 3/419 manual) & MegaScale (arXiv:2402.15627 §5)",
+        inspired_by="Meta Llama 3 (arXiv:2407.21783v3 §3.3.4: 3 significant manual interventions) & MegaScale (arXiv:2402.15627 §5)",
         is_pure_assumption=False,
     ),
     ScalePerformanceLever(
