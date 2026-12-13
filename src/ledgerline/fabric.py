@@ -1,6 +1,10 @@
 """Coherent-cluster accelerator and fabric specifications for Ledgerline.
 
-Vendored from the DIMAGGI fabric-qualification/v1 schema.
+The vendored fabric-qualification/v1 schema describes the wire format.
+Runtime qualification is stricter. Only a single coherent site is supported.
+A registry key can be a local alias, but its target must pass the same checks
+as an inline profile, including typed integer counts, bounded magnitudes,
+dated checkpoint assumptions and a UTC cutoff for provenance.
 
 Capacity is counted strictly as coherent clusters, never as raw accelerator
 counts detached from scale-up, scale-out, and checkpoint storage fabrics.
@@ -80,6 +84,7 @@ REQUIRED_PROVENANCE_PATHS: tuple[tuple[str, str], ...] = (
     ("scale_out", "oversubscription"),
     ("scale_out", "max_accelerators_per_fabric"),
 )
+_CHECKPOINT_PATH = "storage.checkpoint_bandwidth_gbps_per_accelerator"
 _INTEGER_FIELDS = frozenset({"domain_size", "max_accelerators_per_fabric"})
 
 
@@ -88,25 +93,31 @@ class FabricValidationError(ValueError):
 
 
 def _parse_iso_date(value: Any) -> dt.date | None:
-    if not isinstance(value, str) or not _ISO_DATE_RE.match(value.strip()):
+    if not isinstance(value, str) or not _ISO_DATE_RE.fullmatch(value):
         return None
     try:
-        return dt.date.fromisoformat(value.strip())
+        return dt.date.fromisoformat(value)
     except ValueError:
         return None
 
 
-def _date_ok(value: Any) -> bool:
-    return _parse_iso_date(value) is not None
+def _date_cutoff(reference_date: str | None) -> dt.date | None:
+    today = dt.datetime.now(dt.timezone.utc).date()
+    if reference_date is None:
+        return today
+    cutoff = _parse_iso_date(reference_date)
+    return cutoff if cutoff is not None and cutoff <= today else None
 
 
 def _num_errors(path: str, value: Any) -> list[str]:
     field_name = path.split(".")[-1]
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         return [f"{path}: must be a number"]
+    if abs(value) > WORKLOAD_REQUIREMENT_MAX_MAGNITUDE:
+        return [f"{path}: magnitude must not exceed 1e15"]
     if not math.isfinite(value):
         return [f"{path}: must be finite"]
-    if field_name in _INTEGER_FIELDS and (value != int(value) or value < 1):
+    if field_name in _INTEGER_FIELDS and (not isinstance(value, int) or value < 1):
         return [f"{path}: must be a positive integer"]
     if field_name == "oversubscription":
         return [] if value >= 1 else [f"{path}: must be >= 1 (1:N)"]
@@ -116,7 +127,11 @@ def _num_errors(path: str, value: Any) -> list[str]:
 def validate_fabric_qualification_profile(
     doc: Any, reference_date: str | None = None
 ) -> list[str]:
-    """Validate a fabric-qualification/v1 profile document (vendored normative logic)."""
+    """Apply the runtime profile checks before any capacity or workload comparison."""
+    return _profile_errors(doc, reference_date, simulation_only=False)
+
+
+def _profile_errors(doc: Any, reference_date: str | None, *, simulation_only: bool) -> list[str]:
     errors: list[str] = []
     if (
         not isinstance(doc, Mapping)
@@ -129,6 +144,9 @@ def validate_fabric_qualification_profile(
     prov = doc.get("provenance")
     if not isinstance(prov, Mapping):
         return errors + ["provenance: missing"]
+    cutoff = _date_cutoff(reference_date)
+    if cutoff is None:
+        errors.append("reference_date: must be an ISO date no later than today (UTC)")
     for section, field_name in REQUIRED_PROVENANCE_PATHS:
         path = f"{section}.{field_name}"
         block = doc.get(section)
@@ -136,14 +154,22 @@ def validate_fabric_qualification_profile(
             errors.append(f"{path}: missing")
             continue
         errors += _num_errors(path, block[field_name])
-        entry = prov.get(path)
-        if not isinstance(entry, Mapping):
+        if path not in prov:
             errors.append(f"provenance[{path}]: missing")
+    for path, entry in prov.items():
+        if not isinstance(path, str) or not path.strip():
+            errors.append("provenance: keys must be non-empty strings")
+            continue
+        if not isinstance(entry, Mapping):
+            errors.append(f"provenance[{path}]: must be an object")
             continue
         if not isinstance(entry.get("source"), str) or not entry["source"].strip():
             errors.append(f"provenance[{path}].source: must be non-empty")
-        if not _date_ok(entry.get("as_of")):
+        day = _parse_iso_date(entry.get("as_of"))
+        if day is None:
             errors.append(f"provenance[{path}].as_of: must be an ISO date")
+        elif cutoff is not None and day > cutoff:
+            errors.append(f"provenance[{path}].as_of: is in the future relative to {cutoff}")
     storage = doc.get("storage")
     if not isinstance(storage, Mapping) or "checkpoint_bandwidth_gbps_per_accelerator" not in storage:
         errors.append(
@@ -157,7 +183,19 @@ def validate_fabric_qualification_profile(
             if not isinstance(note, str) or not note.strip():
                 errors.append("storage: a null checkpoint bandwidth needs a non-empty note saying why")
         else:
-            errors += _num_errors("storage.checkpoint_bandwidth_gbps_per_accelerator", bw)
+            errors += _num_errors(_CHECKPOINT_PATH, bw)
+            source = prov.get(_CHECKPOINT_PATH)
+            if not isinstance(source, Mapping):
+                errors.append(f"provenance[{_CHECKPOINT_PATH}]: a stated bandwidth needs a dated source")
+            elif source.get("basis") == "SIMULATED" and "value" not in source:
+                errors.append(f"provenance[{_CHECKPOINT_PATH}].value: missing simulated assumption")
+            elif "value" in source and (
+                not _is_valid_contract_number(source["value"], min_value=0, strict_min=True)
+                # Native SIMULATED goodput sweeps vary one input while preserving
+                # its catalog baseline. No profile, claim or placement can do so.
+                or (source["value"] != bw and not (simulation_only and source.get("basis") == "SIMULATED"))
+            ):
+                errors.append(f"provenance[{_CHECKPOINT_PATH}].value: does not match checkpoint bandwidth")
     fdoms = doc.get("failure_domains")
     if (
         not isinstance(fdoms, (list, tuple))
@@ -175,16 +213,18 @@ def _check_measure(cap: Mapping[str, Any], value: float | int | None, acc: Any) 
     measure = cap.get("measure")
     if measure not in MEASURES:
         return [f"useful_capacity.measure: must be one of {MEASURES}"]
-    if value is None or isinstance(acc, bool) or not isinstance(acc, int) or acc < 1:
+    h = cap.get("horizon_hours")
+    if (measure == "useful_accelerator_hours" or "horizon_hours" in cap) and not _is_valid_contract_number(
+        h, min_value=0, strict_min=True
+    ):
+        return ["useful_capacity.horizon_hours: must be in (0, 1e15]"]
+    if value is None or not _is_valid_contract_int(acc):
         return []
     if measure == "useful_accelerator_equivalents" and value > acc:
         return [
             f"useful_capacity: {value:g} useful accelerator-equivalents exceeds the {acc} accelerators claimed"
         ]
     if measure == "useful_accelerator_hours":
-        h = cap.get("horizon_hours")
-        if isinstance(h, bool) or not isinstance(h, (int, float)) or not math.isfinite(h) or h <= 0:
-            return ["useful_capacity.horizon_hours: must be a finite number > 0 for useful_accelerator_hours"]
         if value > acc * h:
             return [
                 f"useful_capacity: {value:g} useful accelerator-hours exceeds {acc} accelerators x {h:g} h"
@@ -204,7 +244,7 @@ def _check_evidence(doc: Mapping[str, Any], reference_date: str | None = None) -
     ev = doc.get("evidence_class", "SIMULATED")
     if not isinstance(ev, str) or ev not in EVIDENCE_CLASSES:
         return [
-            f"evidence_class: {ev!r} is not one of {EVIDENCE_CLASSES}; production qualification "
+            f"evidence_class: must be one of {EVIDENCE_CLASSES}; production qualification "
             "cannot be granted by a schema validator"
         ]
     if ev in NEEDS_RECEIPT:
@@ -219,12 +259,9 @@ def _check_evidence(doc: Mapping[str, Any], reference_date: str | None = None) -
         as_of_date = _parse_iso_date(r.get("as_of"))
         if as_of_date is None:
             return ["measurement_receipt.as_of: must be an ISO date"]
-        if reference_date is None:
-            ref_date = dt.date.today()
-        else:
-            ref_date = _parse_iso_date(reference_date)
-            if ref_date is None:
-                return [f"reference_date: must be an ISO date, got {reference_date!r}"]
+        ref_date = _date_cutoff(reference_date)
+        if ref_date is None:
+            return ["reference_date: must be an ISO date no later than today (UTC)"]
         if as_of_date > ref_date:
             return [
                 f"measurement_receipt.as_of: {as_of_date.isoformat()} is in the future "
@@ -390,35 +427,21 @@ def validate_fabric_qualification_claim(
         return [f"not a {FABRIC_QUALIFICATION_SCHEMA} claim"]
     errors: list[str] = []
     acc = doc.get("accelerators")
-    if isinstance(acc, bool) or not isinstance(acc, int) or acc < 1:
-        errors.append("accelerators: must be a positive integer")
+    if not _is_valid_contract_int(acc):
+        errors.append("accelerators: must be a positive integer no greater than 1e15")
     cap = doc.get("useful_capacity")
     if not isinstance(cap, Mapping) or not isinstance(cap.get("unit"), str):
         errors.append("useful_capacity: needs a value and a unit")
     else:
         v = cap.get("value")
-        if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v) or v < 0:
-            errors.append("useful_capacity.value: must be a finite number >= 0")
-            v = None
+        if not _is_valid_contract_number(v, min_value=0):
+            errors.append("useful_capacity.value: must be a finite number in [0, 1e15]")
+            # Keep the measure-specific diagnostic on an oversized finite float,
+            # but never convert an unbounded integer when formatting a refusal.
+            if not isinstance(v, float) or not math.isfinite(v):
+                v = None
         errors += _check_measure(cap, v, acc)
     errors += _check_evidence(doc, reference_date=reference_date)
-    fabric = doc.get("fabric")
-    if fabric is None:
-        return errors + [
-            "fabric: missing; a capacity claim without a fabric counts accelerators, "
-            "not a coherent cluster"
-        ]
-    if isinstance(fabric, str):
-        profile = (profiles or {}).get(fabric)
-        if profile is None:
-            return errors + [f"fabric: profile {fabric!r} not found"]
-    elif isinstance(fabric, Mapping):
-        profile = fabric
-        perr = validate_fabric_qualification_profile(profile, reference_date=reference_date)
-        if perr:
-            return errors + [f"fabric (inline): {e}" for e in perr]
-    else:
-        return errors + ["fabric: must be a profile id or an inline profile"]
     sites = doc.get("sites", 1)
     valid_sites = isinstance(sites, int) and not isinstance(sites, bool) and sites >= 1
     single_fabric = doc.get("single_fabric", True)
@@ -439,22 +462,38 @@ def validate_fabric_qualification_claim(
         return errors + ["claim: multi-site inventory is unsupported, qualify each site separately"]
     if "site_claims" in doc:
         return errors + ["claim: site_claims cannot be verified by this single-fabric mirror"]
-    if isinstance(acc, int) and not isinstance(acc, bool):
-        limit = profile.get("scale_out", {}).get("max_accelerators_per_fabric")
-        if isinstance(limit, int) and acc > limit:
+    fabric = doc.get("fabric")
+    if isinstance(fabric, str):
+        label = f"fabric (profile {fabric!r})"
+        profile = profiles.get(fabric) if fabric.strip() and isinstance(profiles, Mapping) else None
+        profile_errors = (
+            ["profile not found"] if profile is None
+            else validate_fabric_qualification_profile(profile, reference_date=reference_date)
+        )
+    elif isinstance(fabric, Mapping):
+        label = "fabric (inline)"
+        profile = fabric
+        profile_errors = validate_fabric_qualification_profile(profile, reference_date=reference_date)
+    else:
+        label, profile = "fabric", None
+        profile_errors = ["missing" if fabric is None else "must be a profile id or an inline profile"]
+    errors.extend(f"{label}: {error}" for error in profile_errors)
+    if not profile_errors and _is_valid_contract_int(acc):
+        limit = profile["scale_out"]["max_accelerators_per_fabric"]
+        if acc > limit:
             errors.append(
                 f"accelerators {acc} exceed max_accelerators_per_fabric {limit}: "
                 "not one coherent cluster"
             )
     if "workload_requirements" in doc:
-        raw_fabric = _extract_raw_contract_fabric_from_profile(profile)
+        # A broken profile must never be compared. The contract still checks
+        # the requirements first, so e.g. empty_requirements keeps precedence.
+        raw_fabric = None if profile_errors else _extract_raw_contract_fabric_from_profile(profile)
         qualifies, reason_code = check_workload_requirements(
             raw_fabric, doc["workload_requirements"]
         )
         if not qualifies:
-            errors.append(
-                f"{reason_code}: workload_requirements not satisfied by fabric profile"
-            )
+            errors.insert(0, f"{reason_code}: workload_requirements not satisfied by fabric profile")
     return errors
 
 
@@ -604,6 +643,16 @@ def _prov(value: float | int, source: str, as_of: str = PARAMETER_DATE_DEFAULT, 
     return {"value": value, "source": source, "as_of": as_of, "basis": basis}
 
 
+def _checkpoint_assumption(value: float) -> dict[str, Any]:
+    """Record only the authored catalog assumptions, never fill in a caller's missing source."""
+    return _prov(
+        value,
+        "Ledgerline fabric catalog, SIMULATED checkpoint bandwidth assumption (Gbps per accelerator)",
+        as_of=PARAMETER_DATE_DEFAULT,
+        basis="SIMULATED",
+    )
+
+
 ACCELERATOR_FAMILIES: dict[str, FabricClusterSpec] = {
     "nvidia_h200_nvl": FabricClusterSpec(
         family="nvidia_h200_nvl",
@@ -639,6 +688,7 @@ ACCELERATOR_FAMILIES: dict[str, FabricClusterSpec] = {
         hourly_fixed_usd=3.10,
         hourly_spot_usd=4.65,
         provenance={
+            _CHECKPOINT_PATH: _checkpoint_assumption(32.0),
             "scale_up.domain_size": _prov(
                 4,
                 "NVIDIA H200 NVL PCIe Datasheet (up to 4-way NVLink bridge domain)",
@@ -692,6 +742,7 @@ ACCELERATOR_FAMILIES: dict[str, FabricClusterSpec] = {
         hourly_fixed_usd=1.95,
         hourly_spot_usd=2.90,
         provenance={
+            _CHECKPOINT_PATH: _checkpoint_assumption(24.0),
             "scale_up.domain_size": _prov(
                 256,
                 "Cloud TPU v6e (Trillium) documentation (256-chip single pod)",
@@ -753,6 +804,7 @@ ACCELERATOR_FAMILIES: dict[str, FabricClusterSpec] = {
         hourly_fixed_usd=2.15,
         hourly_spot_usd=3.20,
         provenance={
+            _CHECKPOINT_PATH: _checkpoint_assumption(20.0),
             "scale_up.domain_size": _prov(
                 64,
                 "AWS Trainium UltraServer 64-chip NeuronLink scale-up domain architecture",
@@ -817,6 +869,7 @@ ACCELERATOR_FAMILIES: dict[str, FabricClusterSpec] = {
         hourly_fixed_usd=2.75,
         hourly_spot_usd=4.10,
         provenance={
+            _CHECKPOINT_PATH: _checkpoint_assumption(28.0),
             "scale_up.domain_size": _prov(
                 8,
                 "AMD Instinct MI355X 8-GPU OAM baseboard Infinity Fabric domain",
@@ -883,6 +936,7 @@ NVIDIA_HGX_H200_SXM_SPEC = FabricClusterSpec(
     hourly_fixed_usd=3.25,
     hourly_spot_usd=4.85,
     provenance={
+        _CHECKPOINT_PATH: _checkpoint_assumption(32.0),
         "scale_up.domain_size": _prov(
             8,
             "NVIDIA HGX H200 SXM Datasheet (8-way NVSwitch domain)",
@@ -931,6 +985,8 @@ def _require_finite_positive(value: Any, field_name: str, *, allow_zero: bool = 
         raise FabricValidationError(
             f"Field '{field_name}' must be a finite number, got {type(value).__name__}."
         )
+    if abs(value) > WORKLOAD_REQUIREMENT_MAX_MAGNITUDE:
+        raise FabricValidationError(f"Field '{field_name}' magnitude must not exceed 1e15.")
     num = float(value)
     if not math.isfinite(num):
         raise FabricValidationError(f"Field '{field_name}' must be finite (got {value}).")
@@ -946,8 +1002,8 @@ def _require_finite_positive(value: Any, field_name: str, *, allow_zero: bool = 
 def _require_positive_int(value: Any, field_name: str) -> int:
     if isinstance(value, bool) or not isinstance(value, int):
         raise FabricValidationError(f"Field '{field_name}' must be a positive integer.")
-    if value < 1:
-        raise FabricValidationError(f"Field '{field_name}' must be >= 1 (got {value}).")
+    if not 1 <= value <= WORKLOAD_REQUIREMENT_MAX_MAGNITUDE:
+        raise FabricValidationError(f"Field '{field_name}' must be in [1, 1e15].")
     return value
 
 
@@ -1041,13 +1097,17 @@ def validate_fabric_spec(
 ) -> FabricClusterSpec:
     """Fail-closed validator for coherent-cluster fabric specifications.
 
-    Enforces the vendored DIMAGGI fabric-qualification/v1 contract:
-      - Per-parameter dated provenance ({value, source, as_of}) for all 5 required parameters
+    Checks applied to native models:
+      - Per-parameter dated provenance for the 5 required network parameters
       - NaN / Inf / negative / zero numeric inputs refused
       - Multi-site claims (single_coherent_fabric=False, is_single_coherent_site=False,
         or len(sites) > 1) refused
       - storage.checkpoint_bandwidth_gbps_per_accelerator must be positive number OR None with note
       - Non-empty failure_domains required
+
+    Native SIMULATED sensitivity sweeps may vary the checkpoint parameter
+    from its SIMULATED catalog baseline. Imported mappings, exported profiles,
+    capacity claims and inventory placement always require a matching value.
     """
     if isinstance(spec, FabricClusterSpec):
         raw_map: Mapping[str, Any] = {
@@ -1099,10 +1159,10 @@ def validate_fabric_spec(
 
     family = _require_non_empty_str(raw_map["family"], "family")
     display_name = _require_non_empty_str(raw_map["display_name"], "display_name")
-    parameter_date = _require_non_empty_str(raw_map["parameter_date"], "parameter_date")
-    if not _date_ok(parameter_date):
+    parameter_date = raw_map["parameter_date"]
+    if not isinstance(parameter_date, str) or _date_cutoff(parameter_date) is None:
         raise FabricValidationError(
-            f"Undated or malformed 'parameter_date': expected YYYY-MM-DD, got '{parameter_date}'."
+            "Undated, future or malformed 'parameter_date': expected YYYY-MM-DD no later than today (UTC)."
         )
 
     single_coherent = raw_map["single_coherent_fabric"]
@@ -1122,13 +1182,13 @@ def validate_fabric_spec(
     if isinstance(raw_sites, int) and not isinstance(raw_sites, bool):
         if raw_sites != 1:
             raise FabricValidationError(
-                f"Refusing multi-site capacity: sites={raw_sites} (must be 1 coherent site)."
+                "Refusing multi-site capacity: sites must be 1 coherent site."
             )
         sites_tuple = ("site-a",)
     elif isinstance(raw_sites, (list, tuple)):
         if len(raw_sites) != 1 or not isinstance(raw_sites[0], str) or not raw_sites[0].strip():
             raise FabricValidationError(
-                f"Refusing multi-site or empty site claim: sites={raw_sites!r} must contain exactly 1 site."
+                "Refusing multi-site or empty site claim: sites must contain exactly 1 site."
             )
         sites_tuple = (raw_sites[0].strip(),)
     else:
@@ -1138,7 +1198,10 @@ def validate_fabric_spec(
     scale_out = _coerce_scale_out(raw_map["scale_out"])
 
     raw_ckpt = raw_map["checkpoint_storage_gbps_per_accel"]
-    ckpt_note = str(raw_map.get("checkpoint_storage_note", "") or "").strip()
+    ckpt_note = raw_map.get("checkpoint_storage_note", "")
+    if not isinstance(ckpt_note, str):
+        raise FabricValidationError("Field 'checkpoint_storage_note' must be a string.")
+    ckpt_note = ckpt_note.strip()
     if raw_ckpt is None:
         if not ckpt_note:
             raise FabricValidationError(
@@ -1158,8 +1221,10 @@ def validate_fabric_spec(
     raw_prov = raw_map["provenance"]
     if not isinstance(raw_prov, Mapping):
         raise FabricValidationError("Field 'provenance' must be a mapping of parameter paths to dated entries.")
+    if any(not isinstance(k, str) for k in raw_prov):
+        raise FabricValidationError("Field 'provenance' must use string paths.")
     provenance_copy: dict[str, dict[str, Any]] = {
-        str(k): dict(v) if isinstance(v, Mapping) else {} for k, v in raw_prov.items()
+        k: dict(v) if isinstance(v, Mapping) else {} for k, v in raw_prov.items()
     }
 
     raw_ev = raw_map.get("evidence_class", "SIMULATED")
@@ -1201,10 +1266,10 @@ def validate_fabric_spec(
         sites=sites_tuple,
     )
 
-    # Normative fabric-qualification/v1 profile check
-    profile_errors = validate_fabric_qualification_profile(
+    profile_errors = _profile_errors(
         validated.to_fabric_qualification_profile(),
-        reference_date=reference_date,
+        reference_date,
+        simulation_only=isinstance(spec, FabricClusterSpec) and evidence_class == "SIMULATED",
     )
     if profile_errors:
         raise FabricValidationError(
@@ -1429,7 +1494,9 @@ class FabricInstance:
     def __post_init__(self) -> None:
         _require_non_empty_str(self.fabric_id, "fabric_id")
         _require_non_empty_str(self.site_id, "site_id")
-        validated = validate_fabric_spec(self.spec)
+        if not isinstance(self.spec, FabricClusterSpec):
+            raise FabricValidationError("FabricInstance requires a FabricClusterSpec.")
+        validated = validate_fabric_spec(self.spec.to_dict())
         inst = _require_finite_positive(
             self.installed_accelerators, "installed_accelerators", allow_zero=True
         )
@@ -1500,7 +1567,14 @@ class FabricInventory:
         if fabric_id not in self._fabrics:
             raise FabricValidationError(f"Unknown fabric_id '{fabric_id}'.")
         inst = self._fabrics[fabric_id]
-        raw_fabric = _extract_raw_contract_fabric_from_spec(inst.spec)
+        # Provenance is mutable even on a frozen spec. Revalidate it at the
+        # actual placement boundary, with no modeling exception.
+        try:
+            checked = validate_fabric_spec(inst.spec.to_dict())
+        except FabricValidationError:
+            raw_fabric = None
+        else:
+            raw_fabric = _extract_raw_contract_fabric_from_spec(checked)
         qualifies, reason_code = check_workload_requirements(raw_fabric, workload_requirements)
         if not qualifies:
             raise FabricValidationError(

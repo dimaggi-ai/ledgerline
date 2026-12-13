@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import ast
 import dataclasses
+from copy import deepcopy
 import inspect
 import json
 import pathlib
@@ -174,6 +175,14 @@ class TestPlacementAndClaimGatesStep4(unittest.TestCase):
                 oversubscription=8.0,
             ),
             checkpoint_storage_gbps_per_accel=1.0,
+            provenance={
+                **base.provenance,
+                "storage.checkpoint_bandwidth_gbps_per_accelerator": {
+                    "value": 1.0,
+                    "source": "SIMULATED degraded workload fixture",
+                    "as_of": base.parameter_date,
+                },
+            },
         )
 
     def test_validate_placement_mandatory_requirements_and_no_checkpoint_flag(self) -> None:
@@ -453,6 +462,165 @@ class TestPlacementAndClaimGatesStep4(unittest.TestCase):
             any(e.startswith("checkpoint_null") for e in null_errs),
             f"Expected checkpoint_null error, got: {null_errs}",
         )
+
+
+class TestProfileTrustBoundary(unittest.TestCase):
+    def setUp(self) -> None:
+        self.profile = get_fabric_spec("nvidia_h200_nvl").to_fabric_qualification_profile()
+        self.claim = {
+            "schema": FABRIC_QUALIFICATION_SCHEMA,
+            "kind": "claim",
+            "accelerators": 1,
+            "useful_capacity": {"unit": "accelerators", "measure": "useful_accelerator_equivalents", "value": 1},
+            "fabric": "local",
+        }
+        self.requirements = {
+            "min_scale_up_domain": 1,
+            "min_scale_out_gbps_per_accel": 0,
+            "min_checkpoint_gbps_per_accel": 0,
+        }
+
+    def assert_rejected_both(self, profile: Any) -> None:
+        self.assertTrue(validate_fabric_qualification_claim(self.claim, {"local": profile}))
+        self.assertTrue(validate_fabric_qualification_claim(dict(self.claim, fabric=profile)))
+
+    def test_references_revalidate_profile_and_enforce_the_actual_ceiling(self) -> None:
+        for registry in (None, [], [self.profile], 0, "local", {}, {"other": self.profile}):
+            with self.subTest(registry=type(registry)):
+                self.assertTrue(validate_fabric_qualification_claim(self.claim, registry))
+        for value in (None, {}, [], 3, True, "alias", {"scale_out": None}, dict(self.profile, scale_out=[])):
+            with self.subTest(value=type(value)):
+                self.assert_rejected_both(value)
+        self.assertTrue(validate_fabric_qualification_claim(dict(self.claim, fabric=" "), {" ": self.profile}))
+        registry = {"local": self.profile}
+        limit = self.profile["scale_out"]["max_accelerators_per_fabric"]
+        self.assertTrue(validate_fabric_qualification_claim(dict(self.claim, accelerators=limit + 1), registry))
+        self.assertEqual(validate_fabric_qualification_claim(dict(self.claim, accelerators=limit), registry), [])
+        self.profile["scale_out"]["max_accelerators_per_fabric"] = True
+        self.assertTrue(validate_fabric_qualification_claim(self.claim, registry))
+        self.profile["scale_out"]["max_accelerators_per_fabric"] = limit
+        self.assertEqual(validate_fabric_qualification_claim(self.claim, registry), [])
+
+    def test_invalid_profile_preserves_requirement_and_site_precedence(self) -> None:
+        for requirements, reason in (
+            (None, "empty_requirements"), ({}, "empty_requirements"),
+            ({"min_scale_up_domain": False, "unknown": 1}, "bad_value"),
+            ({"unknown": 1}, "unknown_key"), ({"min_scale_up_domain": 1}, "missing_key"),
+            (self.requirements, "fabric_invalid"),
+        ):
+            with self.subTest(reason=reason):
+                claim = dict(self.claim, workload_requirements=requirements)
+                for bad in ({}, {"local": {"scale_out": None}}):
+                    errors = validate_fabric_qualification_claim(claim, bad)
+                    self.assertTrue(errors[0].startswith(reason), errors)
+                    with patch("ledgerline.fabric.check_workload_requirements") as check:
+                        errors = validate_fabric_qualification_claim(dict(claim, sites=2), bad)
+                        self.assertTrue(errors[0].startswith("claim: multi-site"), errors)
+                        check.assert_not_called()
+
+    def test_numbers_are_strict_and_bound_before_float_arithmetic(self) -> None:
+        for section, key in (("scale_up", "domain_size"), ("scale_out", "max_accelerators_per_fabric")):
+            for value in (True, 4.0, "4", 0):
+                profile = deepcopy(self.profile)
+                profile[section][key] = value
+                self.assert_rejected_both(profile)
+        for bad in (10**400, 10**5000, -(10**5000), 10**15 + 1, float("inf"), float("nan"), True):
+            for section, key in (
+                ("scale_out", "max_accelerators_per_fabric"), ("scale_up", "domain_size"),
+                ("scale_up", "bandwidth_gbps_per_accelerator_unidirectional"),
+                ("scale_out", "bandwidth_gbps_per_accelerator"), ("scale_out", "oversubscription"),
+                ("storage", "checkpoint_bandwidth_gbps_per_accelerator"),
+            ):
+                profile = deepcopy(self.profile)
+                profile[section][key] = bad
+                self.assert_rejected_both(profile)
+            for measure, key in (
+                ("tokens_per_minute", "accelerators"), ("useful_accelerator_hours", "horizon_hours"),
+                ("tokens_per_minute", "value"),
+            ):
+                claim = deepcopy(self.claim)
+                claim["useful_capacity"]["measure"] = measure
+                target = claim if key == "accelerators" else claim["useful_capacity"]
+                target[key] = bad
+                self.assertTrue(validate_fabric_qualification_claim(claim, {"local": self.profile}))
+        self.assertEqual(validate_fabric_qualification_claim(self.claim, {"local": self.profile}), [])
+
+    def test_provenance_dates_are_strict_and_cannot_advance_the_utc_cutoff(self) -> None:
+        for path in ("scale_up.domain_size", "storage.checkpoint_bandwidth_gbps_per_accelerator", "extra"):
+            for as_of in ("9999-12-31", "2026-02-29", "20261210", "2026-12-10\n", " 2026-12-10", True):
+                profile = deepcopy(self.profile)
+                profile["provenance"][path] = {"source": "simulation", "as_of": as_of}
+                self.assert_rejected_both(profile)
+        registry = {"local": self.profile}
+        for cutoff in ("2026-12-09", "2026-12-10 ", "9999-12-31"):
+            self.assertTrue(validate_fabric_qualification_claim(self.claim, registry, reference_date=cutoff))
+        self.assertEqual(validate_fabric_qualification_claim(self.claim, registry, reference_date="2026-12-10"), [])
+
+    def test_dated_checkpoint_assumptions_track_the_catalog_without_filling_in_missing_sources(self) -> None:
+        from ledgerline.fabric import EXTENDED_FABRIC_CATALOG
+
+        key = "checkpoint_bandwidth_gbps_per_accelerator"
+        path = "storage." + key
+        for family in EXTENDED_FABRIC_CATALOG:
+            with self.subTest(family=family):
+                spec = get_fabric_spec(family)
+                profile = spec.to_fabric_qualification_profile()
+                entry = profile["provenance"].pop(path)
+                self.assertEqual(entry["value"], profile["storage"][key])
+                self.assertEqual(entry["as_of"], spec.parameter_date)
+                self.assertIn("SIMULATED", entry["source"])
+                self.assert_rejected_both(profile)
+                profile["provenance"][path] = entry
+                profile["storage"][key] *= 2
+                self.assert_rejected_both(profile)
+                profile["storage"][key] = entry["value"]
+                self.assertEqual(validate_fabric_qualification_claim(self.claim, {"local": profile}), [])
+                profile["storage"][key] = None
+                del profile["provenance"][path]
+                profile["storage"].pop("note", None)
+                self.assert_rejected_both(profile)
+                profile["storage"]["note"] = "No checkpoint tier"
+                self.assertEqual(validate_fabric_qualification_claim(self.claim, {"local": profile}), [])
+                errors = validate_fabric_qualification_claim(
+                    dict(self.claim, workload_requirements=self.requirements), {"local": profile}
+                )
+                self.assertTrue(errors[0].startswith("checkpoint_null"), errors)
+
+    def test_model_sensitivity_cannot_qualify_an_external_claim(self) -> None:
+        from ledgerline.fabric import validate_fabric_qualification_document, validate_fabric_spec
+
+        spec = get_fabric_spec("nvidia_h200_nvl")
+        modeled = dataclasses.replace(spec, checkpoint_storage_gbps_per_accel=2.0)
+        self.assertEqual(validate_fabric_spec(modeled).evidence_class, "SIMULATED")
+        with self.assertRaises(FabricValidationError):
+            FabricInstance("sensitivity", modeled, installed_accelerators=64)
+        self.assertEqual(effective_cluster_goodput(modeled, 1)["evidence_class"], "SIMULATED")
+        with self.assertRaises(FabricValidationError):
+            validate_fabric_spec(modeled.to_dict())
+        profile = modeled.to_fabric_qualification_profile()
+        self.assertTrue(validate_fabric_qualification_document(profile))
+        self.assert_rejected_both(profile)
+        errors = validate_fabric_qualification_document(
+            dict(self.claim, workload_requirements=self.requirements), {"local": profile}
+        )
+        self.assertTrue(errors[0].startswith("fabric_invalid"), errors)
+        self.assertEqual(validate_fabric_qualification_document(spec.to_fabric_qualification_profile()), [])
+
+    def test_placement_revalidates_mutable_provenance_and_preserves_error_order(self) -> None:
+        spec = get_fabric_spec("nvidia_h200_nvl")
+        with self.assertRaises(FabricValidationError):
+            FabricInstance("rack", {}, installed_accelerators=32)  # type: ignore[arg-type]
+        inv = FabricInventory([FabricInstance("rack", spec, installed_accelerators=32)])
+        path = "storage.checkpoint_bandwidth_gbps_per_accelerator"
+        source = spec.provenance.pop(path)
+        for requirements, reason in (({}, "^empty_requirements"), (self.requirements, "^fabric_invalid")):
+            with self.assertRaisesRegex(FabricValidationError, reason):
+                inv.validate_placement("rack", 1, requirements)
+        spec.provenance[path] = dict(source, value=source["value"] * 2)
+        with self.assertRaisesRegex(FabricValidationError, "^fabric_invalid"):
+            inv.validate_placement("rack", 1, self.requirements)
+        spec.provenance[path] = source
+        self.assertEqual(inv.validate_placement("rack", 1, self.requirements).fabric_id, "rack")
 
 
 class TestQualificationGateCallSiteAudit(unittest.TestCase):
