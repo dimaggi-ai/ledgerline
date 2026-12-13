@@ -283,18 +283,57 @@ class TestPlacementAndClaimGatesStep4(unittest.TestCase):
         for fields in (
             {},
             {"sites": 1},
-            {"single_fabric": False},
+            {"single_fabric": True},
             {"sites": 1, "single_fabric": True},
-            {"sites": 1, "single_fabric": False},
         ):
             with self.subTest(fields=fields):
                 self.assertEqual(validate_fabric_qualification_claim(dict(claim, **fields)), [])
                 oversized = dict(claim, accelerators=limit + 1, **fields)
                 errors = validate_fabric_qualification_claim(oversized)
                 self.assertTrue(any("max_accelerators_per_fabric" in error for error in errors), errors)
-        inventory = dict(claim, sites=2, single_fabric=False, accelerators=limit + 1)
-        self.assertEqual(validate_fabric_qualification_claim(inventory), [])
-        self.assertTrue(validate_fabric_qualification_claim(dict(inventory, single_fabric=True)))
+        # One profile cannot establish even a plausible aggregate across sites.
+        for fields in (
+            {"single_fabric": False},
+            {"sites": 1, "single_fabric": False},
+            {"sites": 2},
+            {"sites": 2, "single_fabric": True},
+            {"sites": 2, "single_fabric": False},
+            {"sites": 1000, "single_fabric": False},
+        ):
+            for count in (32, limit, limit + 1, 100 * limit, 1000 * limit + 1):
+                with self.subTest(fields=fields, count=count):
+                    inventory = dict(claim, accelerators=count, **fields)
+                    errors = validate_fabric_qualification_claim(inventory)
+                    self.assertTrue(any("multi-site" in e for e in errors), errors)
+        self.assertEqual(validate_fabric_qualification_claim(claim), [])
+
+    def test_site_claims_are_never_silently_ignored(self) -> None:
+        profile = get_fabric_spec("nvidia_h200_nvl").to_fabric_qualification_profile()
+        claim = {
+            "schema": FABRIC_QUALIFICATION_SCHEMA,
+            "kind": "claim",
+            "accelerators": 64,
+            "useful_capacity": {
+                "value": 32.0,
+                "measure": "useful_accelerator_equivalents",
+                "unit": "useful_accelerators",
+            },
+            "fabric": profile,
+        }
+        profiles = {"local": profile}
+        for fabric in (profile, "local"):
+            for payload in (None, "nonsense", [], {}, [claim]):
+                for fields in ({}, {"sites": 1, "single_fabric": True},
+                               {"workload_requirements": None},
+                               {"workload_requirements": ASSUMPTION_TRAINING_WORKLOAD_REQUIREMENTS}):
+                    with self.subTest(inline=fabric is profile, sites=payload, fields=fields), patch(
+                        "ledgerline.fabric.check_workload_requirements", wraps=check_workload_requirements
+                    ) as check:
+                        candidate = dict(claim, fabric=fabric, site_claims=payload, **fields)
+                        errors = validate_fabric_qualification_claim(candidate, profiles)
+                        self.assertTrue(any(e.startswith("claim: site_claims") for e in errors), errors)
+                        check.assert_not_called()
+            self.assertEqual(validate_fabric_qualification_claim(dict(claim, fabric=fabric), profiles), [])
 
     def test_step4_regression_validate_claim_refuses_scale_out_and_multisite(self) -> None:
         bad_spec = self._make_degraded_scale_out_spec()
@@ -351,6 +390,7 @@ class TestPlacementAndClaimGatesStep4(unittest.TestCase):
             {"sites": 2, "single_fabric": True, "workload_requirements": ASSUMPTION_TRAINING_WORKLOAD_REQUIREMENTS},
             {"sites": 2},
             {"sites": 2, "workload_requirements": None},
+            {"sites": 2, "single_fabric": False, "site_claims": "nonsense", "workload_requirements": None},
             {"sites": None, "single_fabric": False, "workload_requirements": None},
             {"sites": True, "single_fabric": 0},
             *({"sites": 1, "single_fabric": flag} for flag in (False, None, 0, 1, "false", "true")),

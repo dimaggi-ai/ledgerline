@@ -377,7 +377,11 @@ def validate_fabric_qualification_claim(
     profiles: Mapping[str, Mapping[str, Any]] | None = None,
     reference_date: str | None = None,
 ) -> list[str]:
-    """Validate a fabric-qualification/v1 capacity claim document."""
+    """Validate one fabric-qualification/v1 claim against one fabric.
+
+    Submit each site separately. This mirror cannot verify a site breakdown
+    or infer a capacity ceiling for an aggregate from a single profile.
+    """
     if (
         not isinstance(doc, Mapping)
         or doc.get("schema") != FABRIC_QUALIFICATION_SCHEMA
@@ -420,13 +424,9 @@ def validate_fabric_qualification_claim(
     single_fabric = doc.get("single_fabric", True)
     if not valid_sites:
         errors.append("sites: must be a positive integer")
-    elif sites > 1 and single_fabric is True:
-        errors.append(
-            "sites > 1: a multi-site inventory is not one fabric; "
-            "set single_fabric false and qualify each site"
-        )
+    multi_site = (valid_sites and sites > 1) or single_fabric is not True
     # Preserve the claim-level refusal before considering any workload reason code.
-    if "workload_requirements" in doc and ((valid_sites and sites > 1) or single_fabric is not True):
+    if "workload_requirements" in doc and multi_site:
         return errors + [
             "claim: multi-site (sites > 1 or single_fabric not true) with "
             "workload_requirements is refused by this single-fabric mirror"
@@ -435,8 +435,11 @@ def validate_fabric_qualification_claim(
         return errors
     if not isinstance(single_fabric, bool):
         return errors + ["single_fabric: must be a boolean"]
-    # Only an explicitly disaggregated multi-site inventory can span the ceiling.
-    if isinstance(acc, int) and not isinstance(acc, bool) and (sites == 1 or single_fabric):
+    if multi_site:
+        return errors + ["claim: multi-site inventory is unsupported, qualify each site separately"]
+    if "site_claims" in doc:
+        return errors + ["claim: site_claims cannot be verified by this single-fabric mirror"]
+    if isinstance(acc, int) and not isinstance(acc, bool):
         limit = profile.get("scale_out", {}).get("max_accelerators_per_fabric")
         if isinstance(limit, int) and acc > limit:
             errors.append(
