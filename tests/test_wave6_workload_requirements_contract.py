@@ -17,6 +17,7 @@ import pathlib
 import sys
 import unittest
 from typing import Any
+from unittest.mock import patch
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 SRC = ROOT / "src"
@@ -270,25 +271,35 @@ class TestPlacementAndClaimGatesStep4(unittest.TestCase):
                 f"Expected empty_requirements error for {empty_req!r}, got: {empty_errs}",
             )
 
-        # Multi-site claim carrying workload_requirements is refused even with single_fabric=False
+        # The site check is a claim error, independent of workload reason codes.
         good_profile = get_fabric_spec("nvidia_h200_nvl").to_fabric_qualification_profile()
-        for single_fabric in (False, True):
-            ms_claim = {
-                "schema": FABRIC_QUALIFICATION_SCHEMA,
-                "kind": "claim",
-                "accelerators": 64,
-                "useful_capacity": {
-                    "value": 32.0,
-                    "unit": "useful_accelerators",
-                    "measure": "useful_accelerator_equivalents",
-                },
-                "fabric": good_profile,
-                "sites": 2,
-                "single_fabric": single_fabric,
-                "workload_requirements": ASSUMPTION_TRAINING_WORKLOAD_REQUIREMENTS,
-            }
-            ms_errs = validate_fabric_qualification_claim(ms_claim)
-            self.assertTrue(ms_errs, f"Multi-site claim (single_fabric={single_fabric}) must be refused")
+        requirements = {
+            "min_scale_up_domain": 1,
+            "min_scale_out_gbps_per_accel": 0.0,
+            "min_checkpoint_gbps_per_accel": 0.0,
+        }
+        control = dict(claim, fabric=good_profile, sites=1, workload_requirements=requirements)
+        self.assertEqual(validate_fabric_qualification_claim(dict(control, single_fabric=True)), [])
+        expected = (
+            "claim: multi-site (sites > 1 or single_fabric not true) with "
+            "workload_requirements is refused by this single-fabric mirror"
+        )
+        cases = json.loads(CONFORMANCE_VECTORS_PATH.read_text(encoding="utf-8"))["cases"]
+        reasons = tuple({c["expected"]["reason_code"] for c in cases} - {None})
+        for fields in (
+            {"sites": 2, "single_fabric": False, "workload_requirements": ASSUMPTION_TRAINING_WORKLOAD_REQUIREMENTS},
+            {"sites": 2, "single_fabric": True, "workload_requirements": ASSUMPTION_TRAINING_WORKLOAD_REQUIREMENTS},
+            {"sites": 2},
+            {"sites": 2, "workload_requirements": None},
+            *({"sites": 1, "single_fabric": flag} for flag in (False, None, 0, 1, "false", "true")),
+        ):
+            with self.subTest(fields=fields), patch(
+                "ledgerline.fabric.check_workload_requirements", wraps=check_workload_requirements
+            ) as check:
+                errors = validate_fabric_qualification_claim(dict(control, **fields))
+                self.assertIn(expected, errors)
+                self.assertFalse(any(error.startswith(reasons) for error in errors), errors)
+                check.assert_not_called()
 
         # Valid single-site claim with qualifying workload_requirements passes
         ok_claim = {

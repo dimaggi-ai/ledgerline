@@ -433,11 +433,11 @@ def validate_fabric_qualification_claim(
     if "workload_requirements" in doc:
         is_multi_site = (
             isinstance(sites, int) and not isinstance(sites, bool) and sites > 1
-        ) or (doc.get("single_fabric", True) is False)
+        ) or ("single_fabric" in doc and doc["single_fabric"] is not True)
         if is_multi_site:
             errors.append(
-                "fabric_invalid: multi-site claim with workload_requirements is refused by "
-                "this single-fabric mirror; qualify each site fabric individually"
+                "claim: multi-site (sites > 1 or single_fabric not true) with "
+                "workload_requirements is refused by this single-fabric mirror"
             )
         else:
             raw_fabric = _extract_raw_contract_fabric_from_profile(profile)
