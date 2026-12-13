@@ -12371,55 +12371,55 @@
       {
         "benchmark_id": "meta_llama3_405b_2024",
         "title": "Meta Llama 3 405B Pre-Training Cluster (16,384 H100 GPUs)",
-        "source_citation": "Dubey et al., 'The Llama 3 Herd of Models', arXiv:2407.21783",
-        "publication_date": "2024-07-23",
+        "source_citation": "Dubey et al., 'The Llama 3 Herd of Models', arXiv:2407.21783v3",
+        "publication_date": "2024-11-23",
         "cluster_gpus": {
           "value": 16384,
-          "source_locator": "arXiv:2407.21783 \u00a73.3.2",
-          "quote": "16K H100 GPUs",
+          "source_locator": "arXiv:2407.21783v3 Table 4",
+          "quote": "",
           "evidence_class": "EXTERNAL"
         },
         "observation_window": {
           "value": "54 days",
-          "source_locator": "arXiv:2407.21783 \u00a73.3.2",
-          "quote": "54-day snapshot of pre-training",
+          "source_locator": "arXiv:2407.21783v3 \u00a73.3.4",
+          "quote": "",
           "evidence_class": "EXTERNAL"
         },
         "unexpected_interruptions": {
           "value": 419,
-          "source_locator": "arXiv:2407.21783 \u00a73.3.2, Table 4",
-          "quote": "419 unexpected interruptions",
+          "source_locator": "arXiv:2407.21783v3 \u00a73.3.4, Table 5",
+          "quote": "",
           "evidence_class": "EXTERNAL"
         },
         "mtbf_hours": {
           "value": null,
-          "source_locator": "arXiv:2407.21783 \u00a73.3.2 (MTBF not explicitly stated; see derived_metrics)",
+          "source_locator": "arXiv:2407.21783v3 \u00a73.3.4 (MTBF not explicitly stated; see derived_metrics)",
           "quote": "",
           "evidence_class": "EXTERNAL"
         },
         "effective_training_time": {
           "value": ">90%",
-          "source_locator": "arXiv:2407.21783 \u00a73.3.2",
-          "quote": "effective training time of over 90%",
+          "source_locator": "arXiv:2407.21783v3 \u00a73.3.4",
+          "quote": "",
           "evidence_class": "EXTERNAL"
         },
         "reported_mfu": {
           "value": "38-43%",
-          "source_locator": "arXiv:2407.21783 \u00a73.3.2",
-          "quote": "38-43% BF16 MFU",
+          "source_locator": "arXiv:2407.21783v3 Table 4 (all configurations)",
+          "quote": "",
           "evidence_class": "EXTERNAL"
         },
         "key_failure_driver": {
-          "value": "30.1% GPU/NVLink + 17.2% HBM3; 3 of 419 required manual intervention",
-          "source_locator": "arXiv:2407.21783 \u00a73.3.2, Table 4",
-          "quote": "only 3 of these interruptions required significant manual intervention",
+          "value": "148 faulty-GPU events (Table 5 prints 30.1%), 72 HBM3 events, 3 significant manual interventions.",
+          "source_locator": "arXiv:2407.21783v3 \u00a73.3.4, Table 5",
+          "quote": "",
           "evidence_class": "EXTERNAL"
         },
         "additional_stated_fields": {},
         "derived_metrics": {
           "mean_hours_between_unexpected_interruptions": {
             "value": 3.09,
-            "formula": "(54 days * 24 hours/day) / 419 unexpected interruptions",
+            "formula": "(54 calendar days * 24 hours/day) / 419 unexpected interruptions",
             "evidence_class": "derived"
           }
         },
@@ -12550,8 +12550,12 @@
     "llama3_fault_storm_replay": {
       "cluster_gpus": 16384,
       "derived_mean_hours_between_interruptions": 3.09,
-      "derived_formula": "(54 days * 24 hours/day) / 419 unexpected interruptions",
+      "calendar_hours_per_unexpected_event": 3.09,
+      "derived_formula": "(54 calendar days * 24 hours/day) / 419 unexpected interruptions",
       "derived_evidence_class": "derived",
+      "assumed_uptime_hours": 3.09,
+      "assumed_manual_recovery_hours": 0.75,
+      "assumed_automated_recovery_hours": 0.083,
       "manual_recovery_availability": 0.8047,
       "automated_isolation_availability": 0.9738,
       "availability_gain_pp": 16.92,
@@ -12582,7 +12586,7 @@
         "tco_per_useful_gpu_hour_usd": 2.4779,
         "annual_ebitda_usd": 1337333108.74,
         "dscr": 2.04,
-        "inspired_by": "Meta Llama 3 (arXiv:2407.21783 \u00a73.3.2: 3/419 manual) & MegaScale (arXiv:2402.15627 \u00a75)",
+        "inspired_by": "Meta Llama 3 (arXiv:2407.21783v3 \u00a73.3.4: 3 significant manual interventions) & MegaScale (arXiv:2402.15627 \u00a75)",
         "is_pure_assumption": false,
         "evidence_class": "SIMULATED"
       },

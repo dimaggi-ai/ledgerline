@@ -393,7 +393,7 @@ def fig5_datacenter_tco_financing(tco_report: dict) -> None:
 
 
 def fig6_empirical_scale_levers_and_chaos(emp_report: dict, chaos_report: dict) -> None:
-    """Figure 6: Empirical Scale Performance Levers & Llama-3 Fault Storm Availability."""
+    """Figure 6: Simulated scale levers, recovery assumptions and chaos checks."""
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(13.4, 5.1), gridspec_kw={"width_ratios": [1.25, 1.0]})
 
     steps = ["Baseline\n(68.2% GP)"] + [
@@ -419,9 +419,13 @@ def fig6_empirical_scale_levers_and_chaos(emp_report: dict, chaos_report: dict) 
     ax1.set_ylim(0, max(tco_vals) * 1.24)
     ax1.grid(True, axis="y", color=C_GRID, lw=0.7)
 
-    # Panel B: Llama 3 405B Empirical Fault Storm (MTBF=3.09h @ 16,384 H100s) + Chaos Suite Pass Rate
+    # Panel B uses assumed uptime and recovery times alongside the separate chaos checks.
     storm = emp_report["llama3_fault_storm_replay"]
-    cats = ["Manual Triage\n(45m MTTR)", "Automated Isolation\n+ Warm Spares\n(5m MTTR)", f"Ledgerline Chaos\nSuite ({chaos_report['passed_experiments']}/{chaos_report['total_experiments']}\nPass Rate)"]
+    cats = [
+        f"Manual recovery\n({storm['assumed_manual_recovery_hours']} h)",
+        f"Automated recovery\n({storm['assumed_automated_recovery_hours']} h)",
+        f"Chaos checks passed\n({chaos_report['passed_experiments']}/{chaos_report['total_experiments']})",
+    ]
     vals = [
         storm["manual_recovery_availability"] * 100.0,
         storm["automated_isolation_availability"] * 100.0,
@@ -432,7 +436,7 @@ def fig6_empirical_scale_levers_and_chaos(emp_report: dict, chaos_report: dict) 
     for bar, v in zip(b2, vals):
         ax2.text(bar.get_x() + bar.get_width() / 2, v + 2.0, f"{v:.1f}%", ha="center", va="bottom", fontsize=9.2, fontweight="bold", color=C_DARK)
 
-    ax2.set_title("B. Llama-3 Fault Storm (Derived 3.09h/Int.) & Chaos Checks")
+    ax2.set_title(f"B. Recovery model ({storm['assumed_uptime_hours']} h assumed uptime) and checks")
     ax2.set_xticks(x2)
     ax2.set_xticklabels(cats, fontsize=8.6)
     ax2.set_ylabel("Effective Availability / Chaos Pass Rate (%)")
@@ -440,9 +444,10 @@ def fig6_empirical_scale_levers_and_chaos(emp_report: dict, chaos_report: dict) 
     ax2.grid(True, axis="y", color=C_GRID, lw=0.7)
 
     fig.suptitle("Scale Performance Assumptions (Informed by Llama 3 / MegaScale / Acme) & Chaos Verification", fontsize=12.6, fontweight="bold", y=1.02)
-    plt.tight_layout()
-    _badge(fig, "SIMULATED Replay · Assumptions Informed by EXTERNAL arXiv:2407.21783, 2402.15627 & 2403.07648")
-    _save(fig, "fig6_empirical_scale_levers_and_chaos")
+    plt.tight_layout(rect=(0, 0.035, 1, 1))
+    _badge(fig, "SIMULATED recovery times · Published inputs from arXiv:2407.21783v3, 2402.15627 and 2403.07648")
+    with plt.rc_context({"svg.hashsalt": "ledgerline-figure-6"}):
+        _save(fig, "fig6_empirical_scale_levers_and_chaos")
 
 
 def main() -> None:

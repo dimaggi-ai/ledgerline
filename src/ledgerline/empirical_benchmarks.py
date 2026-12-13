@@ -4,8 +4,7 @@ Strict provenance contract:
 - EXTERNAL fields hold ONLY verbatim figures, bounds, or ranges explicitly stated in the
   cited paper, each paired with a non-empty `source_locator` (section/table/figure) and a
   short quote (< 15 words) where helpful. Unstated figures are `None` (never guessed).
-- Derived values (e.g. mean time between unexpected interruptions computed from count &
-  window) live in a separate `derived_metrics` dictionary explicitly labeled `derived` with
+- Derived values (e.g. calendar hours per unexpected interruption) live in a separate `derived_metrics` dictionary explicitly labeled `derived` with
   their formula.
 - Scale performance levers (`goodput_gain_pp`, `downtime_or_rework_reduction_pp`) are
   `SIMULATED` modeling assumptions informed by published traces, never measured production
@@ -98,13 +97,14 @@ EXTERNAL_EMPIRICAL_BENCHMARKS: List[EmpiricalClusterRecord] = [
             source_locator="arXiv:2407.21783v3 Table 4 (all configurations)",
         ),
         key_failure_driver=ExternalField(
-            value="Faulty GPU: 148 (printed 30.1%, inconsistent with 148/419). HBM3: 72. Significant manual interventions: 3.",
+            value="148 faulty-GPU events (Table 5 prints 30.1%), 72 HBM3 events, 3 significant manual interventions.",
             source_locator="arXiv:2407.21783v3 §3.3.4, Table 5",
         ),
         derived_metrics={
+            # Legacy key for the elapsed calendar ratio. The window includes downtime.
             "mean_hours_between_unexpected_interruptions": DerivedMetric(
                 value=round((54.0 * 24.0) / 419.0, 2),  # 3.09 hrs
-                formula="(54 days * 24 hours/day) / 419 unexpected interruptions",
+                formula="(54 calendar days * 24 hours/day) / 419 unexpected interruptions",
                 evidence_class="derived",
             )
         },
@@ -310,22 +310,28 @@ def evaluate_empirical_scale_calibration(
         )
     ) * 100.0
 
-    # Derived mean time between unexpected interruptions from Llama 3 (419 in 54 days -> 3.09 hrs)
+    # Preserve the existing sensitivity scenario. Using the rounded calendar
+    # ratio as uptime in a new cycle is a modeling assumption. The counts do
+    # not identify per-cycle uptime, restoration time or hardware MTBF.
     llama3 = EXTERNAL_EMPIRICAL_BENCHMARKS[0]
-    derived_mtbi = llama3.derived_metrics["mean_hours_between_unexpected_interruptions"]
-    mtbi_hrs = derived_mtbi.value
-    manual_mttr_hrs = 0.75  # 45 min manual recovery assumption
-    auto_mttr_hrs = 0.083  # 5 min automated isolation + warm spares assumption
-    manual_availability = mtbi_hrs / (mtbi_hrs + manual_mttr_hrs)
-    auto_availability = mtbi_hrs / (mtbi_hrs + auto_mttr_hrs)
+    exposure = llama3.derived_metrics["mean_hours_between_unexpected_interruptions"]
+    assumed_uptime = exposure.value
+    manual_mttr_hrs = 0.75
+    auto_mttr_hrs = 0.083
+    manual_availability = assumed_uptime / (assumed_uptime + manual_mttr_hrs)
+    auto_availability = assumed_uptime / (assumed_uptime + auto_mttr_hrs)
 
     return {
         "external_benchmarks": [asdict(b) for b in EXTERNAL_EMPIRICAL_BENCHMARKS],
         "llama3_fault_storm_replay": {
             "cluster_gpus": llama3.cluster_gpus.value,
-            "derived_mean_hours_between_interruptions": mtbi_hrs,
-            "derived_formula": derived_mtbi.formula,
-            "derived_evidence_class": derived_mtbi.evidence_class,
+            "derived_mean_hours_between_interruptions": exposure.value,  # legacy key
+            "calendar_hours_per_unexpected_event": exposure.value,
+            "derived_formula": exposure.formula,
+            "derived_evidence_class": exposure.evidence_class,
+            "assumed_uptime_hours": assumed_uptime,
+            "assumed_manual_recovery_hours": manual_mttr_hrs,
+            "assumed_automated_recovery_hours": auto_mttr_hrs,
             "manual_recovery_availability": round(manual_availability, 4),
             "automated_isolation_availability": round(auto_availability, 4),
             "availability_gain_pp": round((auto_availability - manual_availability) * 100.0, 2),

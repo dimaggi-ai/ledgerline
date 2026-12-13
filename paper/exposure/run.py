@@ -1,6 +1,5 @@
 """Offline reproduction. No network, credentials or capacity admissions."""
 import argparse
-import csv
 import hashlib
 import json
 import math
@@ -17,12 +16,27 @@ LIMIT = 3.5
 
 def analyze(data):
     record = json.loads(data)
-    hours = 24 * record["days"]
-    planned, other = record["planned"], record["unexpected"]
-    if planned + other != record["all"] or min(planned, other, hours) <= 0:
+    if not isinstance(record, dict):
+        raise ValueError("expected an exposure record")
+    days = record.get("days")
+    if type(days) not in (float, int) or days <= 0:
+        raise ValueError("days must be a positive finite number")
+    try:
+        hours = 24.0 * days
+    except OverflowError as exc:
+        raise ValueError("calendar hours exceed the finite range") from exc
+    if not math.isfinite(hours):
+        raise ValueError("calendar hours must be finite")
+    planned, other, total = (record.get(key) for key in ("planned", "unexpected", "all"))
+    if any(type(n) is not int or n <= 0 for n in (planned, other, total)) or planned + other != total:
         raise ValueError("inconsistent event partitions")
-    return [("Unexpected events", hours / other),
-            ("All interruptions", hours / (planned + other))]
+    try:
+        rows = [("Unexpected events", hours / other), ("All interruptions", hours / total)]
+    except OverflowError as exc:
+        raise ValueError("event counts exceed the finite range") from exc
+    if any(value <= 0 for _, value in rows):
+        raise ValueError("calendar hours per event underflowed")
+    return rows
 
 
 def figure(rows):
