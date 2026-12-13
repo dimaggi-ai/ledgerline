@@ -193,7 +193,13 @@ input[type="range"]::-webkit-slider-thumb { width: 28px; height: 28px; }
 .decision-num { font-size: 1.6rem; font-weight: 700; font-family: var(--font-mono); font-variant-numeric: tabular-nums; line-height: 1.1; color: var(--ink); }
 .decision-label { font-size: 0.82rem; color: var(--body); }
 .collapse-card { padding: 0; }
-.collapse-summary { cursor: pointer; min-height: 48px; display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.75rem; padding: 0.85rem 1.15rem; font-weight: 600; font-size: 1rem; color: var(--ink); list-style-position: inside; }
+.collapse-summary { cursor: pointer; min-height: 48px; display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.75rem; padding: 0.85rem 1.15rem; font-weight: 600; font-size: 1rem; color: var(--ink); }
+/* Flex summaries drop the native disclosure marker, so draw one: points right when closed, down when open. */
+.rule-details summary, .collapse-summary { list-style: none; }
+.rule-details summary::-webkit-details-marker, .collapse-summary::-webkit-details-marker { display: none; }
+.rule-details summary::before, .collapse-summary::before { content: ''; flex: none; width: 0.42em; height: 0.42em; margin: 0 0.45em 0 0.1em; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(-45deg); }
+.rule-details[open] > summary::before, details[open] > .collapse-summary::before { transform: rotate(45deg); }
+.collapse-summary::before { margin-right: 0; }
 .collapse-hint { font-weight: 400; font-size: 0.82rem; color: var(--muted); }
 .collapse-card > .table-wrap, .collapse-card > .chart-wrap { margin: 0 1.15rem 1.05rem; width: auto; }
 a { color: var(--accent); } a:hover { color: var(--accent-hover); }

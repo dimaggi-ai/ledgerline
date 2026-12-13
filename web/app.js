@@ -785,7 +785,7 @@ assert actor == "human-reviewer"  # Agents propose; humans approve/reject`,
       const barW = Math.max(8, (d.monthlyUsdM / maxVal) * (W - 24));
       const share = ((d.monthlyUsdM / sim.nonAccelTotalM) * 100).toFixed(0);
       return `
-        <text x="4" y="${y + 13}" fill="var(--text)" font-size="12" font-weight="600">${d.name}</text>
+        <text x="4" y="${y + 13}" fill="var(--text)" font-size="12" font-weight="600">${escapeHtml(d.name)}</text>
         <text x="${W - 4}" y="${y + 13}" text-anchor="end" fill="var(--text-secondary)" font-size="12" font-family="var(--font-mono)">$${d.monthlyUsdM.toFixed(1)}M/mo (${share}%)</text>
         <rect x="4" y="${y + 22}" width="${W - 8}" height="14" rx="4" fill="var(--surface-elevated)" />
         <rect x="4" y="${y + 22}" width="${barW.toFixed(1)}" height="14" rx="4" fill="${d.color}" />
@@ -813,7 +813,7 @@ assert actor == "human-reviewer"  # Agents propose; humans approve/reject`,
     sim.teams.forEach((t, r) => {
       const y = 26 + r * (cellH + gap);
       const shortName = t.name.length > 18 ? t.name.slice(0, 17) + '…' : t.name;
-      svg += `<text x="${labelW - 8}" y="${y + 19}" text-anchor="end" fill="var(--text-secondary)" font-size="11">${shortName}</text>`;
+      svg += `<text x="${labelW - 8}" y="${y + 19}" text-anchor="end" fill="var(--text-secondary)" font-size="11">${escapeHtml(shortName)}</text>`;
       t.months.forEach((pct, c) => {
         const x = labelW + c * (cellW + gap);
         const isLow = pct < 60;
@@ -825,7 +825,7 @@ assert actor == "human-reviewer"  # Agents propose; humans approve/reject`,
 
         svg += `
           <rect x="${x}" y="${y}" width="${cellW}" height="${cellH}" rx="4" fill="${fill}" stroke="${stroke}" stroke-width="${strokeW}">
-            <title>${t.name} · ${monthLabels[c]}: ${pct}% productive${isLow ? ' (low)' : ''}</title>
+            <title>${escapeHtml(t.name)} · ${monthLabels[c]}: ${pct}% productive${isLow ? ' (low)' : ''}</title>
           </rect>
           <text x="${x + cellW / 2}" y="${y + 19}" text-anchor="middle" fill="${txt}" font-size="10" font-weight="700" font-family="var(--font-mono)">${pct}</text>
         `;
@@ -862,7 +862,7 @@ assert actor == "human-reviewer"  # Agents propose; humans approve/reject`,
         <text fill="var(--text)" font-size="12" font-weight="700"><title>${escapeHtml(fullTitle)}</title>${titleLines.map((l, i) =>
           `<tspan x="8" y="${titleY[i]}">${escapeHtml(l)}</tspan>`).join('')}</text>
         <text x="8" y="${siteY}" fill="${tr.fabricQualified ? 'var(--text-muted)' : 'var(--status-bad)'}" font-size="10.5" font-family="var(--font-mono)">
-          ${tr.site} · ${tr.fabricQualified ? 'Fabric Qualified' : 'UNQUALIFIED FABRIC'}
+          ${escapeHtml(tr.site)} · ${tr.fabricQualified ? 'Fabric Qualified' : 'UNQUALIFIED FABRIC'}
         </text>
       `;
       const series = [tr.powerQ, tr.coolingQ, tr.fabricQ, tr.standbyQ];
@@ -873,7 +873,7 @@ assert actor == "human-reviewer"  # Agents propose; humans approve/reject`,
           const x = labelW + qIdx * qW + 3;
           svg += `
             <rect x="${x.toFixed(1)}" y="${ty}" width="${(qW - 6).toFixed(1)}" height="9" rx="2" fill="${statusColor(val)}" opacity="0.88">
-              <title>${tr.id} ${tracks[tIdx]} (${quarters[qIdx]}): ${statusText(val)}</title>
+              <title>${escapeHtml(tr.id)} ${tracks[tIdx]} (${quarters[qIdx]}): ${statusText(val)}</title>
             </rect>
           `;
         });
@@ -1118,8 +1118,13 @@ assert actor == "human-reviewer"  # Agents propose; humans approve/reject`,
     const activeNames = SHOCK_DEFS.filter((d) => parsedShocks[d.id]).map((d) => d.short);
     const cureTranche = SCENARIO.tranches.find((t) => t.id === proposalByEffect('cure_notice').trancheId) || SCENARIO.tranches[0];
     const recommendations = [];
-    if (parsedShocks.vendor_slip || slipDays > 60) {
-      recommendations.push(`Trigger cure-period default notice (${slipDays || 90}d slip > ${cureTranche.cureDays}d cure window); $${recoverableM.toFixed(1)}M legally recoverable.`);
+    if (slipDays > cureTranche.cureDays) {
+      recommendations.push(`Trigger cure-period default notice (${slipDays}d slip > ${cureTranche.cureDays}d cure window); $${recoverableM.toFixed(1)}M legally recoverable.`);
+    } else if (parsedShocks.vendor_slip) {
+      const pastWindow = terminableList.length;
+      recommendations.push(`The stated ${slipDays}d vendor slip is under the ${cureTranche.cureDays}d cure window` + (pastWindow
+        ? `, but ${pastWindow} tranche${pastWindow === 1 ? ' is' : 's are'} past the cure window in the stressed scenario; $${recoverableM.toFixed(1)}M legally recoverable.`
+        : '; track delivery against the window.'));
     }
     if (parsedShocks.inference_surge) {
       recommendations.push('Reclaim stale-hold research slices and shift non-critical batch evals to spot/short-term reserve.');
@@ -1392,13 +1397,13 @@ assert actor == "human-reviewer"  # Agents propose; humans approve/reject`,
             <span>Scope: ${escapeHtml(p.team)}</span>
             <span>Est. Impact: $${p.impactUsdM.toFixed(1)}M</span>
             ${p.creditsAwarded ? `<span>Credits: +${p.creditsAwarded}</span>` : ''}
-            <span>Lineage: ${p.lineageNode}</span>
+            <span>Lineage: ${escapeHtml(p.lineageNode)}</span>
           </div>
           <div class="proposal-actions">
             <span style="font-size:0.72rem; color:var(--text-muted);">${escapeHtml(p.policyGate)}</span>
             <div style="display:flex; gap:0.45rem;">
-              <button type="button" class="btn btn-sm btn-approve" data-prop-action="APPROVED" data-prop-id="${p.id}" ${dec === 'APPROVED' ? 'disabled' : ''}>Approve</button>
-              <button type="button" class="btn btn-sm btn-reject" data-prop-action="REJECTED" data-prop-id="${p.id}" ${dec === 'REJECTED' ? 'disabled' : ''}>Reject</button>
+              <button type="button" class="btn btn-sm btn-approve" data-prop-action="APPROVED" data-prop-id="${escapeHtml(p.id)}" ${dec === 'APPROVED' ? 'disabled' : ''}>Approve</button>
+              <button type="button" class="btn btn-sm btn-reject" data-prop-action="REJECTED" data-prop-id="${escapeHtml(p.id)}" ${dec === 'REJECTED' ? 'disabled' : ''}>Reject</button>
             </div>
           </div>
         </div>
@@ -1430,7 +1435,7 @@ assert actor == "human-reviewer"  # Agents propose; humans approve/reject`,
           ${tr.fabricQualified ? '' : ' <span class="status-pill status-bad">Unqualified Fabric</span>'}
         </td>
         <td class="num">${tr.mw} MW / ${fmtInt(tr.gpus)}</td>
-        <td class="mono">${tr.contractDate}</td>
+        <td class="mono">${escapeHtml(tr.contractDate)}</td>
         <td class="num" style="color:${tr.slipDays > tr.cureDays ? 'var(--status-bad)' : 'var(--text)'};">${tr.slipDays} d</td>
         <td class="num">${tr.cureDays} d</td>
         <td>
