@@ -416,14 +416,27 @@ def validate_fabric_qualification_claim(
     else:
         return errors + ["fabric: must be a profile id or an inline profile"]
     sites = doc.get("sites", 1)
-    if isinstance(sites, bool) or not isinstance(sites, int) or sites < 1:
+    valid_sites = isinstance(sites, int) and not isinstance(sites, bool) and sites >= 1
+    single_fabric = doc.get("single_fabric", True)
+    if not valid_sites:
         errors.append("sites: must be a positive integer")
-    elif sites > 1 and doc.get("single_fabric", True):
+    elif sites > 1 and single_fabric is True:
         errors.append(
             "sites > 1: a multi-site inventory is not one fabric; "
             "set single_fabric false and qualify each site"
         )
-    if isinstance(acc, int) and not isinstance(acc, bool) and doc.get("single_fabric", True):
+    # Preserve the claim-level refusal before considering any workload reason code.
+    if "workload_requirements" in doc and ((valid_sites and sites > 1) or single_fabric is not True):
+        return errors + [
+            "claim: multi-site (sites > 1 or single_fabric not true) with "
+            "workload_requirements is refused by this single-fabric mirror"
+        ]
+    if not valid_sites:
+        return errors
+    if not isinstance(single_fabric, bool):
+        return errors + ["single_fabric: must be a boolean"]
+    # Only an explicitly disaggregated multi-site inventory can span the ceiling.
+    if isinstance(acc, int) and not isinstance(acc, bool) and (sites == 1 or single_fabric):
         limit = profile.get("scale_out", {}).get("max_accelerators_per_fabric")
         if isinstance(limit, int) and acc > limit:
             errors.append(
@@ -431,23 +444,14 @@ def validate_fabric_qualification_claim(
                 "not one coherent cluster"
             )
     if "workload_requirements" in doc:
-        is_multi_site = (
-            isinstance(sites, int) and not isinstance(sites, bool) and sites > 1
-        ) or ("single_fabric" in doc and doc["single_fabric"] is not True)
-        if is_multi_site:
+        raw_fabric = _extract_raw_contract_fabric_from_profile(profile)
+        qualifies, reason_code = check_workload_requirements(
+            raw_fabric, doc["workload_requirements"]
+        )
+        if not qualifies:
             errors.append(
-                "claim: multi-site (sites > 1 or single_fabric not true) with "
-                "workload_requirements is refused by this single-fabric mirror"
+                f"{reason_code}: workload_requirements not satisfied by fabric profile"
             )
-        else:
-            raw_fabric = _extract_raw_contract_fabric_from_profile(profile)
-            qualifies, reason_code = check_workload_requirements(
-                raw_fabric, doc["workload_requirements"]
-            )
-            if not qualifies:
-                errors.append(
-                    f"{reason_code}: workload_requirements not satisfied by fabric profile"
-                )
     return errors
 
 

@@ -236,6 +236,66 @@ class TestPlacementAndClaimGatesStep4(unittest.TestCase):
             f"Expected scale_out refusal, got: {ctx.exception}",
         )
 
+    def test_invalid_site_count_stops_before_workload_check(self) -> None:
+        claim = {
+            "schema": FABRIC_QUALIFICATION_SCHEMA,
+            "kind": "claim",
+            "accelerators": 64,
+            "useful_capacity": {
+                "value": 32.0,
+                "measure": "useful_accelerator_equivalents",
+                "unit": "useful_accelerators",
+            },
+            "fabric": get_fabric_spec("nvidia_h200_nvl").to_fabric_qualification_profile(),
+        }
+        for sites in (0, -1, True, False, "2", None, 2.5):
+            for requirements in (None, {}, ASSUMPTION_TRAINING_WORKLOAD_REQUIREMENTS):
+                with self.subTest(sites=sites, requirements=requirements), patch(
+                    "ledgerline.fabric.check_workload_requirements", wraps=check_workload_requirements
+                ) as check:
+                    errors = validate_fabric_qualification_claim(
+                        dict(claim, sites=sites, workload_requirements=requirements)
+                    )
+                    self.assertEqual(errors, ["sites: must be a positive integer"])
+                    check.assert_not_called()
+        corrected = dict(claim, sites=1, workload_requirements=ASSUMPTION_TRAINING_WORKLOAD_REQUIREMENTS)
+        self.assertEqual(validate_fabric_qualification_claim(corrected), [])
+
+    def test_inventory_flag_is_boolean_and_cannot_waive_a_single_site_limit(self) -> None:
+        profile = get_fabric_spec("nvidia_h200_nvl").to_fabric_qualification_profile()
+        limit = profile["scale_out"]["max_accelerators_per_fabric"]
+        claim = {
+            "schema": FABRIC_QUALIFICATION_SCHEMA,
+            "kind": "claim",
+            "accelerators": limit,
+            "useful_capacity": {
+                "value": 32.0,
+                "measure": "useful_accelerator_equivalents",
+                "unit": "useful_accelerators",
+            },
+            "fabric": profile,
+        }
+        for flag in (None, 0, 1, "", "false", "true", [], {}):
+            for sites in (1, 2):
+                with self.subTest(sites=sites, flag=flag):
+                    errors = validate_fabric_qualification_claim(dict(claim, sites=sites, single_fabric=flag))
+                    self.assertEqual(errors, ["single_fabric: must be a boolean"])
+        for fields in (
+            {},
+            {"sites": 1},
+            {"single_fabric": False},
+            {"sites": 1, "single_fabric": True},
+            {"sites": 1, "single_fabric": False},
+        ):
+            with self.subTest(fields=fields):
+                self.assertEqual(validate_fabric_qualification_claim(dict(claim, **fields)), [])
+                oversized = dict(claim, accelerators=limit + 1, **fields)
+                errors = validate_fabric_qualification_claim(oversized)
+                self.assertTrue(any("max_accelerators_per_fabric" in error for error in errors), errors)
+        inventory = dict(claim, sites=2, single_fabric=False, accelerators=limit + 1)
+        self.assertEqual(validate_fabric_qualification_claim(inventory), [])
+        self.assertTrue(validate_fabric_qualification_claim(dict(inventory, single_fabric=True)))
+
     def test_step4_regression_validate_claim_refuses_scale_out_and_multisite(self) -> None:
         bad_spec = self._make_degraded_scale_out_spec()
         bad_profile = bad_spec.to_fabric_qualification_profile()
@@ -291,6 +351,8 @@ class TestPlacementAndClaimGatesStep4(unittest.TestCase):
             {"sites": 2, "single_fabric": True, "workload_requirements": ASSUMPTION_TRAINING_WORKLOAD_REQUIREMENTS},
             {"sites": 2},
             {"sites": 2, "workload_requirements": None},
+            {"sites": None, "single_fabric": False, "workload_requirements": None},
+            {"sites": True, "single_fabric": 0},
             *({"sites": 1, "single_fabric": flag} for flag in (False, None, 0, 1, "false", "true")),
         ):
             with self.subTest(fields=fields), patch(
