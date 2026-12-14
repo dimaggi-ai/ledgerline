@@ -1,0 +1,10 @@
+{
+  "evidence": "DERIVED \u00b7 published observations",
+  "unit": "Window hours per event",
+  "source_sha256": "08fc54ada6b9f0186d01ad62d087ea453190f9b2403ec6fd9c88bf42a12ded6e",
+  "as_of": "2026-12-13",
+  "results": {
+    "Unexpected events": 3.0930787589498805,
+    "All interruptions": 2.781115879828326
+  }
+}
