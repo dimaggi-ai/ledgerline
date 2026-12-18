@@ -371,6 +371,12 @@ def _sql_invoices():
         replace(listed, catalog={E.H100: sku}),
         _batch([block(1, purchased="50"), _row(2, used="100", rate="0.0029")],
                invoice_id="half-cent"),
+        _batch([block(1, purchased="0.95"), _row(2, used="1.90", rate="", cost="0.03")],
+               invoice_id="fractional-half"),
+        _batch([_row(1, pricing="committed", used="0", purchased="0.94999999", rate="", cost="1"),
+                _row(2, used="1.90", rate="", cost="0.03")], invoice_id="just-below-half"),
+        _batch([_row(1, pricing="committed", purchased="1.90", used="0.95", rate="", cost="0.03")],
+               invoice_id="fractional-idle"),
         # Three 1h terms use three fifths of a two-cent pool. Rounding per
         # term would lose the one cent this cumulative allocation earns.
         _batch([block(i, purchased="1") for i in (3, 1, 2)] + [_row(4, used="5", rate="0.004")],
@@ -442,6 +448,12 @@ def _assert_sql_parity(test, conn, batches, reserves):
             ])
             if inv == "half-cent":
                 test.assertEqual(actual[0][13], 15)
+            if inv == "fractional-half":
+                test.assertEqual(actual[0][13], 2)
+            if inv == "just-below-half":
+                test.assertEqual(actual[0][13], 1)
+            if inv == "fractional-idle":
+                test.assertEqual(actual[0][8], 2)
             if inv == "cumulative-cents":
                 test.assertEqual([r[13] for r in actual], [0, 1, 0])
             if inv == "partial-rate":
@@ -479,6 +491,20 @@ class SqlAndSchema(unittest.TestCase):
             self.assertEqual(conn.execute("SELECT count(*) FROM billing_invoice_lines").fetchone(), (0,))
         load_sqlite([b], conn)
         _assert_sql_parity(self, conn, [b], {})
+
+    def test_sqlite_refuses_cent_drift_without_losing_other_invoices(self) -> None:
+        conn = load_sqlite([E.case_a_batch()])
+        self.addCleanup(conn.close)
+        # This quantity and 0.95 collapse to the same binary float. The true
+        # share is just below 1.5 cents, so 2 cents would overstate the ceiling.
+        bad = _batch([_row(1, pricing="committed", purchased="0.9499999999999999999999999",
+                           used="0", rate="", cost="1"),
+                      _row(2, used="1.90", rate="", cost="0.03")])
+        with self.assertRaisesRegex(ValueError, "Decimal workflow"):
+            load_sqlite([E.fixture_trap_batch(), bad], conn)
+        self.assertEqual(conn.execute("SELECT invoice_id FROM billing_printed_totals").fetchall(),
+                         [(E.case_a_batch().invoice_id,)])
+        load_sqlite([E.fixture_trap_batch()], conn)
 
     def test_other_dialects_ship_same_views(self) -> None:
         for dialect in ("duckdb", "bigquery"):

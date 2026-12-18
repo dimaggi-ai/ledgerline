@@ -11,7 +11,7 @@ import sqlite3
 from decimal import Decimal
 from typing import Iterable, Mapping
 
-from ledgerline.billing.commitments import _nonnegative
+from ledgerline.billing.commitments import commitment_metrics
 from ledgerline.billing.invoice import InvoiceBatch
 from ledgerline.billing.money import ZERO, usd
 
@@ -40,7 +40,7 @@ def _qty(value: Decimal | None) -> float | None:
     return number
 
 
-def _pool_inputs(batch: InvoiceBatch, reserves: dict[tuple[str, str, str], Decimal]):
+def _pool_inputs(batch: InvoiceBatch, reserves: dict[tuple[str, str], Decimal]):
     rates: dict[tuple[str, str], set[Decimal]] = {}
     committed = set()
     for line in batch.included():
@@ -54,13 +54,36 @@ def _pool_inputs(batch: InvoiceBatch, reserves: dict[tuple[str, str, str], Decim
             rates.setdefault(key, set()).add(line.unit_rate)
     for sku, region in sorted(committed):
         key = (batch.invoice_id, sku, region)
-        reserve = reserves.pop(key, ZERO)
-        _nonnegative(reserve, "reserve_qty")
+        reserve = reserves.get((sku, region), ZERO)
         observed = rates.get((sku, region), set())
         declared = next(iter(observed)) if len(observed) == 1 else None
         catalog = batch.catalog[sku].on_demand_list_rate
         yield (*key, _qty(reserve), _qty(None if declared is None else declared * 100),
                _qty(None if catalog is None else catalog * 100))
+
+
+def _expected_cents(batch: InvoiceBatch, reserves: dict[tuple[str, str], Decimal]) -> dict:
+    rows = commitment_metrics(batch, reserve_qty=reserves)["commitments"]
+    return {
+        (row["sku"], row["region"], row["term"]): (
+            None if row["paid_idle_value"] is None else _cents(row["paid_idle_value"]),
+            None if row["overlap_ceiling_value"] is None else _cents(row["overlap_ceiling_value"]),
+        )
+        for row in rows
+    }
+
+
+def _verify_cents(conn: sqlite3.Connection, expected: dict[str, dict]) -> None:
+    """Check all loaded terms in one scan while the load can still be rolled back."""
+    rows = conn.execute(
+        "SELECT invoice_id, sku, region, term, paid_idle_value_cents, overlap_ceiling_value_cents "
+        "FROM v_billing_commitment_metrics"
+    )
+    for inv, sku, region, term, paid, ceiling in rows:
+        if inv in expected and expected[inv].pop((sku, region, term), None) != (paid, ceiling):
+            raise ValueError("SQL and Decimal disagree on paid idle or overlap cents; use the Decimal workflow")
+    if any(expected.values()):
+        raise ValueError("SQL did not return every commitment; use the Decimal workflow")
 
 
 def load_sqlite(
@@ -70,7 +93,10 @@ def load_sqlite(
     reserve_qty: Mapping[tuple[str, str, str], Decimal] | None = None,
 ) -> sqlite3.Connection:
     """Load whole-cent invoices. Key each reserve by (invoice_id, SKU, region)."""
-    reserves = dict(reserve_qty or {})
+    reserves: dict[str, dict[tuple[str, str], Decimal]] = {}
+    for (invoice, sku, region), qty in (reserve_qty or {}).items():
+        reserves.setdefault(invoice, {})[sku, region] = qty
+    expected = {}
     conn = conn or sqlite3.connect(":memory:")
     conn.executescript(view_sql("sqlite"))
     conn.execute("SAVEPOINT billing_load")
@@ -92,10 +118,13 @@ def load_sqlite(
                 "INSERT INTO billing_printed_totals VALUES (?, ?)",
                 (batch.invoice_id, None if batch.printed_total is None else _cents(batch.printed_total)),
             )
+            pools = reserves.pop(batch.invoice_id, {})
+            expected[batch.invoice_id] = _expected_cents(batch, pools)
             conn.executemany("INSERT INTO billing_commitment_inputs VALUES (?,?,?,?,?,?)",
-                             _pool_inputs(batch, reserves))
+                             _pool_inputs(batch, pools))
         if reserves:
             raise ValueError("reserve_qty key has no matching supported commitment")
+        _verify_cents(conn, expected)
     except BaseException:
         conn.execute("ROLLBACK TO billing_load")
         raise
