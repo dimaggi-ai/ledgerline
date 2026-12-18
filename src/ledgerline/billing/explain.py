@@ -22,7 +22,9 @@ from dataclasses import dataclass
 from decimal import Decimal
 from typing import Any, Sequence
 
-from ledgerline.billing.invoice import InvoiceBatch, InvoiceLine
+from ledgerline.billing.invoice import (
+    CurrencyMismatchError, InvoiceBatch, InvoiceLine, UnitMismatchError, require_same_grain,
+)
 from ledgerline.billing.money import ZERO, ratio, usd
 from ledgerline.billing.reconcile import ONE_OFF_KINDS, reconcile_cash
 
@@ -57,35 +59,62 @@ def _group(lines: Sequence[InvoiceLine], key) -> dict[Any, Decimal]:
     return out
 
 
+def _total(lines: Sequence[InvoiceLine], attr: str) -> Decimal | None:
+    """An absent category contributes zero. A missing measurement is unknown."""
+    total = ZERO
+    for line in lines:
+        value = getattr(line, attr)
+        if value is None:
+            return None
+        total += value
+    return total
+
+
 def _accel_state(lines: Sequence[InvoiceLine]) -> dict[str, Any]:
     committed = [ln for ln in lines if ln.pricing_model == "committed"]
     od = [ln for ln in lines if ln.pricing_model in ("on_demand", "spot")]
-    known = all(ln.used_qty is not None for ln in lines) and all(ln.purchased_qty is not None for ln in committed)
-    p = sum((ln.purchased_qty or ZERO for ln in committed), ZERO)
+    p = _total(committed, "purchased_qty")
     c_cost = sum((_comparison_amount(ln) for ln in committed), ZERO)
-    u = sum((ln.used_qty or ZERO for ln in committed), ZERO)
-    q = sum((ln.used_qty or ZERO for ln in od), ZERO)
+    u = _total(committed, "used_qty")
+    q = _total(od, "used_qty")
     o_cost = sum((_comparison_amount(ln) for ln in od), ZERO)
+    # Mirror the per-term commitment calculation: overuse on one term
+    # cannot offset idle capacity on a different one.
+    idle_by_term: dict[str, Decimal] = {}
+    for ln in committed:
+        if ln.purchased_qty is not None and ln.used_qty is not None:
+            idle_by_term[ln.term] = idle_by_term.get(ln.term, ZERO) + ln.purchased_qty - ln.used_qty
+    known_commitment = p is not None and u is not None
+    consumed = _total(lines, "used_qty")
     return {
-        "known": known,
+        "known": known_commitment and consumed is not None,
         "purchased": p,
         "committed_cost": c_cost,
         "committed_rate": c_cost / p if p else None,
         "committed_used": u,
+        "paid_idle_qty": sum((max(ZERO, v) for v in idle_by_term.values()), ZERO) if known_commitment else None,
+        "overage_qty": sum((max(ZERO, -v) for v in idle_by_term.values()), ZERO) if known_commitment else None,
         "on_demand_qty": q,
         "on_demand_cost": o_cost,
         "on_demand_rate": o_cost / q if q else None,
-        "consumed": u + q,
+        "consumed": consumed,
         "cost": c_cost + o_cost,
     }
 
 
 def decompose_accelerator_change(base: list[InvoiceLine], comp: list[InvoiceLine]) -> dict[str, Any]:
+    if len({ln.currency for ln in base + comp}) > 1:
+        raise CurrencyMismatchError("Accelerator cost decomposition requires one currency.")
+    if any(ln.service != "accelerator" or ln.quantity_unit not in ("gpu_hour", None) for ln in base + comp):
+        raise UnitMismatchError("Accelerator cost decomposition requires accelerator lines in GPU-hours.")
     b, c = _accel_state(base), _accel_state(comp)
     delta = c["cost"] - b["cost"]
     effects = {k: ZERO for k in ("commitment_volume", "commitment_rate", "consumption", "purchasing_mix",
                                  "on_demand_rate", "unexplained")}
     notes: list[str] = []
+    for label, state in (("base", b), ("comparison", c)):
+        if state["overage_qty"]:
+            notes.append(f"{label} committed usage exceeds purchased capacity by {state['overage_qty']} GPU-hours")
     if not (b["known"] and c["known"]):
         effects["unexplained"] = delta
         notes.append("quantities missing: change kept as unexplained")
@@ -109,7 +138,9 @@ def decompose_accelerator_change(base: list[InvoiceLine], comp: list[InvoiceLine
     return {"delta": delta, "effects": effects, "notes": notes, "base": b, "comparison": c}
 
 
-def _pct(new: Decimal, old: Decimal) -> Decimal | None:
+def _pct(new: Decimal | None, old: Decimal | None) -> Decimal | None:
+    if new is None or old is None:
+        return None
     return ratio(new - old, old, PCT)
 
 
@@ -123,9 +154,13 @@ def explain_change(
     labels = [p for p, _ in periods]
     if len(set(labels)) != len(labels):
         raise ValueError("Period labels must be unique.")
-    cash = {label: reconcile_cash(batch) for label, batch in periods}
     base_label, base = periods[0]
     comp_label, comp = periods[-1]
+    for label, batch in periods:
+        if batch.currency != base.currency:
+            raise CurrencyMismatchError(f"{label}: convert {batch.currency} to {base.currency} before comparison.")
+        require_same_grain(base.grain, batch.grain)
+    cash = {label: reconcile_cash(batch) for label, batch in periods}
     b_lines = [ln for ln in base.included()]
     c_lines = [ln for ln in comp.included()]
 
@@ -162,8 +197,8 @@ def explain_change(
                 "comparison_committed_used": d["comparison"]["committed_used"],
                 "base_on_demand_qty": d["base"]["on_demand_qty"],
                 "comparison_on_demand_qty": d["comparison"]["on_demand_qty"],
-                "base_paid_idle_qty": d["base"]["purchased"] - d["base"]["committed_used"],
-                "comparison_paid_idle_qty": d["comparison"]["purchased"] - d["comparison"]["committed_used"],
+                "base_paid_idle_qty": d["base"]["paid_idle_qty"],
+                "comparison_paid_idle_qty": d["comparison"]["paid_idle_qty"],
                 "notes": d["notes"],
             }
         )
@@ -176,8 +211,7 @@ def explain_change(
                                                                               "managed_service")), ZERO)
 
     def _gpu_hours(lines):
-        return sum((ln.used_qty or ZERO for ln in lines if ln.service == "accelerator"
-                    and ln.quantity_unit == "gpu_hour"), ZERO)
+        return _total([ln for ln in lines if ln.service == "accelerator"], "used_qty")
 
     period_rows = []
     for label, batch in periods:
