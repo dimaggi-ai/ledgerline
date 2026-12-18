@@ -135,7 +135,7 @@
               "paid_idle_value": {"type": ["number", "null"], "minimum": 0},
               "paid_idle_qty": {"type": ["number", "null"], "minimum": 0},
               "break_even_utilization": {"$ref": "#/$defs/money"},
-              "overlap_ceiling_value": {"type": "number", "minimum": 0}
+              "overlap_ceiling_value": {"type": ["number", "null"], "minimum": 0}
             }
           }
         },

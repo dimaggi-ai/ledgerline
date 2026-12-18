@@ -332,8 +332,16 @@ class PlanningChecks(unittest.TestCase):
         b = _batch([_row(1, pricing="committed", purchased="1000", used="500", rate="3"),
                     _row(2, used="100", rate="4")])
         cm = commitment_metrics(b)
+        unknown = plan_decision(offer=None, requirement=None, demand_scenarios={"central": D(0)},
+                                central_scenario="central", commitment_report=cm,
+                                movability=assess_movability(cm, billed_total=D("3400")),
+                                renewals={(E.H100, "us-east"): True})
+        self.assertEqual(unknown["recommendation"], "defer_pending_evidence")  # reuse might lift utilisation
+        blocked = [MoveEvidence(E.H100, "us-east", "physical_reservation", False, False, D(0), D(0), True, D(0), D(0),
+                                ("synthetic:contract",))]
         d = plan_decision(offer=None, requirement=None, demand_scenarios={"central": D(0)}, central_scenario="central",
-                          commitment_report=cm, movability=assess_movability(cm, billed_total=D("3400")),
+                          commitment_report=cm,
+                          movability=assess_movability(cm, billed_total=D("3400"), evidence=blocked),
                           renewals={(E.H100, "us-east"): True})
         self.assertEqual(d["recommendation"], "reduce_at_renewal")
 

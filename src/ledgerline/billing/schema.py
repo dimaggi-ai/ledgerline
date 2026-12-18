@@ -36,12 +36,25 @@ def _is_type(value: Any, name: str) -> bool:
     return isinstance(value, _TYPES[name])
 
 
+SUPPORTED_KEYWORDS = frozenset({
+    "type", "const", "enum", "required", "properties", "additionalProperties", "items", "minimum", "maximum",
+    "minLength", "$ref", "$defs", "$schema", "$id", "title", "description",
+})
+
+
 def _validate(value: Any, schema: dict[str, Any], root: dict[str, Any], path: str, errors: list[str]) -> None:
+    unsupported = set(schema) - SUPPORTED_KEYWORDS
+    if unsupported:
+        raise SchemaValidationError(f"{path}: schema uses unsupported keywords {sorted(unsupported)}")
     if "$ref" in schema:
         ref = schema["$ref"]
         if not ref.startswith("#/$defs/"):
             raise SchemaValidationError(f"Unsupported $ref {ref}")
-        schema = root["$defs"][ref.split("/")[-1]]
+        siblings = {k: v for k, v in schema.items() if k != "$ref"}
+        _validate(value, root["$defs"][ref.split("/")[-1]], root, path, errors)
+        if not siblings:
+            return
+        schema = siblings
     if "type" in schema:
         types = schema["type"] if isinstance(schema["type"], list) else [schema["type"]]
         if not any(_is_type(value, t) for t in types):

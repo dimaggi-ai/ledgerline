@@ -55,7 +55,7 @@ Status: **working** = exists and its tests pass at the base; **partial** = exist
 |---|---|
 | Existing suite | 45 of 45 tests pass, unchanged. |
 | `verify-invariants` | 13 of 13 checks pass, including `baseline_attribution_zero_sum` and `shocked_attribution_zero_sum`. |
-| New billing and attribution tests | 56 tests: `tests/test_billing_cases.py`, `tests/test_billing_attribution.py`, `tests/test_billing_hygiene.py`. All pass; the `jsonschema` cross-check skips when that package is absent (as in CI). |
+| New billing and attribution tests | 77 tests: `tests/test_billing_cases.py`, `tests/test_billing_attribution.py`, `tests/test_billing_hygiene.py`, `tests/test_billing_review_findings.py` (one regression per independent review finding). All pass; the `jsonschema` cross-check skips when that package is absent (as in CI). |
 | One command | `PYTHONPATH=src python3 -m ledgerline.cli billing-decision --out-dir reports/billing` writes a validated JSON report and memo. |
 
 ### Material finding from the attribution fix

@@ -85,7 +85,8 @@ def commitment_metrics(
 
     od_summary: dict[tuple[str, str], dict[str, Any]] = {}
     for key, group in on_demand.items():
-        qty = sum((ln.used_qty or ZERO for ln in group), ZERO)
+        qty_known = all(ln.used_qty is not None for ln in group)
+        qty = sum((ln.used_qty for ln in group), ZERO) if qty_known else None
         cost = sum((ln.gross_cost for ln in group), ZERO)
         rates = {ln.unit_rate for ln in group if ln.unit_rate is not None}
         od_rate = rates.pop() if len(rates) == 1 else (cost / qty if qty else None)
@@ -95,22 +96,39 @@ def commitment_metrics(
         od_summary[key] = {"qty": qty, "cost": cost, "rate": od_rate, "remaining": qty}
 
     rows: list[dict[str, Any]] = []
+    reserve_left = dict(reserve_qty)  # one reserve per SKU and region, not one per term
     for (sku, region, term), group in sorted(committed.items()):
-        c_qty = sum((ln.purchased_qty or ZERO for ln in group), ZERO)
+        qty_known = all(ln.purchased_qty is not None for ln in group)
         used_known = all(ln.used_qty is not None for ln in group)
-        used = sum((ln.used_qty or ZERO for ln in group), ZERO)
+        c_qty = sum((ln.purchased_qty for ln in group), ZERO) if qty_known else None
+        used = sum((ln.used_qty for ln in group), ZERO) if used_known else None
         cost = sum((ln.gross_cost for ln in group), ZERO)
         c_rate = cost / c_qty if c_qty else None
         od = od_summary.get((sku, region))
         od_rate = od["rate"] if od else (batch.catalog[sku].on_demand_list_rate if sku in batch.catalog else None)
-        idle = max(ZERO, c_qty - used) if used_known else None
-        reserve = reserve_qty.get((sku, region), ZERO)
-        reusable_idle = None if idle is None else max(ZERO, idle - reserve)
+        idle = max(ZERO, c_qty - used) if c_qty is not None and used is not None else None
+        reserve = ZERO
+        reusable_idle = None
+        if idle is not None:
+            reserve = min(idle, reserve_left.get((sku, region), ZERO))
+            reserve_left[(sku, region)] = reserve_left.get((sku, region), ZERO) - reserve
+            reusable_idle = idle - reserve
         # Share one on-demand pool across terms of the same SKU and region: no double counting.
-        overlap_qty = ZERO
-        if od and reusable_idle is not None:
+        od_qty = od["qty"] if od else ZERO
+        overlap_qty: Decimal | None
+        if od_qty == 0:
+            overlap_qty = ZERO
+        elif reusable_idle is None or od_qty is None:
+            overlap_qty = None  # unknown, not zero
+        else:
             overlap_qty = min(reusable_idle, od["remaining"])
             od["remaining"] -= overlap_qty
+        if overlap_qty is None:
+            overlap_value = None
+        elif overlap_qty == 0:
+            overlap_value = ZERO
+        else:
+            overlap_value = None if od_rate is None else usd(overlap_qty * od_rate)
         rows.append(
             {
                 "sku": sku,
@@ -118,24 +136,22 @@ def commitment_metrics(
                 "term": term,
                 "source_rows": [ln.row_index for ln in group],
                 "committed_qty": c_qty,
-                "used_qty": used if used_known else None,
+                "used_qty": used,
                 "committed_cost": usd(cost),
                 "committed_rate": None if c_rate is None else rate(c_rate),
-                "utilization": ratio(used, c_qty) if used_known else None,
+                "utilization": None if c_qty is None or used is None else ratio(used, c_qty),
                 "paid_idle_qty": idle,
                 "paid_idle_value": None if idle is None or c_rate is None else usd(idle * c_rate),
                 "reliability_reserve_qty": reserve,
                 "reusable_idle_qty": reusable_idle,
-                "effective_rate_per_used_unit": ratio(cost, used) if used_known else None,
+                "effective_rate_per_used_unit": None if used is None else ratio(cost, used),
                 "on_demand_rate": None if od_rate is None else rate(od_rate),
                 "break_even_utilization": (
                     None if c_rate is None or od_rate is None else ratio(c_rate, od_rate)
                 ),
-                "same_sku_region_on_demand_qty": od["qty"] if od else ZERO,
+                "same_sku_region_on_demand_qty": od_qty,
                 "overlap_ceiling_qty": overlap_qty,
-                "overlap_ceiling_value": (
-                    ZERO if od_rate is None else usd(overlap_qty * od_rate)
-                ),
+                "overlap_ceiling_value": overlap_value,
             }
         )
 
@@ -155,37 +171,44 @@ def commitment_metrics(
     for r in rows:
         agg = by_region.setdefault(
             r["region"], {"committed_qty": ZERO, "used_qty": ZERO, "committed_cost": ZERO,
-                          "paid_idle_value": ZERO, "overlap_ceiling_value": ZERO, "used_known": True}
+                          "paid_idle_value": ZERO, "overlap_ceiling_value": ZERO, "complete": True}
         )
-        agg["committed_qty"] += r["committed_qty"]
         agg["committed_cost"] += r["committed_cost"]
-        agg["overlap_ceiling_value"] += r["overlap_ceiling_value"]
-        if r["used_qty"] is None:
-            agg["used_known"] = False
+        if r["committed_qty"] is None or r["used_qty"] is None:
+            agg["complete"] = False
         else:
+            agg["committed_qty"] += r["committed_qty"]
             agg["used_qty"] += r["used_qty"]
-        if r["paid_idle_value"] is not None:
-            agg["paid_idle_value"] += r["paid_idle_value"]
+        for key in ("paid_idle_value", "overlap_ceiling_value"):
+            if r[key] is None:
+                agg["complete"] = False
+            else:
+                agg[key] += r[key]
     regions = []
     for region, agg in sorted(by_region.items()):
+        ok = agg["complete"]
         regions.append(
             {
                 "region": region,
-                "committed_qty": agg["committed_qty"],
-                "used_qty": agg["used_qty"] if agg["used_known"] else None,
-                "utilization": ratio(agg["used_qty"], agg["committed_qty"]) if agg["used_known"] else None,
-                "paid_idle_value": usd(agg["paid_idle_value"]),
-                "overlap_ceiling_value": usd(agg["overlap_ceiling_value"]),
+                "committed_qty": agg["committed_qty"] if ok else None,
+                "used_qty": agg["used_qty"] if ok else None,
+                "utilization": ratio(agg["used_qty"], agg["committed_qty"]) if ok else None,
+                "paid_idle_value": usd(agg["paid_idle_value"]) if ok else None,
+                "overlap_ceiling_value": usd(agg["overlap_ceiling_value"]) if ok else None,
+                "complete": ok,
             }
         )
-    total_idle = sum((r["paid_idle_value"] or ZERO for r in rows), ZERO)
-    total_ceiling = sum((r["overlap_ceiling_value"] for r in rows), ZERO)
+    complete = all(r["paid_idle_value"] is not None and r["overlap_ceiling_value"] is not None for r in rows)
+    total_idle = sum((r["paid_idle_value"] for r in rows if r["paid_idle_value"] is not None), ZERO)
+    total_ceiling = sum((r["overlap_ceiling_value"] for r in rows if r["overlap_ceiling_value"] is not None), ZERO)
     return {
         "commitments": rows,
         "regions": regions,
         "on_demand_without_commitment": unmatched_on_demand,
         "total_paid_idle_value": usd(total_idle),
         "total_overlap_ceiling_value": usd(total_ceiling),
+        "totals_complete": complete,
+        "totals_note": None if complete else "totals cover known rows only; some quantities or rates are unknown",
         "boundary_rule": "overlap counted only within the same billing SKU and region; no hardware substitution",
     }
 

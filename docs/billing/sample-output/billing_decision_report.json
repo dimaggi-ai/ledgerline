@@ -240,6 +240,7 @@
       "regions": [
         {
           "committed_qty": 10000,
+          "complete": true,
           "overlap_ceiling_value": 12000,
           "paid_idle_value": 6000,
           "region": "us-east",
@@ -248,6 +249,7 @@
         },
         {
           "committed_qty": 5000,
+          "complete": true,
           "overlap_ceiling_value": 0,
           "paid_idle_value": 6000,
           "region": "us-west",
@@ -256,7 +258,9 @@
         }
       ],
       "total_overlap_ceiling_value": 12000,
-      "total_paid_idle_value": 12000
+      "total_paid_idle_value": 12000,
+      "totals_complete": true,
+      "totals_note": null
     },
     "non_accelerator_screen": [
       {
@@ -315,7 +319,7 @@
               "check": "shape_fit",
               "metrics": {},
               "reasons": [
-                "billing SKU and hardware profile match demand"
+                "SKU, hardware profile and interconnect match; fabric qualified"
               ],
               "status": "pass"
             },
@@ -437,7 +441,7 @@
               "check": "shape_fit",
               "metrics": {},
               "reasons": [
-                "billing SKU and hardware profile match demand"
+                "SKU, hardware profile and interconnect match; fabric qualified"
               ],
               "status": "pass"
             },
@@ -711,6 +715,8 @@
               "no same-SKU same-region on-demand usage; commitments do not transfer across regions or SKUs"
             ],
             "region": "us-west",
+            "remaining_on_demand_qty": 0,
+            "remaining_paid_idle_qty": 3000,
             "required_telemetry": [],
             "sku": "gpu-h100-80gb",
             "status": "nothing_to_move",
@@ -773,6 +779,8 @@
               "no same-SKU same-region on-demand usage; commitments do not transfer across regions or SKUs"
             ],
             "region": "us-west",
+            "remaining_on_demand_qty": 0,
+            "remaining_paid_idle_qty": 3000,
             "required_telemetry": [],
             "sku": "gpu-h100-80gb",
             "status": "nothing_to_move",
@@ -838,6 +846,8 @@
               "no same-SKU same-region on-demand usage; commitments do not transfer across regions or SKUs"
             ],
             "region": "us-west",
+            "remaining_on_demand_qty": 0,
+            "remaining_paid_idle_qty": 3000,
             "required_telemetry": [],
             "sku": "gpu-h100-80gb",
             "status": "nothing_to_move",
@@ -1105,7 +1115,7 @@
             "check": "shape_fit",
             "metrics": {},
             "reasons": [
-              "billing SKU and hardware profile match demand"
+              "SKU, hardware profile and interconnect match; fabric qualified"
             ],
             "status": "pass"
           },
@@ -1231,7 +1241,7 @@
             "check": "shape_fit",
             "metrics": {},
             "reasons": [
-              "billing SKU and hardware profile match demand"
+              "SKU, hardware profile and interconnect match; fabric qualified"
             ],
             "status": "pass"
           },
@@ -1508,6 +1518,7 @@
         "regions": [
           {
             "committed_qty": 2000,
+            "complete": true,
             "overlap_ceiling_value": 0,
             "paid_idle_value": 2400,
             "region": "us-west",
@@ -1516,7 +1527,9 @@
           }
         ],
         "total_overlap_ceiling_value": 0,
-        "total_paid_idle_value": 2400
+        "total_paid_idle_value": 2400,
+        "totals_complete": true,
+        "totals_note": null
       },
       "mixed_unit_sum": {
         "reason": "Refusing to add quantities in different units: ['gb', 'tb'].",

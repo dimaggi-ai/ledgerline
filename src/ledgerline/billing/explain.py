@@ -149,12 +149,15 @@ def explain_change(
         )
         for k, v in d["effects"].items():
             effect_totals[k] += v
+        rounded = {k: usd(v) for k, v in d["effects"].items() if k != "unexplained"}
+        # Report the residual from rounded figures so the reported effects add to the reported change.
+        rounded["unexplained"] = usd(d["delta"]) - sum(rounded.values(), ZERO)
         accel_rows.append(
             {
                 "sku": sku,
                 "region": region,
                 "change": usd(d["delta"]),
-                "effects": {k: usd(v) for k, v in d["effects"].items()},
+                "effects": rounded,
                 "base_committed_used": d["base"]["committed_used"],
                 "comparison_committed_used": d["comparison"]["committed_used"],
                 "base_on_demand_qty": d["base"]["on_demand_qty"],

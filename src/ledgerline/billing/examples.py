@@ -20,6 +20,7 @@ SYNTHETIC_LABEL = "SYNTHETIC OFFLINE FIXTURE - not production billing data or te
 H100 = "gpu-h100-80gb"
 A100 = "gpu-a100-80gb"
 H100_PROFILE = "h100-sxm5-80gb-nvlink"
+H100_FABRIC = "nvlink-8gpu+infiniband-ndr400-nonblocking"  # synthetic fabric label
 
 CATALOG = {
     H100: SkuSpec(H100, "accelerator", "gpu_hour", H100_PROFILE),
@@ -167,6 +168,8 @@ def case_c_offer(*, readiness_ok: bool = True) -> CapacityOffer:
         data_policy_tags=("us_data_residency",),
         envelope_provided={"power_kw": Decimal(12), "cooling_kw": Decimal(12), "tier1_storage_gbps": Decimal(40),
                            "host_cpu_per_gpu": Decimal(12), "egress_gbps": Decimal(10)},
+        interconnect=H100_FABRIC,
+        fabric_qualified=True,
     )
 
 
@@ -179,6 +182,7 @@ def case_c_requirement() -> WorkloadRequirement:
         demand_gap_start_week=10,
         envelope_required={"power_kw": Decimal(11), "cooling_kw": Decimal(11), "tier1_storage_gbps": Decimal(32),
                            "host_cpu_per_gpu": Decimal(8), "egress_gbps": Decimal(5)},
+        interconnect=H100_FABRIC,
     )
 
 

@@ -321,6 +321,8 @@ def normalize_rows(
 ) -> InvoiceBatch:
     """Normalise provider rows and attach hygiene status. Raw values are kept on each line."""
     catalog = dict(catalog or {})
+    if billing_period_end < billing_period_start:
+        raise InvoiceError("billing_period_end precedes billing_period_start.")
     if not rows:
         raise InvoiceError("Invoice has no rows.")
     for g in grain:
@@ -341,13 +343,15 @@ def normalize_rows(
         )
         if line_type not in LINE_TYPES:
             raise InvoiceError(f"row {idx}: unknown line type {canon.get('line_type')!r}")
-        adj_kind = (canon.get("adjustment_kind") or "").strip() or None
+        adj_kind = (canon.get("adjustment_kind") or "").strip().casefold() or None
         if adj_kind in INTERNAL_CREDIT_KINDS:
             raise InternalCreditError(
                 f"row {idx}: {adj_kind} is an internal quota credit; record it in the allocation ledger, not the invoice."
             )
         if line_type == "adjustment" and adj_kind not in ADJUSTMENT_KINDS:
             raise InvoiceError(f"row {idx}: adjustment needs adjustment_kind in {ADJUSTMENT_KINDS}.")
+        if adj_kind is not None and adj_kind not in ADJUSTMENT_KINDS:
+            raise InvoiceError(f"row {idx}: unknown adjustment_kind {adj_kind!r}; map it to {ADJUSTMENT_KINDS}.")
         sku = (canon.get("sku") or ("ADJUSTMENT" if line_type == "adjustment" else "")).strip()
         if not sku:
             raise InvoiceError(f"row {idx}: SKU is missing.")
@@ -469,20 +473,32 @@ def _hygiene(lines: Sequence[InvoiceLine], flags: dict[int, list[str]], grain: t
             seen_grain[gkey] = ln.row_index
 
     # A provider credit may appear both inside a charge line and as its own adjustment.
-    credit_refs: dict[str, int] = {}
+    # Only an adjustment row is ever excluded for this, and only when the amount matches:
+    # a charge line's gross is never dropped, and one promotion may legitimately span lines.
+    by_ref: dict[str, list[InvoiceLine]] = {}
     for ln in lines:
-        if not include[ln.row_index] or ln.adjustment_ref is None:
+        if include[ln.row_index] and ln.adjustment_ref is not None and (ln.line_type == "adjustment" or ln.credit != 0):
+            by_ref.setdefault(ln.adjustment_ref, []).append(ln)
+    for ref, group in by_ref.items():
+        if len(group) < 2:
             continue
-        carries_credit = ln.line_type == "adjustment" or ln.credit != 0
-        if not carries_credit:
-            continue
-        if ln.adjustment_ref in credit_refs:
-            include[ln.row_index] = False
-            reasons[ln.row_index].append(
-                f"credit_{ln.adjustment_ref}_already_represented_in_row_{credit_refs[ln.adjustment_ref]}"
-            )
-        else:
-            credit_refs[ln.adjustment_ref] = ln.row_index
+        inline = [ln for ln in group if ln.line_type == "charge"]
+        kept_adjustments: list[InvoiceLine] = []
+        for ln in group:
+            if ln.line_type != "adjustment":
+                continue
+            twin = next((c for c in inline if usd(c.credit) == usd(ln.net_cost)), None)
+            twin = twin or next((a for a in kept_adjustments if usd(a.net_cost) == usd(ln.net_cost)), None)
+            if twin is not None:
+                include[ln.row_index] = False
+                reasons[ln.row_index].append(f"credit_{ref}_already_represented_in_row_{twin.row_index}")
+            else:
+                kept_adjustments.append(ln)
+                if inline:
+                    flags[ln.row_index].append(f"credit_{ref}_amount_differs_from_inline_credit")
+        if len(inline) > 1:
+            for ln in inline:
+                flags[ln.row_index].append(f"credit_ref_{ref}_shared_across_lines")
 
     return {
         ln.row_index: LineStatus(

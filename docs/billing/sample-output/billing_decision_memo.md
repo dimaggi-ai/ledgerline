@@ -55,7 +55,7 @@ Supporting spend linked to evidenced workload drivers: $0.00 of $58,000.00; unat
 
 Readiness failure in the 800-hour case:
 
-- **shape_fit**: pass. billing SKU and hardware profile match demand
+- **shape_fit**: pass. SKU, hardware profile and interconnect match; fabric qualified
 - **region_compliance**: pass. region and data policy compatible
 - **delivery_alignment**: pass. delivery aligns with the demand gap
 - **supporting_envelope**: pass. co-sized envelope covers requirement

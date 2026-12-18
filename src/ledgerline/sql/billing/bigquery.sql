@@ -3,6 +3,8 @@
 -- Zero denominators yield NULL via NULLIF, never NaN or an error string.
 -- Simplification vs Python: one committed term per (sku, region); the Python model shares
 -- one on-demand pool across several terms. Excluded rows (include_flag = 0) never count.
+-- No reliability reserve is applied here. Line amounts load as cents, so derived sub-cent
+-- line amounts can differ from the Python totals by under one cent per line.
 
 CREATE TABLE IF NOT EXISTS `${dataset}.billing_invoice_lines` (
     invoice_id STRING NOT NULL,
@@ -51,7 +53,11 @@ SELECT
                  THEN CASE WHEN l.line_type = 'adjustment' THEN l.net_cost_cents ELSE l.credit_cents END
                  ELSE 0 END) AS recurring_comparison_cents
 FROM `${dataset}.billing_invoice_lines` AS l
-LEFT JOIN `${dataset}.billing_printed_totals` AS p ON p.invoice_id = l.invoice_id
+LEFT JOIN (
+    -- one printed total per invoice even where uniqueness is not enforced (BigQuery)
+    SELECT invoice_id, MAX(printed_total_cents) AS printed_total_cents
+    FROM `${dataset}.billing_printed_totals` GROUP BY invoice_id
+) AS p ON p.invoice_id = l.invoice_id
 WHERE l.include_flag = 1
 GROUP BY l.invoice_id;
 
@@ -62,22 +68,24 @@ WITH accel AS (
 ),
 committed AS (
     SELECT invoice_id, sku, region, term,
-           SUM(purchased_qty) AS committed_qty,
-           SUM(used_qty) AS used_qty,
+           CASE WHEN COUNT(purchased_qty) = COUNT(*) THEN SUM(purchased_qty) END AS committed_qty,
+           -- a missing quantity makes the aggregate unknown (NULL), as in Python
+           CASE WHEN COUNT(used_qty) = COUNT(*) THEN SUM(used_qty) END AS used_qty,
            SUM(gross_cost_cents) AS committed_cost_cents
     FROM accel WHERE pricing_model = 'committed'
     GROUP BY invoice_id, sku, region, term
 ),
 od AS (
     SELECT invoice_id, sku, region,
-           SUM(used_qty) AS od_qty,
+           CASE WHEN COUNT(used_qty) = COUNT(*) THEN SUM(used_qty) END AS od_qty,
            SUM(gross_cost_cents) AS od_cost_cents
     FROM accel WHERE pricing_model IN ('on_demand', 'spot')
     GROUP BY invoice_id, sku, region
 ),
 joined AS (
-    SELECT c.*, COALESCE(o.od_qty, 0) AS od_qty, o.od_cost_cents,
-           CASE WHEN c.committed_qty - c.used_qty > 0 THEN c.committed_qty - c.used_qty ELSE 0 END AS paid_idle_qty
+    SELECT c.*, CASE WHEN o.invoice_id IS NULL THEN 0 ELSE o.od_qty END AS od_qty, o.od_cost_cents,
+           CASE WHEN c.committed_qty IS NULL OR c.used_qty IS NULL THEN NULL
+                WHEN c.committed_qty - c.used_qty > 0 THEN c.committed_qty - c.used_qty ELSE 0 END AS paid_idle_qty
     FROM committed AS c
     LEFT JOIN od AS o ON o.invoice_id = c.invoice_id AND o.sku = c.sku AND o.region = c.region
 )
@@ -90,8 +98,8 @@ SELECT
     (committed_cost_cents / NULLIF(committed_qty, 0)) / NULLIF(od_cost_cents / NULLIF(od_qty, 0), 0)
         AS break_even_utilization,
     od_qty,
-    CASE WHEN paid_idle_qty < od_qty THEN paid_idle_qty ELSE od_qty END AS overlap_ceiling_qty,
-    (CASE WHEN paid_idle_qty < od_qty THEN paid_idle_qty ELSE od_qty END)
+    CASE WHEN paid_idle_qty IS NULL OR od_qty IS NULL THEN NULL WHEN paid_idle_qty < od_qty THEN paid_idle_qty ELSE od_qty END AS overlap_ceiling_qty,
+    (CASE WHEN paid_idle_qty IS NULL OR od_qty IS NULL THEN NULL WHEN paid_idle_qty < od_qty THEN paid_idle_qty ELSE od_qty END)
         * od_cost_cents / NULLIF(od_qty, 0) AS overlap_ceiling_value_cents
 FROM joined;
 

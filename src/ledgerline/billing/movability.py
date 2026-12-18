@@ -111,6 +111,9 @@ def assess_movability(
     evidence: Sequence[MoveEvidence] = (),
     workloads: Sequence[WorkloadCandidate] = (),
 ) -> dict[str, Any]:
+    """Assess each commitment row. Evidence pools (interval overlap, compatible and available
+    hardware, workloads, transfer cost) are shared by all terms of one SKU and region, so a
+    second term can never reuse what the first already took."""
     ev_index = {(e.sku, e.region): e for e in evidence}
     if len(ev_index) != len(evidence):
         raise ValueError("At most one MoveEvidence record per SKU and region.")
@@ -118,6 +121,20 @@ def assess_movability(
     wl_index: dict[tuple[str, str], list[WorkloadCandidate]] = {}
     for w in workloads:
         wl_index.setdefault((w.sku, w.region), []).append(w)
+    # Shared per-(SKU, region) pools.
+    pools: dict[tuple[str, str], dict[str, Any]] = {}
+
+    def _pool(key: tuple[str, str], ev: MoveEvidence | None) -> dict[str, Any]:
+        if key not in pools:
+            iv = interval_view.get(key)
+            pools[key] = {
+                "timing": None if iv is None else iv["addressable_qty"],
+                "compatible": None if ev is None else ev.compatible_qty,
+                "hardware": None if ev is None else ev.hardware_available_qty,
+                "workload_left": {w.workload_id: w.on_demand_qty for w in wl_index.get(key, [])},
+                "transfer_cost_left": None if ev is None else (ev.transfer_cost or ZERO),
+            }
+        return pools[key]
 
     rows: list[dict[str, Any]] = []
     total_avoided_gross = ZERO
@@ -125,10 +142,10 @@ def assess_movability(
     any_unknown = False
     for c in commitment_report["commitments"]:
         sku, region = c["sku"], c["region"]
-        od_qty: Decimal = c["same_sku_region_on_demand_qty"]
+        key = (sku, region)
+        od_qty: Decimal | None = c["same_sku_region_on_demand_qty"]
         od_rate: Decimal | None = c["on_demand_rate"]
-        ceiling_qty: Decimal = c["overlap_ceiling_qty"]
-        reusable: Decimal | None = c["reusable_idle_qty"]
+        ceiling_qty: Decimal | None = c["overlap_ceiling_qty"]
         row: dict[str, Any] = {
             "sku": sku,
             "region": region,
@@ -148,16 +165,24 @@ def assess_movability(
         }
         if od_qty == 0 or ceiling_qty == 0:
             row.update({"evidence_supported_qty": ZERO, "evidence_supported_avoidable": ZERO,
-                        "incremental_costs": ZERO, "status": "nothing_to_move", "ceiling_label": "zero"})
+                        "incremental_costs": ZERO, "status": "nothing_to_move", "ceiling_label": "zero",
+                        "remaining_on_demand_qty": od_qty, "remaining_paid_idle_qty": c["paid_idle_qty"]})
             row["reasons"].append(
                 "no same-SKU same-region on-demand usage; commitments do not transfer across regions or SKUs"
-                if od_qty == 0 else "no reusable idle capacity after the reliability reserve"
+                if od_qty == 0 else "no reusable idle capacity left for this term after the reserve and earlier terms"
             )
             rows.append(row)
             continue
-        ev = ev_index.get((sku, region))
+        if ceiling_qty is None or od_qty is None:
+            any_unknown = True
+            row["reasons"].append("committed, used or on-demand quantity is missing on the invoice")
+            row["required_telemetry"] = _required_telemetry(sku, region)
+            rows.append(row)
+            continue
+        ev = ev_index.get(key)
+        pool = _pool(key, ev)
+        iv = interval_view.get(key)
         timing_qty: Decimal | None = None
-        iv = interval_view.get((sku, region))
         if iv is not None:
             row["interval_decomposition"] = iv
             row["ceiling_label"] = "interval_tested"
@@ -166,21 +191,23 @@ def assess_movability(
                     f"interval on-demand total {iv['on_demand_qty']} differs from invoice {od_qty}; "
                     "using the smaller addressable amount"
                 )
-            timing_qty = iv["addressable_qty"]
+            timing_qty = pool["timing"]
         if ev is not None and ev.rescheduling_allowed:
             timing_qty = ceiling_qty  # work may be shifted into any idle interval
             row["reasons"].append("rescheduling allowed: on-demand work may shift into idle intervals")
         if timing_qty is not None:
             timing_qty = min(timing_qty, ceiling_qty)
 
+        cands = sorted(wl_index.get(key, []), key=lambda w: w.workload_id)
+        wl_unknown = [w.workload_id for w in cands
+                      if pool["workload_left"][w.workload_id] > 0
+                      and (w.placement_compatible is None or w.constraints_ok is None)]
         checks = {
             "timing": None if timing_qty is None else timing_qty > 0,
             "contract_eligible": None if ev is None else ev.contract_eligible,
             "commitment_kind": None if ev is None else ev.commitment_kind,
-            "placement_compatible": None if ev is None or ev.compatible_qty is None else ev.compatible_qty > 0,
-            "hardware_available": (
-                None if ev is None or ev.hardware_available_qty is None else ev.hardware_available_qty > 0
-            ),
+            "placement_compatible": None if pool["compatible"] is None else pool["compatible"] > 0,
+            "hardware_available": None if pool["hardware"] is None else pool["hardware"] > 0,
             "workload_constraints_ok": None if ev is None else ev.workload_constraints_ok,
         }
         row["checks"] = checks
@@ -190,12 +217,13 @@ def assess_movability(
                 "before moving work; the usage may not match the commitment's billing scope"
             )
 
-        hard_no = [k for k in ("timing", "contract_eligible", "placement_compatible", "hardware_available",
-                               "workload_constraints_ok") if checks[k] is False]
-        unknown = [k for k in ("timing", "contract_eligible", "placement_compatible", "hardware_available",
-                               "workload_constraints_ok", "commitment_kind") if checks[k] is None]
+        gates = ("timing", "contract_eligible", "placement_compatible", "hardware_available", "workload_constraints_ok")
+        hard_no = [k for k in gates if checks[k] is False]
+        unknown = [k for k in gates + ("commitment_kind",) if checks[k] is None]
         if ev is not None and ev.switching_cost_per_unit is None:
             unknown.append("switching_cost_per_unit")
+        if wl_unknown:
+            unknown.append(f"workload_compatibility:{','.join(wl_unknown)}")
         if hard_no:
             row.update({"evidence_supported_qty": ZERO, "evidence_supported_avoidable": ZERO,
                         "incremental_costs": ZERO, "status": "evidence_supported",
@@ -212,32 +240,42 @@ def assess_movability(
             rows.append(row)
             continue
 
-        pool = min(timing_qty, ev.compatible_qty, ev.hardware_available_qty, reusable or ZERO)  # type: ignore[type-var]
+        take = min(timing_qty, pool["compatible"], pool["hardware"], c["reusable_idle_qty"])  # type: ignore[type-var]
         allocations: list[dict[str, Any]] = []
-        cands = sorted(wl_index.get((sku, region), []), key=lambda w: w.workload_id)
         if cands:
             moved = ZERO
             for w in cands:
-                take = ZERO
-                if w.placement_compatible and w.constraints_ok:
-                    take = min(w.on_demand_qty, pool - moved)
-                moved += take
-                allocations.append({"workload_id": w.workload_id, "allocated_qty": take,
-                                    "eligible": bool(w.placement_compatible and w.constraints_ok)})
-            pool = moved
-        avoided = pool * od_rate
-        costs = pool * ev.switching_cost_per_unit + (ev.transfer_cost or ZERO)  # type: ignore[operator]
-        if costs >= avoided and pool > 0:
+                got = ZERO
+                eligible = bool(w.placement_compatible and w.constraints_ok)
+                if eligible:
+                    got = min(pool["workload_left"][w.workload_id], take - moved)
+                    pool["workload_left"][w.workload_id] -= got
+                moved += got
+                allocations.append({"workload_id": w.workload_id, "allocated_qty": got, "eligible": eligible})
+            take = moved
+        avoided = take * od_rate
+        transfer = pool["transfer_cost_left"] if take > 0 else ZERO
+        costs = take * ev.switching_cost_per_unit + transfer  # type: ignore[operator]
+        if costs >= avoided and take > 0:
             row["reasons"].append("switching and transfer costs exceed avoided on-demand charges; not moved")
-            pool, avoided, costs = ZERO, ZERO, ZERO
+            for a in allocations:  # give the workloads back
+                pool["workload_left"][a["workload_id"]] += a["allocated_qty"]
+                a["allocated_qty"] = ZERO
+            take, avoided, costs = ZERO, ZERO, ZERO
+        else:
+            pool["transfer_cost_left"] = ZERO if take > 0 else pool["transfer_cost_left"]
+        if pool["timing"] is not None:
+            pool["timing"] -= min(take, pool["timing"])
+        pool["compatible"] -= take
+        pool["hardware"] -= take
         row.update(
             {
-                "evidence_supported_qty": pool,
+                "evidence_supported_qty": take,
                 "evidence_supported_avoidable": usd(avoided - costs),
                 "avoided_on_demand_charges": usd(avoided),
                 "incremental_costs": usd(costs),
-                "remaining_on_demand_qty": od_qty - pool,
-                "remaining_paid_idle_qty": (c["paid_idle_qty"] or ZERO) - pool,
+                "remaining_on_demand_qty": od_qty - take,
+                "remaining_paid_idle_qty": (c["paid_idle_qty"] or ZERO) - take,
                 "allocations": allocations,
                 "status": "evidence_supported",
                 "evidence_refs": list(ev.evidence_refs),
