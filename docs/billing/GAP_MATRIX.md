@@ -46,7 +46,7 @@ Status: **working** = exists and its tests pass at the base; **partial** = exist
 | Hold / buy / reduce at renewal / defer decision with readiness | missing | `agents.py` Tranche Gatekeeper proposes on simulated tranches only | `billing/planning.py` |
 | Decision memo and machine-readable report from one command | missing | none | `ledgerline billing-decision` CLI subcommand |
 | JSON Schema validation of outputs | partial | schemas exist; tests only load them | `billing/schema.py` validates every report in tests and at CLI run time. |
-| BigQuery and DuckDB SQL views | unverified | `sql/duckdb`, `sql/bigquery` exist; only SQLite runs in tests | SQLite and optional DuckDB tests compare all three billing views with Python. The revised BigQuery views still need execution. |
+| BigQuery and DuckDB SQL views | unverified | `sql/duckdb`, `sql/bigquery` exist; only SQLite runs in tests | SQLite and optional DuckDB tests compare all three billing views with Python. SQLite loads check per-term cents in a savepoint. Direct SQL clients must verify parity. The revised BigQuery views still need execution. |
 | Web attribution tree | partial | `web/app.js:558` uses fixed heuristic weights, not engine output | The dashboard now loads 64 simulated engine results, checks their digest and reconciles signed amounts to cents. See [the web guide](../../web/README.md#reading-the-two-cost-views). |
 
 ## Result on this branch
@@ -56,7 +56,7 @@ Status: **working** = exists and its tests pass at the base; **partial** = exist
 | Existing suite | 45 of 45 tests pass, unchanged. |
 | `verify-invariants` | 13 of 13 checks pass, including `baseline_attribution_zero_sum` and `shocked_attribution_zero_sum`. |
 | Billing, attribution and dashboard checks | The `test_billing_*` and `test_web_attribution` suites cover missing evidence, signed cents, shared limits, proposal gates, SQL parity and dashboard data. Optional checks require jsonschema, DuckDB, Node or Matplotlib. Review skips in the test output. |
-| Installed package | [Offline wheel check](../../tests/offline_wheel_smoke.py) verifies the packaged schemas, SQL and both sample files outside the checkout. |
+| Installed package | [Offline wheel check](../../tests/offline_wheel_smoke.py) verifies the packaged schemas and SQL, runs the installed console invariant checks and reproduces both sample files outside the checkout. |
 | One command | `PYTHONPATH=src python3 -m ledgerline.cli billing-decision --out-dir reports/billing` writes a validated JSON report and memo. |
 
 ### Material finding from the attribution fix

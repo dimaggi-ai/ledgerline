@@ -14,7 +14,7 @@ PYTHONPATH=src python3 -m ledgerline.cli billing-decision --out-dir reports/bill
 
 Writes `billing_decision_report.json` (validated against `src/ledgerline/schemas/billing_decision_report.schema.json`) and `billing_decision_memo.md`. `--no-simulation` skips the 104-week simulation row of the attribution check. A committed copy of that output is in [`sample-output/`](sample-output/); a test fails if it drifts from a fresh run.
 
-Run the suite from the repository root. The separate wheel check uses local pip, setuptools 68 or newer and wheel, with NumPy already installed in the runtime. It builds and installs into temporary directories without a package index, checks the bundled schemas and SQL, then compares both CLI outputs byte for byte with the sample. Pass the path to a separate build Python as the final argument if necessary.
+Run the suite from the repository root. The separate wheel check uses local pip, setuptools 68 or newer and wheel, with NumPy already installed in the runtime. It builds and installs into temporary directories without a package index, checks the bundled schemas and SQL, runs the installed `ledgerline verify-invariants` console command, then compares both billing outputs byte for byte with the sample. Pass the path to a separate build Python as the final argument if necessary.
 
 ```bash
 PYTHONPATH=src python3 -m unittest discover -s tests
@@ -60,6 +60,10 @@ Use `load_sqlite([batch], reserve_qty={(batch.invoice_id, sku, region): Decimal(
 Terms in text order draw from one reserve and then one on-demand pool. Missing idle quantities stay NULL and consume neither. Absent or zero on-demand usage gives zero overlap. A present line with missing usage makes overlap unknown.
 
 For positive known usage, the overlap ceiling uses the billed gross cost of the on-demand and spot pool, even if only some rates are quoted. Each term receives the change in rounded cumulative cents so small terms share the same pennies. With zero or unknown usage, break-even uses the sole distinct nonblank quoted rate, falling back to the catalog if no unique rate exists. A ceiling is an upper bound. Use the Python movement assessment for savings after eligibility, credits and movement costs.
+
+The SQL views scale quantities to millionths of a unit for aggregation. For example, 0.125 hours becomes 125,000 internally. They retain finer inputs as fractional millionths instead of rounding them to six places. Floating-point calculations can still change a cent at a rounding boundary.
+
+`load_sqlite` compares paid idle and overlap cents for each loaded term with the Python Decimal calculation. Missing rows or mismatched cents raise `ValueError` and roll back that load to a savepoint. An existing caller transaction stays open and uncommitted. Direct SQL clients, including DuckDB and BigQuery users, must run their own comparison against `commitment_metrics` before relying on those amounts.
 
 ## Limits
 
