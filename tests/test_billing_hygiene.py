@@ -479,6 +479,7 @@ class SqlAndSchema(unittest.TestCase):
     def test_refuse_lossy_or_invalid_load_and_recover(self) -> None:
         conn = sqlite3.connect(":memory:", isolation_level=None)
         self.addCleanup(conn.close)
+        load_sqlite([], conn)
         b = E.case_a_batch()
         bad = _batch([_row(1, rate="1.005", used="1"), _row(2, rate="1.005", used="1")])
         bad_total = _batch([_row(1)], printed="40.001")
@@ -491,6 +492,25 @@ class SqlAndSchema(unittest.TestCase):
             self.assertEqual(conn.execute("SELECT count(*) FROM billing_invoice_lines").fetchone(), (0,))
         load_sqlite([b], conn)
         _assert_sql_parity(self, conn, [b], {})
+
+    def test_sqlite_loader_preserves_callers_transaction(self) -> None:
+        conn = sqlite3.connect(":memory:")
+        self.addCleanup(conn.close)
+        conn.execute("CREATE TABLE unrelated (n INTEGER)")
+        conn.execute("BEGIN")
+        conn.execute("INSERT INTO unrelated VALUES (1)")
+        with self.assertRaisesRegex(ValueError, "whole-cent"):
+            load_sqlite([_batch([_row(1, cost="0.001")])], conn)
+        self.assertTrue(conn.in_transaction)
+        self.assertEqual(conn.execute("SELECT * FROM unrelated").fetchall(), [(1,)])
+        self.assertIsNone(conn.execute(
+            "SELECT name FROM sqlite_master WHERE name='billing_invoice_lines'").fetchone())
+        load_sqlite([E.case_a_batch()], conn)
+        self.assertTrue(conn.in_transaction)
+        conn.rollback()
+        self.assertEqual(conn.execute("SELECT * FROM unrelated").fetchall(), [])
+        self.assertIsNone(conn.execute(
+            "SELECT name FROM sqlite_master WHERE name='billing_invoice_lines'").fetchone())
 
     def test_sqlite_refuses_cent_drift_without_losing_other_invoices(self) -> None:
         conn = load_sqlite([E.case_a_batch()])

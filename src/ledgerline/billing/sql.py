@@ -86,6 +86,19 @@ def _verify_cents(conn: sqlite3.Connection, expected: dict[str, dict]) -> None:
         raise ValueError("SQL did not return every commitment; use the Decimal workflow")
 
 
+def _install_views(conn: sqlite3.Connection) -> None:
+    # executescript implicitly commits a caller's pending transaction under
+    # sqlite3 legacy transaction control. Keep DDL inside our savepoint.
+    statement = ""
+    for line in view_sql("sqlite").splitlines(keepends=True):
+        statement += line
+        if sqlite3.complete_statement(statement):
+            conn.execute(statement)
+            statement = ""
+    if statement.strip():
+        raise ValueError("incomplete billing SQL schema")
+
+
 def load_sqlite(
     batches: Iterable[InvoiceBatch],
     conn: sqlite3.Connection | None = None,
@@ -98,9 +111,9 @@ def load_sqlite(
         reserves.setdefault(invoice, {})[sku, region] = qty
     expected = {}
     conn = conn or sqlite3.connect(":memory:")
-    conn.executescript(view_sql("sqlite"))
     conn.execute("SAVEPOINT billing_load")
     try:
+        _install_views(conn)
         for batch in batches:
             for ln in batch.lines:
                 st = batch.status[ln.row_index]
