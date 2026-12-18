@@ -14,11 +14,14 @@ PYTHONPATH=src python3 -m ledgerline.cli billing-decision --out-dir reports/bill
 
 Writes `billing_decision_report.json` (validated against `src/ledgerline/schemas/billing_decision_report.schema.json`) and `billing_decision_memo.md`. `--no-simulation` skips the 104-week simulation row of the attribution check. A committed copy of that output is in [`sample-output/`](sample-output/); a test fails if it drifts from a fresh run.
 
-Tests:
+Run the suite from the repository root. The separate wheel check uses local pip, setuptools 68 or newer and wheel, with NumPy already installed in the runtime. It builds and installs into temporary directories without a package index, checks the bundled schemas and SQL, then compares both CLI outputs byte for byte with the sample. Pass the path to a separate build Python as the final argument if necessary.
 
 ```bash
 PYTHONPATH=src python3 -m unittest discover -s tests
+python3 tests/offline_wheel_smoke.py
 ```
+
+To refresh the examples after verifying a change, run `PYTHONPATH=src python3 -m ledgerline.cli billing-decision --no-simulation --out-dir docs/billing/sample-output` and inspect the diff.
 
 ## Workflow and modules
 
@@ -32,6 +35,14 @@ PYTHONPATH=src python3 -m unittest discover -s tests
 | Plan | `billing/planning.py` | Five pre-signature checks (shape, region and data policy, delivery alignment, supporting envelope, readiness via `commitments.readiness_slips`); buy-vs-on-demand economics per scenario; defer when unverified reuse would flip the verdict; reduce at renewal below break-even. |
 | Report | `billing/report.py`, `billing/schema.py` | Typed read-only entry point `build_report()`; dependency-free schema validation; trace from figures to rows and formulas. |
 | SQL | `sql/billing/{sqlite,duckdb,bigquery}.sql`, `billing/sql.py` | Reference views for cash reconciliation, commitment metrics and spend by service. Offline parity tests use SQLite and, when installed, DuckDB. The revised BigQuery views still need execution. |
+
+## Interpreting missing evidence
+
+- Import one invoice at a time. Keep source identifiers and the declared unit on each row. Binary and decimal units differ. Resolve ambiguous duplicate and credit flags before relying on the totals.
+- A missing usage quantity can leave recorded GPU-hours, paid idle or overlap unknown. Check `totals_complete` and `totals_note` before using an aggregate. An incomplete aggregate covers only known rows. A zero denominator produces a null ratio.
+- For movement claims, supply consistent interval and placement evidence, eligibility and incremental costs. Timestamps are compared in UTC, with naive times treated as UTC. Overlapping intervals for the same SKU and region are refused. A peak burst or a reliability reserve can reduce the usable overlap.
+- Inspect `qualification` and `what_would_change_it` before acting on purchase economics. Unknown evidence can defer a purchase. Failed checks can block it even if the price comparison is favorable.
+- The attribution check rounds the total and each evidenced cause to cents, with half-cent ties rounded away from zero. The residual balances those cents. Signed shares use the absolute total and are null when it rounds to zero. A forecast review requires human approval. Without a calibrated counterfactual its projected P&L stays null, even when the asymmetric cost of forecast error is known.
 
 ## Synthetic cases
 

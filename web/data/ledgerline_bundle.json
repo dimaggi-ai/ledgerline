@@ -22,9 +22,9 @@
       "pending_human_approval_count": 9,
       "owned_fabrics_count": 4,
       "spot_fabrics_count": 4,
-      "lineage_root_hash": "dbaace7a50dd8654ea2d80e1a2c1a25ca6a654f897930f824225eb9aa492e573",
+      "lineage_root_hash": "dc82ce0b7cabb99f7fb392573a9ec47d457c1b6b6936bf8f1c1d25758215f0f9",
       "audit_chain_valid": true,
-      "audit_head_hash": "44b2023af6977eaf79066f0a70f61de2b7436106d16151595ddcf2d37bc23cc2",
+      "audit_head_hash": "b53cd6f83c7c8ad26dee9978cfba3f23e99a2a15c14c3c65f9b0c3d12fc56aac",
       "evidence_class": "SIMULATED"
     },
     "error_metrics": {
@@ -124,7 +124,7 @@
         "action_type": "update_forecast_parameter",
         "target_id": "chip_efficiency_shift",
         "week": 104,
-        "pnl_impact_usd": 953478.05,
+        "pnl_impact_usd": null,
         "recovered_gpu_hours": 0.0,
         "confidence_low": 0.68,
         "confidence_high": 0.86,
@@ -135,7 +135,7 @@
         ],
         "requires_human_approval": true,
         "status": "pending_human_approval",
-        "rationale": "WAPE=1.7%, Tracking Signal=-20.29 (regime_shift=True). Top variance driver: chip_efficiency_shift ($1,130,977); unexplained residual $127,678,365. Propose baseline recalibration excluding vendor delivery slippage; investigate the residual before attributing it.",
+        "rationale": "WAPE=1.7%, Tracking Signal=-20.29 (regime_shift=True). Top variance driver: chip_efficiency_shift ($1,130,977.12). The unexplained residual is $127,678,365.34. Asymmetric CFE is a modeled forecast error cost of $4,333,991.12. Review the driver and investigate the residual separately. Recoverable P&L is unknown without a calibrated counterfactual.",
         "evidence_class": "SIMULATED"
       },
       {
@@ -302,7 +302,7 @@
     "audit_trail": {
       "chain_valid": true,
       "event_count": 9,
-      "head_hash": "44b2023af6977eaf79066f0a70f61de2b7436106d16151595ddcf2d37bc23cc2",
+      "head_hash": "b53cd6f83c7c8ad26dee9978cfba3f23e99a2a15c14c3c65f9b0c3d12fc56aac",
       "events": [
         {
           "seq": 1,
@@ -313,12 +313,12 @@
             "action_type": "update_forecast_parameter",
             "target_id": "chip_efficiency_shift",
             "week": 104,
-            "pnl_impact_usd": 953478.05,
+            "pnl_impact_usd": null,
             "requires_human_approval": true,
             "status": "pending_human_approval"
           },
           "prev_hash": "0000000000000000000000000000000000000000000000000000000000000000",
-          "event_hash": "271de08e56dbd858c91e897cd0fb6538aee539cdb8d717800e76df75226723c3"
+          "event_hash": "aebce2d2e0ccaf79967141573e3bc2a35d5e8621fd9dd4c06d172a350010210b"
         },
         {
           "seq": 2,
@@ -333,8 +333,8 @@
             "requires_human_approval": true,
             "status": "pending_human_approval"
           },
-          "prev_hash": "271de08e56dbd858c91e897cd0fb6538aee539cdb8d717800e76df75226723c3",
-          "event_hash": "8f0cac4735d6f70f1e73d8d5c325b1a966689a303b381ff16d924fe930a4b597"
+          "prev_hash": "aebce2d2e0ccaf79967141573e3bc2a35d5e8621fd9dd4c06d172a350010210b",
+          "event_hash": "13a4693d4dd0ecdff621d19f0406f381f140640509fbc44e753b82a651762ad5"
         },
         {
           "seq": 3,
@@ -349,8 +349,8 @@
             "requires_human_approval": true,
             "status": "pending_human_approval"
           },
-          "prev_hash": "8f0cac4735d6f70f1e73d8d5c325b1a966689a303b381ff16d924fe930a4b597",
-          "event_hash": "d59bddacc0cfcebf7bbc003f43ae1d5cdc641a1be4f99ecb28dc78eb1e012dff"
+          "prev_hash": "13a4693d4dd0ecdff621d19f0406f381f140640509fbc44e753b82a651762ad5",
+          "event_hash": "6dc49b2d6afea851604c9d17166ea06f01c22f59f08b6b63325ffb3744759663"
         },
         {
           "seq": 4,
@@ -365,8 +365,8 @@
             "requires_human_approval": true,
             "status": "pending_human_approval"
           },
-          "prev_hash": "d59bddacc0cfcebf7bbc003f43ae1d5cdc641a1be4f99ecb28dc78eb1e012dff",
-          "event_hash": "46b1db3993ca359d7e7788e7094dfcc797619ad421b8f786bf830bd90f95a416"
+          "prev_hash": "6dc49b2d6afea851604c9d17166ea06f01c22f59f08b6b63325ffb3744759663",
+          "event_hash": "c927d16e8216e005608872e050c9a5214143a3546f335f6335f76f8eeb187a2a"
         },
         {
           "seq": 5,
@@ -381,8 +381,8 @@
             "requires_human_approval": true,
             "status": "pending_human_approval"
           },
-          "prev_hash": "46b1db3993ca359d7e7788e7094dfcc797619ad421b8f786bf830bd90f95a416",
-          "event_hash": "fb3ab0b5305db3e486bda56d2f5402f022d9e7fc4ded957399229a27bcea613c"
+          "prev_hash": "c927d16e8216e005608872e050c9a5214143a3546f335f6335f76f8eeb187a2a",
+          "event_hash": "9d70873b79282a3f784b9bc4bdaeec1f7fb951284e7af647bea5c17349781c24"
         },
         {
           "seq": 6,
@@ -397,8 +397,8 @@
             "requires_human_approval": true,
             "status": "pending_human_approval"
           },
-          "prev_hash": "fb3ab0b5305db3e486bda56d2f5402f022d9e7fc4ded957399229a27bcea613c",
-          "event_hash": "fcf45aa22be4ae0f98be5441aaf9a63738c041ec1f14469978999ea515836df6"
+          "prev_hash": "9d70873b79282a3f784b9bc4bdaeec1f7fb951284e7af647bea5c17349781c24",
+          "event_hash": "46e668dad9fa9444d8f8b3344e1898aaf8d5c550b12104074f1cc2da4148636a"
         },
         {
           "seq": 7,
@@ -413,8 +413,8 @@
             "requires_human_approval": true,
             "status": "pending_human_approval"
           },
-          "prev_hash": "fcf45aa22be4ae0f98be5441aaf9a63738c041ec1f14469978999ea515836df6",
-          "event_hash": "325a47e9cc1cea759cc3a40215ef3e4608bda7348e4cd30ada2fe24382afbc23"
+          "prev_hash": "46e668dad9fa9444d8f8b3344e1898aaf8d5c550b12104074f1cc2da4148636a",
+          "event_hash": "6e7ed6bc944bc2499a08060e01eba3c56f20587fb64e04feda5bc40371408d82"
         },
         {
           "seq": 8,
@@ -429,8 +429,8 @@
             "requires_human_approval": true,
             "status": "pending_human_approval"
           },
-          "prev_hash": "325a47e9cc1cea759cc3a40215ef3e4608bda7348e4cd30ada2fe24382afbc23",
-          "event_hash": "b878601380e602ba33dcc82e1e60bae47618b4b514f24c4e81d51f48f47859b5"
+          "prev_hash": "6e7ed6bc944bc2499a08060e01eba3c56f20587fb64e04feda5bc40371408d82",
+          "event_hash": "0c5493c74d7fb68350c2ff22e19064dc46efeba239e930b9cf5117f985d9334a"
         },
         {
           "seq": 9,
@@ -445,8 +445,8 @@
             "requires_human_approval": true,
             "status": "pending_human_approval"
           },
-          "prev_hash": "b878601380e602ba33dcc82e1e60bae47618b4b514f24c4e81d51f48f47859b5",
-          "event_hash": "44b2023af6977eaf79066f0a70f61de2b7436106d16151595ddcf2d37bc23cc2"
+          "prev_hash": "0c5493c74d7fb68350c2ff22e19064dc46efeba239e930b9cf5117f985d9334a",
+          "event_hash": "b53cd6f83c7c8ad26dee9978cfba3f23e99a2a15c14c3c65f9b0c3d12fc56aac"
         }
       ],
       "evidence_class": "SIMULATED"
@@ -454,7 +454,7 @@
     "lineage_dag": {
       "dag_id": "ledgerline-balanced-s42-w104",
       "created_date": "2026-12-10",
-      "root_hash": "dbaace7a50dd8654ea2d80e1a2c1a25ca6a654f897930f824225eb9aa492e573",
+      "root_hash": "dc82ce0b7cabb99f7fb392573a9ec47d457c1b6b6936bf8f1c1d25758215f0f9",
       "node_count": 40,
       "edge_count": 39,
       "nodes": [
@@ -742,7 +742,7 @@
           "node_type": "agent_proposal",
           "week": 104,
           "layer": "agent_loop",
-          "digest_sha256": "6afda269b76d6a8fd9d1a28c0a681cab5700427404b686324edb08b99a208ef2",
+          "digest_sha256": "8a9e5cbaa9f6a531cd96cef946ecb031f9677ecc8f1cf85fb4ba2f7283e0f314",
           "metadata": {},
           "evidence_class": "SIMULATED"
         },
@@ -3791,9 +3791,9 @@
         "pending_human_approval_count": 9,
         "owned_fabrics_count": 4,
         "spot_fabrics_count": 4,
-        "lineage_root_hash": "4276be7bd67adb687b2d591093293b18254658edcea939bf337481e0772b70d5",
+        "lineage_root_hash": "eb7480911100107d7be19ce0f8457d2a251c445272fe391d510a63f5f0f3d387",
         "audit_chain_valid": true,
-        "audit_head_hash": "ed823832b633c0df781ffd651d5046157532c1009fe96ba12aa12c1e2d728979",
+        "audit_head_hash": "a74ef44a597e6c82fa0ac544c90f82abb01f6723957063b98d32b08f0d553f8e",
         "evidence_class": "SIMULATED"
       },
       "error_metrics": {
@@ -3882,7 +3882,7 @@
           "action_type": "update_forecast_parameter",
           "target_id": "sandbox_cpu_bloat",
           "week": 104,
-          "pnl_impact_usd": 2500000.0,
+          "pnl_impact_usd": null,
           "recovered_gpu_hours": 0.0,
           "confidence_low": 0.68,
           "confidence_high": 0.86,
@@ -3893,7 +3893,7 @@
           ],
           "requires_human_approval": true,
           "status": "pending_human_approval",
-          "rationale": "WAPE=7.1%, Tracking Signal=78.17 (regime_shift=True). Top variance driver: sandbox_cpu_bloat ($3,589,912); unexplained residual $145,843,504. Propose baseline recalibration excluding vendor delivery slippage; investigate the residual before attributing it.",
+          "rationale": "WAPE=7.1%, Tracking Signal=78.17 (regime_shift=True). Top variance driver: sandbox_cpu_bloat ($3,589,912.49). The unexplained residual is $145,843,504.31. Asymmetric CFE is a modeled forecast error cost of $38,766,886.84. Review the driver and investigate the residual separately. Recoverable P&L is unknown without a calibrated counterfactual.",
           "evidence_class": "SIMULATED"
         },
         {
@@ -5118,9 +5118,9 @@
         "pending_human_approval_count": 11,
         "owned_fabrics_count": 4,
         "spot_fabrics_count": 4,
-        "lineage_root_hash": "f3719a34c6a14f66464de454df266b4cda57cfe820ce2ad271e1d4eb9d59beb9",
+        "lineage_root_hash": "c35e167038e2843f1765dbb4ad10a0823df01cf6d5dd44e463abb547face3ef8",
         "audit_chain_valid": true,
-        "audit_head_hash": "0de8ef447c6e3576248a3855ef309bbac990353e3309f9e468f6871a0b418029",
+        "audit_head_hash": "03cedfa9e823546ca618645c6fd781ab7f1abd9cb45f39d99963a015d692b6fe",
         "evidence_class": "SIMULATED"
       },
       "error_metrics": {
@@ -5238,7 +5238,7 @@
           "action_type": "update_forecast_parameter",
           "target_id": "vendor_delivery_slip",
           "week": 104,
-          "pnl_impact_usd": 953478.05,
+          "pnl_impact_usd": null,
           "recovered_gpu_hours": 0.0,
           "confidence_low": 0.68,
           "confidence_high": 0.86,
@@ -5249,7 +5249,7 @@
           ],
           "requires_human_approval": true,
           "status": "pending_human_approval",
-          "rationale": "WAPE=1.7%, Tracking Signal=-20.29 (regime_shift=True). Top variance driver: vendor_delivery_slip ($3,990,336); unexplained residual $124,877,198. Propose baseline recalibration excluding vendor delivery slippage; investigate the residual before attributing it.",
+          "rationale": "WAPE=1.7%, Tracking Signal=-20.29 (regime_shift=True). Top variance driver: vendor_delivery_slip ($3,990,336.00). The unexplained residual is $124,877,197.96. Asymmetric CFE is a modeled forecast error cost of $4,333,991.12. Review the driver and investigate the residual separately. Recoverable P&L is unknown without a calibrated counterfactual.",
           "evidence_class": "SIMULATED"
         },
         {
@@ -6514,9 +6514,9 @@
         "pending_human_approval_count": 10,
         "owned_fabrics_count": 4,
         "spot_fabrics_count": 4,
-        "lineage_root_hash": "d64fa05287a921c12afd000ad3e2f2c23f2201877a95dcce7e614dd6e1a8e107",
+        "lineage_root_hash": "d9084bffd4ccac9ba2658232822a31255e3cd3ca813d6690694dc7ee83968a65",
         "audit_chain_valid": true,
-        "audit_head_hash": "84781eebea924f680587b64dda3426b39da16988c2767aeef246d5ac75e4ef0f",
+        "audit_head_hash": "f4457f404dc6c43c4b3adeef08436a90fb0f0eaa60882bc66c4a071114da1d13",
         "evidence_class": "SIMULATED"
       },
       "error_metrics": {
@@ -6620,7 +6620,7 @@
           "action_type": "update_forecast_parameter",
           "target_id": "chip_efficiency_shift",
           "week": 104,
-          "pnl_impact_usd": 953478.05,
+          "pnl_impact_usd": null,
           "recovered_gpu_hours": 0.0,
           "confidence_low": 0.68,
           "confidence_high": 0.86,
@@ -6631,7 +6631,7 @@
           ],
           "requires_human_approval": true,
           "status": "pending_human_approval",
-          "rationale": "WAPE=1.7%, Tracking Signal=-20.29 (regime_shift=True). Top variance driver: chip_efficiency_shift ($1,131,159); unexplained residual $127,436,609. Propose baseline recalibration excluding vendor delivery slippage; investigate the residual before attributing it.",
+          "rationale": "WAPE=1.7%, Tracking Signal=-20.29 (regime_shift=True). Top variance driver: chip_efficiency_shift ($1,131,159.05). The unexplained residual is $127,436,609.05. Asymmetric CFE is a modeled forecast error cost of $4,333,991.12. Review the driver and investigate the residual separately. Recoverable P&L is unknown without a calibrated counterfactual.",
           "evidence_class": "SIMULATED"
         },
         {
@@ -7876,9 +7876,9 @@
         "pending_human_approval_count": 10,
         "owned_fabrics_count": 4,
         "spot_fabrics_count": 4,
-        "lineage_root_hash": "7d47ab146b14803d2c852defa610c17a8260f945ecc5683843a14ac5e3af3e43",
+        "lineage_root_hash": "ec6df48508dfe011d598e93df27de3ba692f42115bcdbf0f8a40bd4b54bed0f8",
         "audit_chain_valid": true,
-        "audit_head_hash": "a912a85be927cd1593f66e08d1efbd3aab7cba4e756e582547e1cb669ed2cf9a",
+        "audit_head_hash": "94fd4ceb68b7a5fc6f765ba05d92253d2198bf81e055362446f6ae7247e7fd47",
         "evidence_class": "SIMULATED"
       },
       "error_metrics": {
@@ -7967,7 +7967,7 @@
           "action_type": "update_forecast_parameter",
           "target_id": "chip_efficiency_shift",
           "week": 104,
-          "pnl_impact_usd": 953478.05,
+          "pnl_impact_usd": null,
           "recovered_gpu_hours": 0.0,
           "confidence_low": 0.68,
           "confidence_high": 0.86,
@@ -7978,7 +7978,7 @@
           ],
           "requires_human_approval": true,
           "status": "pending_human_approval",
-          "rationale": "WAPE=1.7%, Tracking Signal=-20.29 (regime_shift=True). Top variance driver: chip_efficiency_shift ($1,115,259); unexplained residual $127,657,728. Propose baseline recalibration excluding vendor delivery slippage; investigate the residual before attributing it.",
+          "rationale": "WAPE=1.7%, Tracking Signal=-20.29 (regime_shift=True). Top variance driver: chip_efficiency_shift ($1,115,259.02). The unexplained residual is $127,657,727.87. Asymmetric CFE is a modeled forecast error cost of $4,333,991.12. Review the driver and investigate the residual separately. Recoverable P&L is unknown without a calibrated counterfactual.",
           "evidence_class": "SIMULATED"
         },
         {
@@ -9223,9 +9223,9 @@
         "pending_human_approval_count": 9,
         "owned_fabrics_count": 4,
         "spot_fabrics_count": 4,
-        "lineage_root_hash": "f436dbf87b87d156969a2e65696e5ab053d2b35a5ebb494ef6cbe377e24c6dec",
+        "lineage_root_hash": "eacb05c4a4c9b0e49b3a5e7544ee694f2b66582dab08843badd75bae46a9a39c",
         "audit_chain_valid": true,
-        "audit_head_hash": "f99ab5608ea76b77787ad26e362515cab8ed68a44c218b1434407f4b9760fb18",
+        "audit_head_hash": "b00fe4ddccc2f08819de0c9362423308de32e4c83e052a26ebb30d409580a263",
         "evidence_class": "SIMULATED"
       },
       "error_metrics": {
@@ -9314,7 +9314,7 @@
           "action_type": "update_forecast_parameter",
           "target_id": "checkpoint_retention_expansion",
           "week": 104,
-          "pnl_impact_usd": 953478.05,
+          "pnl_impact_usd": null,
           "recovered_gpu_hours": 0.0,
           "confidence_low": 0.68,
           "confidence_high": 0.86,
@@ -9325,7 +9325,7 @@
           ],
           "requires_human_approval": true,
           "status": "pending_human_approval",
-          "rationale": "WAPE=1.7%, Tracking Signal=-20.29 (regime_shift=True). Top variance driver: checkpoint_retention_expansion ($7,951,854); unexplained residual $127,899,847. Propose baseline recalibration excluding vendor delivery slippage; investigate the residual before attributing it.",
+          "rationale": "WAPE=1.7%, Tracking Signal=-20.29 (regime_shift=True). Top variance driver: checkpoint_retention_expansion ($7,951,854.27). The unexplained residual is $127,899,846.85. Asymmetric CFE is a modeled forecast error cost of $4,333,991.12. Review the driver and investigate the residual separately. Recoverable P&L is unknown without a calibrated counterfactual.",
           "evidence_class": "SIMULATED"
         },
         {
@@ -10550,9 +10550,9 @@
         "pending_human_approval_count": 9,
         "owned_fabrics_count": 4,
         "spot_fabrics_count": 4,
-        "lineage_root_hash": "190d5c3c6c5c07352f8a69bd4fbcea107d3e4531ebe8072766c8bed63a34483f",
+        "lineage_root_hash": "da781cfec3f0f53fd90b20bc5f70e713f6909e822de5e2bbcd850db2f573e47d",
         "audit_chain_valid": true,
-        "audit_head_hash": "c51b1436d20631c408489a528c5c3fbb8ca62519325549a49e4334bf0af3f038",
+        "audit_head_hash": "b53cd6f83c7c8ad26dee9978cfba3f23e99a2a15c14c3c65f9b0c3d12fc56aac",
         "evidence_class": "SIMULATED"
       },
       "error_metrics": {
@@ -10641,7 +10641,7 @@
           "action_type": "update_forecast_parameter",
           "target_id": "chip_efficiency_shift",
           "week": 104,
-          "pnl_impact_usd": 1308814.84,
+          "pnl_impact_usd": null,
           "recovered_gpu_hours": 0.0,
           "confidence_low": 0.68,
           "confidence_high": 0.86,
@@ -10652,7 +10652,7 @@
           ],
           "requires_human_approval": true,
           "status": "pending_human_approval",
-          "rationale": "WAPE=2.1%, Tracking Signal=7.60 (regime_shift=True). Top variance driver: chip_efficiency_shift ($1,130,977); unexplained residual $131,035,353. Propose baseline recalibration excluding vendor delivery slippage; investigate the residual before attributing it.",
+          "rationale": "WAPE=2.1%, Tracking Signal=7.60 (regime_shift=True). Top variance driver: chip_efficiency_shift ($1,130,977.12). The unexplained residual is $131,035,353.48. Asymmetric CFE is a modeled forecast error cost of $5,949,158.37. Review the driver and investigate the residual separately. Recoverable P&L is unknown without a calibrated counterfactual.",
           "evidence_class": "SIMULATED"
         },
         {
@@ -12006,8 +12006,8 @@
       }
     ],
     "lineage_trace": {
-      "baseline_root_hash": "dbaace7a50dd8654ea2d80e1a2c1a25ca6a654f897930f824225eb9aa492e573",
-      "stressed_root_hash": "96bbe0789b554a08a4f2d791831428d98d31259cf60eec1410152406ce449dd0",
+      "baseline_root_hash": "dc82ce0b7cabb99f7fb392573a9ec47d457c1b6b6936bf8f1c1d25758215f0f9",
+      "stressed_root_hash": "dfd28e3fb1a32b7811e74e7c22e013901e4d291b6c7971563402a14f1d737216",
       "stressed_node_count": 42,
       "stressed_edge_count": 41
     },
@@ -12770,7 +12770,7 @@
         "category": "simulation",
         "description": "Byte-identical deterministic replay under 6-shock hurricane",
         "passed": true,
-        "observed_behavior": "Root hash 5c8ffe8644db8ec7 matched exactly",
+        "observed_behavior": "Root hash 93eb918c459edab2 matched exactly",
         "evidence_class": "SIMULATED"
       },
       {

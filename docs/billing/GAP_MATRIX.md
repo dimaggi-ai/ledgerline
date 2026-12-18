@@ -9,7 +9,7 @@
 | Repository | `dimaggi-ai/ledgerline` (public) |
 | Base | `main` @ `9aec1e6` (2026-12-18) |
 | Baseline run | `PYTHONPATH=src python3 -m unittest discover -s tests`: 45 tests OK. `python3 -m ledgerline.cli verify-invariants`: 13/13 checks true. Python 3.12.6, NumPy 2.3.3. |
-| Open changes checked | `ledgerline` PR #2 (fabric qualification: `fabric.py`, `__init__.py`, schema, tests), PR #4 (exposure study: `ci.yml`, `pyproject.toml`, `paper/**`, `empirical_benchmarks.py`). This branch avoids those paths. |
+| Open changes checked | `ledgerline` PR #2 (fabric qualification: `fabric.py`, `__init__.py`, schema, tests), PR #4 (exposure study: `ci.yml`, `pyproject.toml`, `paper/**`, `empirical_benchmarks.py`). The billing changes now also touch `pyproject.toml` and Figure 3. Recheck those paths when combining changes. |
 | Related code checked | `scheduler-vs-more-gpus/capacity` (placement and admission previews, policy replay), `compute-power-placement/calc/move_vs_stay.py` (site move model), `inference-economics/inference_economics/commitments.py` (seller-side resale stress), `network-vs-more-gpus`, `reliability-economics`, `slice-packer-torus`, `cooling-pue-ladder`, `usable-compute` (portfolio guide). |
 
 No invoice importer, header normaliser, billing reconciliation, duplicate detection, commitment-eligibility matcher or purchase decision report exists under any name in these repositories. The scheduler capacity package works on torus geometry and simulated policy replay, not on billed intervals, so this branch accepts placement evidence as supplied records and does not import it.
@@ -30,7 +30,7 @@ Status: **working** = exists and its tests pass at the base; **partial** = exist
 | Weekly plan-vs-reality diff: stale holds, side trades, delivery slip, demand error | working | `feedback.py:110-283`; `tests/test_wave2_end_to_end.py` | Untouched. |
 | WAPE, signed bias, tracking signal, asymmetric CFE | working | `finance.py:284`; `tests/test_wave2_end_to_end.py:202` | Untouched. |
 | No future-data leakage in backtests | working | `lineage.py:162`; `tests/test_wave2_end_to_end.py:57` | Untouched. |
-| Forecast-error attribution tree | **partial, defective** | `finance.py:410-412` assigned the balancing amount to `roadmap_demand_shift` | Fixed: explicit `unexplained_residual` node; roadmap keeps only evidenced dollars. |
+| Forecast-error attribution tree | **partial, defective** | `finance.py:410-412` assigned the balancing amount to `roadmap_demand_shift` | The `unexplained_residual` balances signed cents. Roadmap keeps only evidenced dollars. Undetermined shares and unpriced forecast reviews use null. |
 | Invoice ingestion with header aliases, source IDs, currency, period | missing | none | `billing/invoice.py` |
 | Row grain, duplicate and near-duplicate isolation | missing | none | `billing/invoice.py` |
 | Mixed-unit arithmetic block | missing | none | `billing/invoice.py` (`UnitMismatchError`) |
@@ -47,7 +47,7 @@ Status: **working** = exists and its tests pass at the base; **partial** = exist
 | Decision memo and machine-readable report from one command | missing | none | `ledgerline billing-decision` CLI subcommand |
 | JSON Schema validation of outputs | partial | schemas exist; tests only load them | `billing/schema.py` validates every report in tests and at CLI run time. |
 | BigQuery and DuckDB SQL views | unverified | `sql/duckdb`, `sql/bigquery` exist; only SQLite runs in tests | SQLite and optional DuckDB tests compare all three billing views with Python. The revised BigQuery views still need execution. |
-| Web attribution tree | partial | `web/app.js:558` uses fixed heuristic weights, not engine output | Not changed (web is outside this branch's scope). Recorded as a remaining gap. |
+| Web attribution tree | partial | `web/app.js:558` uses fixed heuristic weights, not engine output | The dashboard now loads 64 simulated engine results, checks their digest and reconciles signed amounts to cents. See [the web guide](../../web/README.md#reading-the-two-cost-views). |
 
 ## Result on this branch
 
@@ -55,17 +55,16 @@ Status: **working** = exists and its tests pass at the base; **partial** = exist
 |---|---|
 | Existing suite | 45 of 45 tests pass, unchanged. |
 | `verify-invariants` | 13 of 13 checks pass, including `baseline_attribution_zero_sum` and `shocked_attribution_zero_sum`. |
-| New billing and attribution tests | 77 tests: `tests/test_billing_cases.py`, `tests/test_billing_attribution.py`, `tests/test_billing_hygiene.py`, `tests/test_billing_review_findings.py` (one regression per independent review finding). All pass; the `jsonschema` cross-check skips when that package is absent (as in CI). |
+| Billing, attribution and dashboard checks | The `test_billing_*` and `test_web_attribution` suites cover missing evidence, signed cents, shared limits, proposal gates, SQL parity and dashboard data. Optional checks require jsonschema, DuckDB, Node or Matplotlib. Review skips in the test output. |
+| Installed package | [Offline wheel check](../../tests/offline_wheel_smoke.py) verifies the packaged schemas, SQL and both sample files outside the checkout. |
 | One command | `PYTHONPATH=src python3 -m ledgerline.cli billing-decision --out-dir reports/billing` writes a validated JSON report and memo. |
 
 ### Material finding from the attribution fix
 
-At base `9aec1e6` the seeded 104-week baseline simulation (seed 42) reported $127,678,365.34 of its $128,809,342.46 cost variance (99.1%) as `roadmap_demand_shift`. The simulation supplies no roadmap evidence, so that amount was the balancing figure. It is now reported as `unexplained_residual`; roadmap demand shift is $0.00. Figure 3 of the paper and the attribution prose rely on the old label. They are regenerated by `paper/generate_figures.py`, which an open PR also edits, so they were not regenerated here.
+At base `9aec1e6` the seeded 104-week baseline simulation (seed 42) reported $127,678,365.34 of its $128,809,342.46 cost variance (99.1%) as `roadmap_demand_shift`. The simulation supplies no roadmap evidence, so that amount was the balancing figure. It is now reported as `unexplained_residual`; roadmap demand shift is $0.00. [Figure 3](../../paper/figures/fig3_shock_matrix_and_attribution.svg) shows a separate compound shock. Both it and the [technical paper](../../paper/LEDGERLINE-TECHNICAL-PAPER.md) identify the unexplained component explicitly.
 
 ### Remaining gaps
 
-1. `paper/` figure 3 and its caption still show the pre-fix roadmap label (needs regeneration after the open paper PR lands).
-2. `web/app.js` draws its attribution tree from fixed heuristic weights, not engine output.
-3. The revised BigQuery views need a separate parity run. DuckDB tests skip only when its optional package is absent.
-4. Real provider exports, scheduler interval exports and contract records have not been run through the importer; all evidence is synthetic.
-5. The scheduler-vs-more-gpus placement previews are not wired in; placement compatibility is supplied as an evidence record.
+1. The revised BigQuery views need a separate parity run. DuckDB tests skip when its optional package is absent.
+2. All invoice, interval and contract inputs here are synthetic. Real provider exports still need mapping and validation.
+3. Placement compatibility is supplied as an evidence record. No scheduler integration verifies that work actually moved.
