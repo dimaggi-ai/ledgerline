@@ -22,9 +22,9 @@
       "pending_human_approval_count": 9,
       "owned_fabrics_count": 4,
       "spot_fabrics_count": 4,
-      "lineage_root_hash": "5c2015f8b8b1bc589056c8205492d3b0f088a992524025ae211c2e03908f9f25",
+      "lineage_root_hash": "dbaace7a50dd8654ea2d80e1a2c1a25ca6a654f897930f824225eb9aa492e573",
       "audit_chain_valid": true,
-      "audit_head_hash": "7263dcb950819f976fe8ed0bea88c6780711579c8d83e55cae759985e646ffb8",
+      "audit_head_hash": "44b2023af6977eaf79066f0a70f61de2b7436106d16151595ddcf2d37bc23cc2",
       "evidence_class": "SIMULATED"
     },
     "error_metrics": {
@@ -87,14 +87,23 @@
         },
         {
           "cause": "roadmap_demand_shift",
+          "variance_usd": 0.0,
+          "share_of_total": 0.0,
+          "description": "Evidenced roadmap workload demand shift (training, inference, evals, or release pauses).",
+          "evidence_class": "SIMULATED"
+        },
+        {
+          "cause": "unexplained_residual",
           "variance_usd": 127678365.34,
           "share_of_total": 0.99122,
-          "description": "True roadmap workload demand shift (training, inference, evals, or release pauses).",
+          "description": "Variance not supported by any evidenced cause. Never relabelled as roadmap demand.",
           "evidence_class": "SIMULATED"
         }
       ],
-      "reconciliation_error_usd": 1e-08,
-      "evidence_class": "SIMULATED"
+      "reconciliation_error_usd": 0.0,
+      "evidence_class": "SIMULATED",
+      "explained_usd": 1130977.12,
+      "unexplained_residual_usd": 127678365.34
     },
     "termination_alerts": [],
     "credit_market_summary": {
@@ -113,7 +122,7 @@
         "proposal_id": "vd-w104-regime",
         "agent_name": "VarianceDetectiveAgent",
         "action_type": "update_forecast_parameter",
-        "target_id": "roadmap_demand_shift",
+        "target_id": "chip_efficiency_shift",
         "week": 104,
         "pnl_impact_usd": 953478.05,
         "recovered_gpu_hours": 0.0,
@@ -126,7 +135,7 @@
         ],
         "requires_human_approval": true,
         "status": "pending_human_approval",
-        "rationale": "WAPE=1.7%, Tracking Signal=-20.29 (regime_shift=True). Top variance driver: roadmap_demand_shift ($127,678,365). Propose baseline recalibration excluding vendor delivery slippage.",
+        "rationale": "WAPE=1.7%, Tracking Signal=-20.29 (regime_shift=True). Top variance driver: chip_efficiency_shift ($1,130,977); unexplained residual $127,678,365. Propose baseline recalibration excluding vendor delivery slippage; investigate the residual before attributing it.",
         "evidence_class": "SIMULATED"
       },
       {
@@ -293,7 +302,7 @@
     "audit_trail": {
       "chain_valid": true,
       "event_count": 9,
-      "head_hash": "7263dcb950819f976fe8ed0bea88c6780711579c8d83e55cae759985e646ffb8",
+      "head_hash": "44b2023af6977eaf79066f0a70f61de2b7436106d16151595ddcf2d37bc23cc2",
       "events": [
         {
           "seq": 1,
@@ -302,14 +311,14 @@
           "proposal_id": "vd-w104-regime",
           "details": {
             "action_type": "update_forecast_parameter",
-            "target_id": "roadmap_demand_shift",
+            "target_id": "chip_efficiency_shift",
             "week": 104,
             "pnl_impact_usd": 953478.05,
             "requires_human_approval": true,
             "status": "pending_human_approval"
           },
           "prev_hash": "0000000000000000000000000000000000000000000000000000000000000000",
-          "event_hash": "89f5af6503cba166088b3820a0c7d08ddc607479296779d66a4ff5fb608d0119"
+          "event_hash": "271de08e56dbd858c91e897cd0fb6538aee539cdb8d717800e76df75226723c3"
         },
         {
           "seq": 2,
@@ -324,8 +333,8 @@
             "requires_human_approval": true,
             "status": "pending_human_approval"
           },
-          "prev_hash": "89f5af6503cba166088b3820a0c7d08ddc607479296779d66a4ff5fb608d0119",
-          "event_hash": "9c8a7a8e60053a4c8b91c6eab468f80cb0fa3c034e529934d5492d0fb4406b80"
+          "prev_hash": "271de08e56dbd858c91e897cd0fb6538aee539cdb8d717800e76df75226723c3",
+          "event_hash": "8f0cac4735d6f70f1e73d8d5c325b1a966689a303b381ff16d924fe930a4b597"
         },
         {
           "seq": 3,
@@ -340,8 +349,8 @@
             "requires_human_approval": true,
             "status": "pending_human_approval"
           },
-          "prev_hash": "9c8a7a8e60053a4c8b91c6eab468f80cb0fa3c034e529934d5492d0fb4406b80",
-          "event_hash": "d64a1cb085c9c428f502ef80c5f3cdfe8810767f976e3be29f6dd79ef151a550"
+          "prev_hash": "8f0cac4735d6f70f1e73d8d5c325b1a966689a303b381ff16d924fe930a4b597",
+          "event_hash": "d59bddacc0cfcebf7bbc003f43ae1d5cdc641a1be4f99ecb28dc78eb1e012dff"
         },
         {
           "seq": 4,
@@ -356,8 +365,8 @@
             "requires_human_approval": true,
             "status": "pending_human_approval"
           },
-          "prev_hash": "d64a1cb085c9c428f502ef80c5f3cdfe8810767f976e3be29f6dd79ef151a550",
-          "event_hash": "b0c18631518f3c55cfffa21d8171f41b0a1e1180f866fdcfbb2ed747bc8a3a3e"
+          "prev_hash": "d59bddacc0cfcebf7bbc003f43ae1d5cdc641a1be4f99ecb28dc78eb1e012dff",
+          "event_hash": "46b1db3993ca359d7e7788e7094dfcc797619ad421b8f786bf830bd90f95a416"
         },
         {
           "seq": 5,
@@ -372,8 +381,8 @@
             "requires_human_approval": true,
             "status": "pending_human_approval"
           },
-          "prev_hash": "b0c18631518f3c55cfffa21d8171f41b0a1e1180f866fdcfbb2ed747bc8a3a3e",
-          "event_hash": "84a1c86e69c6729a3068a31139dc49460e555ade3536788d3b51ce3fdddf803b"
+          "prev_hash": "46b1db3993ca359d7e7788e7094dfcc797619ad421b8f786bf830bd90f95a416",
+          "event_hash": "fb3ab0b5305db3e486bda56d2f5402f022d9e7fc4ded957399229a27bcea613c"
         },
         {
           "seq": 6,
@@ -388,8 +397,8 @@
             "requires_human_approval": true,
             "status": "pending_human_approval"
           },
-          "prev_hash": "84a1c86e69c6729a3068a31139dc49460e555ade3536788d3b51ce3fdddf803b",
-          "event_hash": "69052ea198b257cb909796691ff75e41574bef969cd90830b0216a18c0351cd6"
+          "prev_hash": "fb3ab0b5305db3e486bda56d2f5402f022d9e7fc4ded957399229a27bcea613c",
+          "event_hash": "fcf45aa22be4ae0f98be5441aaf9a63738c041ec1f14469978999ea515836df6"
         },
         {
           "seq": 7,
@@ -404,8 +413,8 @@
             "requires_human_approval": true,
             "status": "pending_human_approval"
           },
-          "prev_hash": "69052ea198b257cb909796691ff75e41574bef969cd90830b0216a18c0351cd6",
-          "event_hash": "93eb9ad003918460680c310310355e16c6959f4c0a787abab2b0751ed6e4ffb6"
+          "prev_hash": "fcf45aa22be4ae0f98be5441aaf9a63738c041ec1f14469978999ea515836df6",
+          "event_hash": "325a47e9cc1cea759cc3a40215ef3e4608bda7348e4cd30ada2fe24382afbc23"
         },
         {
           "seq": 8,
@@ -420,8 +429,8 @@
             "requires_human_approval": true,
             "status": "pending_human_approval"
           },
-          "prev_hash": "93eb9ad003918460680c310310355e16c6959f4c0a787abab2b0751ed6e4ffb6",
-          "event_hash": "893fdd832eaeadcd9f41d4a9786a9355861e19ae61df5ce77c80f70eaf3d3472"
+          "prev_hash": "325a47e9cc1cea759cc3a40215ef3e4608bda7348e4cd30ada2fe24382afbc23",
+          "event_hash": "b878601380e602ba33dcc82e1e60bae47618b4b514f24c4e81d51f48f47859b5"
         },
         {
           "seq": 9,
@@ -436,8 +445,8 @@
             "requires_human_approval": true,
             "status": "pending_human_approval"
           },
-          "prev_hash": "893fdd832eaeadcd9f41d4a9786a9355861e19ae61df5ce77c80f70eaf3d3472",
-          "event_hash": "7263dcb950819f976fe8ed0bea88c6780711579c8d83e55cae759985e646ffb8"
+          "prev_hash": "b878601380e602ba33dcc82e1e60bae47618b4b514f24c4e81d51f48f47859b5",
+          "event_hash": "44b2023af6977eaf79066f0a70f61de2b7436106d16151595ddcf2d37bc23cc2"
         }
       ],
       "evidence_class": "SIMULATED"
@@ -445,7 +454,7 @@
     "lineage_dag": {
       "dag_id": "ledgerline-balanced-s42-w104",
       "created_date": "2026-12-10",
-      "root_hash": "5c2015f8b8b1bc589056c8205492d3b0f088a992524025ae211c2e03908f9f25",
+      "root_hash": "dbaace7a50dd8654ea2d80e1a2c1a25ca6a654f897930f824225eb9aa492e573",
       "node_count": 40,
       "edge_count": 39,
       "nodes": [
@@ -733,7 +742,7 @@
           "node_type": "agent_proposal",
           "week": 104,
           "layer": "agent_loop",
-          "digest_sha256": "521271631040cb92744bfb681868d28bdedaee03c7028a02ca4feeffdd190c8e",
+          "digest_sha256": "6afda269b76d6a8fd9d1a28c0a681cab5700427404b686324edb08b99a208ef2",
           "metadata": {},
           "evidence_class": "SIMULATED"
         },
@@ -3782,9 +3791,9 @@
         "pending_human_approval_count": 9,
         "owned_fabrics_count": 4,
         "spot_fabrics_count": 4,
-        "lineage_root_hash": "fd2d0fd11e51691dda4d3b41c8a00ad218937f43e71a02aed223b31b99b6288c",
+        "lineage_root_hash": "4276be7bd67adb687b2d591093293b18254658edcea939bf337481e0772b70d5",
         "audit_chain_valid": true,
-        "audit_head_hash": "da2006803c2c45f76f78e3fdfe5919df97e4536e5b8423d99363a529e07c960d",
+        "audit_head_hash": "ed823832b633c0df781ffd651d5046157532c1009fe96ba12aa12c1e2d728979",
         "evidence_class": "SIMULATED"
       },
       "error_metrics": {
@@ -3847,14 +3856,23 @@
           },
           {
             "cause": "roadmap_demand_shift",
+            "variance_usd": 0.0,
+            "share_of_total": 0.0,
+            "description": "Evidenced roadmap workload demand shift (training, inference, evals, or release pauses).",
+            "evidence_class": "SIMULATED"
+          },
+          {
+            "cause": "unexplained_residual",
             "variance_usd": 145843504.31,
             "share_of_total": 0.968642,
-            "description": "True roadmap workload demand shift (training, inference, evals, or release pauses).",
+            "description": "Variance not supported by any evidenced cause. Never relabelled as roadmap demand.",
             "evidence_class": "SIMULATED"
           }
         ],
         "reconciliation_error_usd": 0.0,
-        "evidence_class": "SIMULATED"
+        "evidence_class": "SIMULATED",
+        "explained_usd": 4721437.74,
+        "unexplained_residual_usd": 145843504.31
       },
       "termination_alerts": [],
       "proposals": [
@@ -3862,7 +3880,7 @@
           "proposal_id": "vd-w104-regime",
           "agent_name": "VarianceDetectiveAgent",
           "action_type": "update_forecast_parameter",
-          "target_id": "roadmap_demand_shift",
+          "target_id": "sandbox_cpu_bloat",
           "week": 104,
           "pnl_impact_usd": 2500000.0,
           "recovered_gpu_hours": 0.0,
@@ -3875,7 +3893,7 @@
           ],
           "requires_human_approval": true,
           "status": "pending_human_approval",
-          "rationale": "WAPE=7.1%, Tracking Signal=78.17 (regime_shift=True). Top variance driver: roadmap_demand_shift ($145,843,504). Propose baseline recalibration excluding vendor delivery slippage.",
+          "rationale": "WAPE=7.1%, Tracking Signal=78.17 (regime_shift=True). Top variance driver: sandbox_cpu_bloat ($3,589,912); unexplained residual $145,843,504. Propose baseline recalibration excluding vendor delivery slippage; investigate the residual before attributing it.",
           "evidence_class": "SIMULATED"
         },
         {
@@ -5100,9 +5118,9 @@
         "pending_human_approval_count": 11,
         "owned_fabrics_count": 4,
         "spot_fabrics_count": 4,
-        "lineage_root_hash": "001774ef5d219e5cbd0d7f87430a5f9fc14a1f154249f88b3c9e8056fdadfebe",
+        "lineage_root_hash": "f3719a34c6a14f66464de454df266b4cda57cfe820ce2ad271e1d4eb9d59beb9",
         "audit_chain_valid": true,
-        "audit_head_hash": "4efca534f677a471d3cbb9d7dbf6fc41c4634709a356edf3b76bb416563d4e4f",
+        "audit_head_hash": "0de8ef447c6e3576248a3855ef309bbac990353e3309f9e468f6871a0b418029",
         "evidence_class": "SIMULATED"
       },
       "error_metrics": {
@@ -5165,14 +5183,23 @@
           },
           {
             "cause": "roadmap_demand_shift",
+            "variance_usd": 0.0,
+            "share_of_total": 0.0,
+            "description": "Evidenced roadmap workload demand shift (training, inference, evals, or release pauses).",
+            "evidence_class": "SIMULATED"
+          },
+          {
+            "cause": "unexplained_residual",
             "variance_usd": 124877197.96,
             "share_of_total": 0.961726,
-            "description": "True roadmap workload demand shift (training, inference, evals, or release pauses).",
+            "description": "Variance not supported by any evidenced cause. Never relabelled as roadmap demand.",
             "evidence_class": "SIMULATED"
           }
         ],
         "reconciliation_error_usd": 0.0,
-        "evidence_class": "SIMULATED"
+        "evidence_class": "SIMULATED",
+        "explained_usd": 4969799.25,
+        "unexplained_residual_usd": 124877197.96
       },
       "termination_alerts": [
         {
@@ -5209,7 +5236,7 @@
           "proposal_id": "vd-w104-regime",
           "agent_name": "VarianceDetectiveAgent",
           "action_type": "update_forecast_parameter",
-          "target_id": "roadmap_demand_shift",
+          "target_id": "vendor_delivery_slip",
           "week": 104,
           "pnl_impact_usd": 953478.05,
           "recovered_gpu_hours": 0.0,
@@ -5222,7 +5249,7 @@
           ],
           "requires_human_approval": true,
           "status": "pending_human_approval",
-          "rationale": "WAPE=1.7%, Tracking Signal=-20.29 (regime_shift=True). Top variance driver: roadmap_demand_shift ($124,877,198). Propose baseline recalibration excluding vendor delivery slippage.",
+          "rationale": "WAPE=1.7%, Tracking Signal=-20.29 (regime_shift=True). Top variance driver: vendor_delivery_slip ($3,990,336); unexplained residual $124,877,198. Propose baseline recalibration excluding vendor delivery slippage; investigate the residual before attributing it.",
           "evidence_class": "SIMULATED"
         },
         {
@@ -6487,9 +6514,9 @@
         "pending_human_approval_count": 10,
         "owned_fabrics_count": 4,
         "spot_fabrics_count": 4,
-        "lineage_root_hash": "cec089812bc373d00c016803b0368722a883881c7388a9d11f607184bcd4694a",
+        "lineage_root_hash": "d64fa05287a921c12afd000ad3e2f2c23f2201877a95dcce7e614dd6e1a8e107",
         "audit_chain_valid": true,
-        "audit_head_hash": "186cd46e2b326cd8b96ff03b9b7db7f060491860b210eb126489fa1abf83f975",
+        "audit_head_hash": "84781eebea924f680587b64dda3426b39da16988c2767aeef246d5ac75e4ef0f",
         "evidence_class": "SIMULATED"
       },
       "error_metrics": {
@@ -6552,14 +6579,23 @@
           },
           {
             "cause": "roadmap_demand_shift",
+            "variance_usd": 0.0,
+            "share_of_total": 0.0,
+            "description": "Evidenced roadmap workload demand shift (training, inference, evals, or release pauses).",
+            "evidence_class": "SIMULATED"
+          },
+          {
+            "cause": "unexplained_residual",
             "variance_usd": 127436609.05,
             "share_of_total": 0.987634,
-            "description": "True roadmap workload demand shift (training, inference, evals, or release pauses).",
+            "description": "Variance not supported by any evidenced cause. Never relabelled as roadmap demand.",
             "evidence_class": "SIMULATED"
           }
         ],
         "reconciliation_error_usd": 0.0,
-        "evidence_class": "SIMULATED"
+        "evidence_class": "SIMULATED",
+        "explained_usd": 1595645.45,
+        "unexplained_residual_usd": 127436609.05
       },
       "termination_alerts": [
         {
@@ -6582,7 +6618,7 @@
           "proposal_id": "vd-w104-regime",
           "agent_name": "VarianceDetectiveAgent",
           "action_type": "update_forecast_parameter",
-          "target_id": "roadmap_demand_shift",
+          "target_id": "chip_efficiency_shift",
           "week": 104,
           "pnl_impact_usd": 953478.05,
           "recovered_gpu_hours": 0.0,
@@ -6595,7 +6631,7 @@
           ],
           "requires_human_approval": true,
           "status": "pending_human_approval",
-          "rationale": "WAPE=1.7%, Tracking Signal=-20.29 (regime_shift=True). Top variance driver: roadmap_demand_shift ($127,436,609). Propose baseline recalibration excluding vendor delivery slippage.",
+          "rationale": "WAPE=1.7%, Tracking Signal=-20.29 (regime_shift=True). Top variance driver: chip_efficiency_shift ($1,131,159); unexplained residual $127,436,609. Propose baseline recalibration excluding vendor delivery slippage; investigate the residual before attributing it.",
           "evidence_class": "SIMULATED"
         },
         {
@@ -7840,9 +7876,9 @@
         "pending_human_approval_count": 10,
         "owned_fabrics_count": 4,
         "spot_fabrics_count": 4,
-        "lineage_root_hash": "44265b6a016705baa270cc01334fc1678dfa1f2825c6c336e58b5a7a31f7ba20",
+        "lineage_root_hash": "7d47ab146b14803d2c852defa610c17a8260f945ecc5683843a14ac5e3af3e43",
         "audit_chain_valid": true,
-        "audit_head_hash": "60585d7e0dc609de4b34dbfb05409316018625e0a0b865a0c4cc17832fb0c7f4",
+        "audit_head_hash": "a912a85be927cd1593f66e08d1efbd3aab7cba4e756e582547e1cb669ed2cf9a",
         "evidence_class": "SIMULATED"
       },
       "error_metrics": {
@@ -7905,14 +7941,23 @@
           },
           {
             "cause": "roadmap_demand_shift",
+            "variance_usd": 0.0,
+            "share_of_total": 0.0,
+            "description": "Evidenced roadmap workload demand shift (training, inference, evals, or release pauses).",
+            "evidence_class": "SIMULATED"
+          },
+          {
+            "cause": "unexplained_residual",
             "variance_usd": 127657727.87,
             "share_of_total": 0.989191,
-            "description": "True roadmap workload demand shift (training, inference, evals, or release pauses).",
+            "description": "Variance not supported by any evidenced cause. Never relabelled as roadmap demand.",
             "evidence_class": "SIMULATED"
           }
         ],
-        "reconciliation_error_usd": 1e-08,
-        "evidence_class": "SIMULATED"
+        "reconciliation_error_usd": 0.0,
+        "evidence_class": "SIMULATED",
+        "explained_usd": 1394964.01,
+        "unexplained_residual_usd": 127657727.87
       },
       "termination_alerts": [],
       "proposals": [
@@ -7920,7 +7965,7 @@
           "proposal_id": "vd-w104-regime",
           "agent_name": "VarianceDetectiveAgent",
           "action_type": "update_forecast_parameter",
-          "target_id": "roadmap_demand_shift",
+          "target_id": "chip_efficiency_shift",
           "week": 104,
           "pnl_impact_usd": 953478.05,
           "recovered_gpu_hours": 0.0,
@@ -7933,7 +7978,7 @@
           ],
           "requires_human_approval": true,
           "status": "pending_human_approval",
-          "rationale": "WAPE=1.7%, Tracking Signal=-20.29 (regime_shift=True). Top variance driver: roadmap_demand_shift ($127,657,728). Propose baseline recalibration excluding vendor delivery slippage.",
+          "rationale": "WAPE=1.7%, Tracking Signal=-20.29 (regime_shift=True). Top variance driver: chip_efficiency_shift ($1,115,259); unexplained residual $127,657,728. Propose baseline recalibration excluding vendor delivery slippage; investigate the residual before attributing it.",
           "evidence_class": "SIMULATED"
         },
         {
@@ -9178,9 +9223,9 @@
         "pending_human_approval_count": 9,
         "owned_fabrics_count": 4,
         "spot_fabrics_count": 4,
-        "lineage_root_hash": "37b5a333a343c7a7f82d2eb6b52977f72b97894f13542e07bb72bcaf98ee8a0a",
+        "lineage_root_hash": "f436dbf87b87d156969a2e65696e5ab053d2b35a5ebb494ef6cbe377e24c6dec",
         "audit_chain_valid": true,
-        "audit_head_hash": "7263dcb950819f976fe8ed0bea88c6780711579c8d83e55cae759985e646ffb8",
+        "audit_head_hash": "f99ab5608ea76b77787ad26e362515cab8ed68a44c218b1434407f4b9760fb18",
         "evidence_class": "SIMULATED"
       },
       "error_metrics": {
@@ -9243,14 +9288,23 @@
           },
           {
             "cause": "roadmap_demand_shift",
+            "variance_usd": 0.0,
+            "share_of_total": 0.0,
+            "description": "Evidenced roadmap workload demand shift (training, inference, evals, or release pauses).",
+            "evidence_class": "SIMULATED"
+          },
+          {
+            "cause": "unexplained_residual",
             "variance_usd": 127899846.85,
             "share_of_total": 0.933694,
-            "description": "True roadmap workload demand shift (training, inference, evals, or release pauses).",
+            "description": "Variance not supported by any evidenced cause. Never relabelled as roadmap demand.",
             "evidence_class": "SIMULATED"
           }
         ],
         "reconciliation_error_usd": 0.0,
-        "evidence_class": "SIMULATED"
+        "evidence_class": "SIMULATED",
+        "explained_usd": 9082831.39,
+        "unexplained_residual_usd": 127899846.85
       },
       "termination_alerts": [],
       "proposals": [
@@ -9258,7 +9312,7 @@
           "proposal_id": "vd-w104-regime",
           "agent_name": "VarianceDetectiveAgent",
           "action_type": "update_forecast_parameter",
-          "target_id": "roadmap_demand_shift",
+          "target_id": "checkpoint_retention_expansion",
           "week": 104,
           "pnl_impact_usd": 953478.05,
           "recovered_gpu_hours": 0.0,
@@ -9271,7 +9325,7 @@
           ],
           "requires_human_approval": true,
           "status": "pending_human_approval",
-          "rationale": "WAPE=1.7%, Tracking Signal=-20.29 (regime_shift=True). Top variance driver: roadmap_demand_shift ($127,899,847). Propose baseline recalibration excluding vendor delivery slippage.",
+          "rationale": "WAPE=1.7%, Tracking Signal=-20.29 (regime_shift=True). Top variance driver: checkpoint_retention_expansion ($7,951,854); unexplained residual $127,899,847. Propose baseline recalibration excluding vendor delivery slippage; investigate the residual before attributing it.",
           "evidence_class": "SIMULATED"
         },
         {
@@ -10496,9 +10550,9 @@
         "pending_human_approval_count": 9,
         "owned_fabrics_count": 4,
         "spot_fabrics_count": 4,
-        "lineage_root_hash": "d6ef90bed524b4d576c7faea923b0770d0b6e4cef2ddcbf61c8e5dab62e23b61",
+        "lineage_root_hash": "190d5c3c6c5c07352f8a69bd4fbcea107d3e4531ebe8072766c8bed63a34483f",
         "audit_chain_valid": true,
-        "audit_head_hash": "5d3449b889c8c9bbaeda3f88f0e3ce17f4e05e93a777052d5b108f3bfb0e5139",
+        "audit_head_hash": "c51b1436d20631c408489a528c5c3fbb8ca62519325549a49e4334bf0af3f038",
         "evidence_class": "SIMULATED"
       },
       "error_metrics": {
@@ -10561,14 +10615,23 @@
           },
           {
             "cause": "roadmap_demand_shift",
+            "variance_usd": 0.0,
+            "share_of_total": 0.0,
+            "description": "Evidenced roadmap workload demand shift (training, inference, evals, or release pauses).",
+            "evidence_class": "SIMULATED"
+          },
+          {
+            "cause": "unexplained_residual",
             "variance_usd": 131035353.48,
             "share_of_total": 0.988131,
-            "description": "True roadmap workload demand shift (training, inference, evals, or release pauses).",
+            "description": "Variance not supported by any evidenced cause. Never relabelled as roadmap demand.",
             "evidence_class": "SIMULATED"
           }
         ],
         "reconciliation_error_usd": 0.0,
-        "evidence_class": "SIMULATED"
+        "evidence_class": "SIMULATED",
+        "explained_usd": 1573889.78,
+        "unexplained_residual_usd": 131035353.48
       },
       "termination_alerts": [],
       "proposals": [
@@ -10576,7 +10639,7 @@
           "proposal_id": "vd-w104-regime",
           "agent_name": "VarianceDetectiveAgent",
           "action_type": "update_forecast_parameter",
-          "target_id": "roadmap_demand_shift",
+          "target_id": "chip_efficiency_shift",
           "week": 104,
           "pnl_impact_usd": 1308814.84,
           "recovered_gpu_hours": 0.0,
@@ -10589,7 +10652,7 @@
           ],
           "requires_human_approval": true,
           "status": "pending_human_approval",
-          "rationale": "WAPE=2.1%, Tracking Signal=7.60 (regime_shift=True). Top variance driver: roadmap_demand_shift ($131,035,353). Propose baseline recalibration excluding vendor delivery slippage.",
+          "rationale": "WAPE=2.1%, Tracking Signal=7.60 (regime_shift=True). Top variance driver: chip_efficiency_shift ($1,130,977); unexplained residual $131,035,353. Propose baseline recalibration excluding vendor delivery slippage; investigate the residual before attributing it.",
           "evidence_class": "SIMULATED"
         },
         {
@@ -11943,8 +12006,8 @@
       }
     ],
     "lineage_trace": {
-      "baseline_root_hash": "5c2015f8b8b1bc589056c8205492d3b0f088a992524025ae211c2e03908f9f25",
-      "stressed_root_hash": "e6cf974aba0b211a3f89e08c292cfffa257b494d80d4d9a6e32cb0d881b4922c",
+      "baseline_root_hash": "dbaace7a50dd8654ea2d80e1a2c1a25ca6a654f897930f824225eb9aa492e573",
+      "stressed_root_hash": "96bbe0789b554a08a4f2d791831428d98d31259cf60eec1410152406ce449dd0",
       "stressed_node_count": 42,
       "stressed_edge_count": 41
     },
@@ -12707,7 +12770,7 @@
         "category": "simulation",
         "description": "Byte-identical deterministic replay under 6-shock hurricane",
         "passed": true,
-        "observed_behavior": "Root hash fa10af8026f79a63 matched exactly",
+        "observed_behavior": "Root hash 5c8ffe8644db8ec7 matched exactly",
         "evidence_class": "SIMULATED"
       },
       {

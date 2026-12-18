@@ -206,7 +206,7 @@ def fig2_regret_replay(regret_base: dict, regret_surge: dict) -> None:
 
 
 def fig3_shock_matrix_and_attribution(baseline_dict: dict, shock_dicts: dict) -> None:
-    """Figure 3: Cost & CFE Impact Across All 6 Shocks + Forecast-Error Attribution Decomposition."""
+    """Figure 3. Compare isolated shocks and reconcile the compound shock against plan."""
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(13.4, 5.2), gridspec_kw={"width_ratios": [1.15, 1.0]})
 
     short_names = {
@@ -237,7 +237,7 @@ def fig3_shock_matrix_and_attribution(baseline_dict: dict, shock_dicts: dict) ->
     ax1.set_yticklabels(labels, fontsize=9)
     ax1.invert_yaxis()
     ax1.set_xlabel("24-Month Cost Delta vs. Baseline ($ Millions, SIMULATED)")
-    ax1.set_title("A. Toggleable Shock Stress-Test Matrix (6 Scenarios)")
+    ax1.set_title("A. Cost Change Under Six Individual Shocks")
     ax1.set_xlim(min(min(cost_deltas) - 2.5, -3.0), max(cost_deltas) + 16.0)
     ax1.grid(True, axis="x", color=C_GRID, lw=0.7)
 
@@ -248,36 +248,47 @@ def fig3_shock_matrix_and_attribution(baseline_dict: dict, shock_dicts: dict) ->
         strategy="balanced",
         seed=42,
     ).to_dict()
-    nodes = combo["attribution_tree"]["nodes"]
-    cause_labels = {
-        "roadmap_demand_shift": "Roadmap Demand Shift",
-        "vendor_delivery_slip": "Vendor Delivery Slip",
-        "checkpoint_retention_expansion": "Checkpoint Retention",
-        "unrecorded_side_trade": "Unrecorded Side-Trades",
-        "chip_efficiency_shift": "Chip Efficiency Shift",
-        "sandbox_cpu_bloat": "Sandbox CPU Bloat",
+    tree = combo["attribution_tree"]
+    # Key colours by cause so a negative residual stays neutral after sorting.
+    palette = {
+        "roadmap_demand_shift": ("Roadmap Demand Shift", C_BLUE),
+        "vendor_delivery_slip": ("Vendor Delivery Slip", C_ORANGE),
+        "checkpoint_retention_expansion": ("Checkpoint Retention", C_AMBER),
+        "unrecorded_side_trade": ("Unrecorded Side-Trades", C_PURPLE),
+        "chip_efficiency_shift": ("Chip Efficiency Shift", C_TEAL),
+        "sandbox_cpu_bloat": ("Sandbox CPU Bloat", C_SKY),
+        "unexplained_residual": ("Unexplained Residual", C_SLATE),
     }
-    ordered = sorted(nodes, key=lambda n: n["variance_usd"], reverse=True)
-    c_names = [cause_labels.get(n["cause"], n["cause"]) for n in ordered]
+    ordered = sorted(tree["nodes"], key=lambda n: n["variance_usd"], reverse=True)
+    c_names, colors = zip(*(palette[n["cause"]] for n in ordered))
     c_vals = [n["variance_usd"] / 1e6 for n in ordered]
-    c_shares = [n["share_of_total"] * 100.0 for n in ordered]
     y2 = np.arange(len(c_names))
-    palette = [C_BLUE, C_ORANGE, C_AMBER, C_PURPLE, C_TEAL, C_SKY]
-
-    bars2 = ax2.barh(y2, c_vals, color=palette[: len(c_names)], height=0.58, edgecolor="#1E293B", linewidth=0.5)
-    for bar, v, sh in zip(bars2, c_vals, c_shares):
-        ax2.text(v + max(c_vals) * 0.02, bar.get_y() + bar.get_height() / 2, f"${v:.1f}M ({sh:.1f}%)", va="center", ha="left", fontsize=8.4, fontweight="bold", color=C_DARK)
+    ax2.barh(y2, c_vals, color=colors, height=0.58, edgecolor="#1E293B", linewidth=0.5)
+    ax2.axvline(0.0, color=C_DARK, lw=1.0)
+    lo, hi = min(0, min(c_vals)), max(0, max(c_vals))
+    span = hi - lo or 1.0
+    ax2.set_xlim(lo - 0.04 * span, hi + 0.65 * span)
+    for y_pos, value, node in zip(y2, c_vals, ordered):
+        amount = f"${abs(value):.2f}M"
+        if 0 < abs(value) < 0.005:
+            amount = f"${abs(node['variance_usd']):,.2f}"
+        if value < 0:
+            amount = "−" + amount
+        if tree["total_variance_usd"]:
+            pct = node["share_of_total"] * 100
+            amount += f" ({pct:.1f}%)" if abs(pct) < 10000 else f" ({pct:.1e}%)"
+        ax2.text(max(0, value) + 0.02 * span, y_pos, amount, va="center",
+                 fontsize=8.4, fontweight="bold", color=C_DARK)
 
     ax2.set_yticks(y2)
     ax2.set_yticklabels(c_names, fontsize=9)
     ax2.invert_yaxis()
-    ax2.set_xlabel("Attributed Dollar Variance ($ Millions, Zero-Sum Reconciled)")
-    ax2.set_title("B. Forecast-Error Attribution Tree (Compound Shock)")
-    ax2.set_xlim(0, max(c_vals) * 1.46)
+    ax2.set_xlabel("Cost Variance vs. Plan (USD Millions)")
+    ax2.set_title("B. Compound Shock Cost Attribution")
     ax2.grid(True, axis="x", color=C_GRID, lw=0.7)
 
-    fig.suptitle("Shock Resilience & Zero-Sum Variance Attribution (Vendor Slippage Isolated from Demand Error)", fontsize=13.0, fontweight="bold", y=1.02)
-    plt.tight_layout()
+    fig.suptitle("Cost Changes and Unexplained Variance Over 104 Weeks", fontsize=13.0, fontweight="bold", y=1.02)
+    plt.tight_layout(rect=(0, 0.04, 1, 1))
     _badge(fig)
     _save(fig, "fig3_shock_matrix_and_attribution")
 
