@@ -6,7 +6,7 @@ Definitions (all per billing period):
 * paid idle quantity = max(0, committed - used); paid idle value = idle x committed rate
 * effective committed rate = committed cost / used units (null when nothing is used)
 * break-even utilisation = committed rate / on-demand rate for the same SKU and region
-* overlap ceiling = min(paid idle quantity, same-SKU same-region on-demand quantity) x on-demand rate
+* overlap ceiling = min(reusable idle, remaining same-SKU and region demand) x blended billed rate
 
 The overlap ceiling is a theoretical upper bound from totals. Whether any of it can be
 avoided is decided in :mod:`ledgerline.billing.movability` with timing and placement
@@ -17,7 +17,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from decimal import Decimal
-from typing import Any, Mapping, Sequence
+from typing import Any, Mapping
 
 from ledgerline.billing.invoice import InvoiceBatch, InvoiceLine
 from ledgerline.billing.money import ZERO, rate, ratio, usd
@@ -58,6 +58,12 @@ REQUIRED_REDUCTION_INPUTS: dict[str, tuple[str, ...]] = {
 }
 
 
+def _nonnegative(value: Decimal, name: str) -> None:
+    finite = type(value) is int or (isinstance(value, Decimal) and value.is_finite())
+    if not finite or value < ZERO:
+        raise ValueError(f"{name} must be a finite nonnegative quantity")
+
+
 def _supported_charges(batch: InvoiceBatch) -> list[InvoiceLine]:
     return [
         ln
@@ -74,14 +80,23 @@ def commitment_metrics(
 ) -> dict[str, Any]:
     """Commitment metrics for accelerator SKUs, plus regional roll-ups."""
     reserve_qty = dict(reserve_qty or {})
+    for reserve in reserve_qty.values():
+        _nonnegative(reserve, "reserve_qty")
     lines = [ln for ln in _supported_charges(batch) if ln.service == "accelerator"]
     committed: dict[tuple[str, str, str], list[InvoiceLine]] = {}
     on_demand: dict[tuple[str, str], list[InvoiceLine]] = {}
     for ln in lines:
+        for name in ("used_qty", "purchased_qty", "unit_rate", "gross_cost"):
+            value = getattr(ln, name)
+            if value is not None:
+                _nonnegative(value, name)
         if ln.pricing_model == "committed":
             committed.setdefault((ln.sku, ln.region, ln.term), []).append(ln)
         elif ln.pricing_model in ("on_demand", "spot"):
             on_demand.setdefault((ln.sku, ln.region), []).append(ln)
+
+    if reserve_qty.keys() - {(sku, region) for sku, region, _ in committed}:
+        raise ValueError("reserve_qty key has no matching supported commitment")
 
     od_summary: dict[tuple[str, str], dict[str, Any]] = {}
     for key, group in on_demand.items():
@@ -89,11 +104,21 @@ def commitment_metrics(
         qty = sum((ln.used_qty for ln in group), ZERO) if qty_known else None
         cost = sum((ln.gross_cost for ln in group), ZERO)
         rates = {ln.unit_rate for ln in group if ln.unit_rate is not None}
-        od_rate = rates.pop() if len(rates) == 1 else (cost / qty if qty else None)
+        # A quoted rate on just one line cannot price the other lines. Use actual
+        # billed gross for the theoretical ceiling. A move can save at most the
+        # net spend attributable to those units after discounts.
+        declared = next(iter(rates)) if len(rates) == 1 else None
+        od_rate = cost / qty if qty else declared
+        # A fixed charge on a zero-usage line cannot be eliminated by moving work.
+        usage_lines = [ln for ln in group if ln.used_qty]
+        net = max(ZERO, min(cost, sum((ln.net_cost for ln in usage_lines), ZERO)))
+        uniform = bool(qty) and all(ln.net_cost * qty == net * ln.used_qty for ln in usage_lines)
         if od_rate is None:
             spec = batch.catalog.get(key[0])
             od_rate = spec.on_demand_list_rate if spec else None
-        od_summary[key] = {"qty": qty, "cost": cost, "rate": od_rate, "remaining": qty}
+        od_summary[key] = {
+            "qty": qty, "cost": cost, "net": net, "uniform": uniform, "rate": od_rate, "remaining": qty,
+        }
 
     rows: list[dict[str, Any]] = []
     reserve_left = dict(reserve_qty)  # one reserve per SKU and region, not one per term
@@ -128,7 +153,11 @@ def commitment_metrics(
         elif overlap_qty == 0:
             overlap_value = ZERO
         else:
-            overlap_value = None if od_rate is None else usd(overlap_qty * od_rate)
+            # Allocate cents by cumulative volume so small terms cannot
+            # independently round the same spend up, or all round down.
+            through = od_qty - od["remaining"]
+            before = through - overlap_qty
+            overlap_value = usd(through * od["cost"] / od_qty) - usd(before * od["cost"] / od_qty)
         rows.append(
             {
                 "sku": sku,
@@ -145,7 +174,10 @@ def commitment_metrics(
                 "reliability_reserve_qty": reserve,
                 "reusable_idle_qty": reusable_idle,
                 "effective_rate_per_used_unit": None if used is None else ratio(cost, used),
-                "on_demand_rate": None if od_rate is None else rate(od_rate),
+                "on_demand_rate": od_rate,
+                "on_demand_gross_spend": od["cost"] if od else ZERO,
+                "on_demand_net_spend": od["net"] if od else ZERO,
+                "uniform_on_demand_pricing": od["uniform"] if od else None,
                 "break_even_utilization": (
                     None if c_rate is None or od_rate is None else ratio(c_rate, od_rate)
                 ),
@@ -202,6 +234,8 @@ def commitment_metrics(
     total_idle = sum((r["paid_idle_value"] for r in rows if r["paid_idle_value"] is not None), ZERO)
     total_ceiling = sum((r["overlap_ceiling_value"] for r in rows if r["overlap_ceiling_value"] is not None), ZERO)
     return {
+        "billing_period_start": batch.billing_period_start.isoformat(),
+        "billing_period_end": batch.billing_period_end.isoformat(),
         "commitments": rows,
         "regions": regions,
         "on_demand_without_commitment": unmatched_on_demand,
@@ -230,6 +264,12 @@ def non_accelerator_reduction_screen(
         needed = REQUIRED_REDUCTION_INPUTS[ln.service]
         ev = inputs.get((ln.service, ln.sku, ln.region))
         missing = [n for n in needed if ev is None or getattr(ev, n) is None]
+        if ev is not None:
+            for name in needed:
+                if name not in missing:
+                    _nonnegative(getattr(ev, name), name)
+        if ln.service in ("storage", "egress") and ln.unit_rate is None:
+            missing.append("unit_rate")
         row: dict[str, Any] = {
             "row_index": ln.row_index,
             "service": ln.service,
@@ -242,7 +282,7 @@ def non_accelerator_reduction_screen(
             row.update({"status": "requires_inputs", "missing_inputs": missing, "candidate_reduction": None})
             out.append(row)
             continue
-        if not ev.evidence_refs:
+        if not ev.evidence_refs or not all(isinstance(ref, str) and ref.strip() for ref in ev.evidence_refs):
             row.update({"status": "requires_inputs", "missing_inputs": ["evidence_refs"], "candidate_reduction": None})
             out.append(row)
             continue
@@ -261,7 +301,7 @@ def non_accelerator_reduction_screen(
             {
                 "status": "screened",
                 "missing_inputs": [],
-                "candidate_reduction": usd(min(candidate, ln.gross_cost)),
+                "candidate_reduction": usd(max(ZERO, min(candidate, ln.gross_cost, ln.net_cost))),
                 "evidence_refs": list(ev.evidence_refs),
             }
         )

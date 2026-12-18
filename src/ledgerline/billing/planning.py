@@ -32,6 +32,18 @@ RECOMMENDATIONS = ("hold", "buy", "reduce_at_renewal", "defer_pending_evidence")
 ENVELOPE_KEYS = ("power_kw", "cooling_kw", "tier1_storage_gbps", "host_cpu_per_gpu", "egress_gbps")
 
 
+def _valid_amount(value: Any) -> bool:
+    return type(value) is int or (isinstance(value, Decimal) and value.is_finite())
+
+
+def _has_text(value: Any) -> bool:
+    return isinstance(value, str) and bool(value.strip())
+
+
+def _valid_tags(values: Any) -> bool:
+    return isinstance(values, (tuple, list)) and all(_has_text(v) for v in values)
+
+
 @dataclass(frozen=True)
 class CapacityOffer:
     offer_id: str
@@ -44,7 +56,7 @@ class CapacityOffer:
     start_week: int
     readiness: ReadinessCalendar
     sla_termination_grace_weeks: int = 0
-    telemetry_ready: bool = True
+    telemetry_ready: bool | None = None
     data_policy_tags: tuple[str, ...] = ()
     envelope_provided: Mapping[str, Decimal] = field(default_factory=dict)
     other_cost_difference: Decimal = ZERO
@@ -52,6 +64,11 @@ class CapacityOffer:
     fabric_qualified: bool | None = None  # outcome of fabric qualification; None = not evidenced
 
     def __post_init__(self) -> None:
+        for name in ("qty", "committed_rate", "on_demand_rate", "other_cost_difference"):
+            value = getattr(self, name)
+            if not _valid_amount(value):
+                raise ValueError(f"{name} must be a finite Decimal or integer value")
+            object.__setattr__(self, name, Decimal(value))
         if self.qty <= 0:
             raise ValueError("offer qty must be > 0")
         if self.committed_rate <= 0 or self.on_demand_rate <= 0:
@@ -80,18 +97,20 @@ def qualify_offer(offer: CapacityOffer, req: WorkloadRequirement) -> dict[str, A
 
     shape_fail: list[str] = []
     shape_unknown: list[str] = []
-    if offer.sku != req.sku or offer.hardware_profile != req.hardware_profile:
+    if not all(_has_text(v) for v in (offer.offer_id, offer.sku, req.sku, offer.hardware_profile, req.hardware_profile)):
+        shape_unknown.append("offer ID, SKU and hardware profiles must be stated")
+    elif offer.sku != req.sku or offer.hardware_profile != req.hardware_profile:
         shape_fail.append(f"offer is {offer.sku}/{offer.hardware_profile}; demand needs {req.sku}/{req.hardware_profile}. "
                           "A different hardware profile is never substituted.")
-    if req.interconnect is None:
+    if not _has_text(req.interconnect):
         shape_unknown.append("requirement does not state the interconnect it needs")
-    elif offer.interconnect is None:
+    elif not _has_text(offer.interconnect):
         shape_unknown.append("offer does not state its interconnect")
     elif offer.interconnect != req.interconnect:
         shape_fail.append(f"interconnect {offer.interconnect} does not match required {req.interconnect}")
     if offer.fabric_qualified is False:
         shape_fail.append("capacity has no qualifying fabric; it is not a coherent cluster")
-    elif offer.fabric_qualified is None:
+    elif offer.fabric_qualified is not True:
         shape_unknown.append("fabric qualification not evidenced")
     if shape_fail:
         checks.append(_check("shape_fit", "fail", shape_fail + shape_unknown))
@@ -100,38 +119,49 @@ def qualify_offer(offer: CapacityOffer, req: WorkloadRequirement) -> dict[str, A
     else:
         checks.append(_check("shape_fit", "pass", ["SKU, hardware profile and interconnect match; fabric qualified"]))
 
-    region_reasons = []
-    if offer.region not in req.allowed_regions:
-        region_reasons.append(f"region {offer.region} not in allowed {list(req.allowed_regions)}")
-    missing_tags = [t for t in req.required_policy_tags if t not in offer.data_policy_tags]
-    if missing_tags:
-        region_reasons.append(f"missing data-policy attestations {missing_tags}")
-    checks.append(_check("region_compliance", "fail" if region_reasons else "pass",
-                         region_reasons or ["region and data policy compatible"]))
-
-    early = req.demand_gap_start_week - offer.start_week
-    late = offer.start_week - req.demand_gap_start_week
-    if late > req.max_late_weeks:
-        checks.append(_check("delivery_alignment", "fail",
-                             [f"arrives {late} week(s) after the demand gap opens"], late_weeks=late))
-    elif early > req.max_early_weeks:
-        checks.append(_check("delivery_alignment", "fail",
-                             [f"arrives {early} week(s) before demand (limit {req.max_early_weeks}): "
-                              "committed hours would be paid while idle"],
-                             early_weeks=early))
+    if not (_has_text(offer.region) and _valid_tags(req.allowed_regions) and req.allowed_regions
+            and _valid_tags(req.required_policy_tags) and _valid_tags(offer.data_policy_tags)):
+        checks.append(_check("region_compliance", "unknown", ["region or policy identifiers missing or invalid"]))
     else:
-        checks.append(_check("delivery_alignment", "pass", ["delivery aligns with the demand gap"],
-                             early_weeks=max(early, 0), late_weeks=max(late, 0)))
+        region_reasons = []
+        if offer.region not in req.allowed_regions:
+            region_reasons.append(f"region {offer.region} not in allowed {list(req.allowed_regions)}")
+        missing_tags = [t for t in req.required_policy_tags if t not in offer.data_policy_tags]
+        if missing_tags:
+            region_reasons.append(f"missing data-policy attestations {missing_tags}")
+        checks.append(_check("region_compliance", "fail" if region_reasons else "pass",
+                             region_reasons or ["region and data policy compatible"]))
+
+    valid_start = type(offer.start_week) is int and offer.start_week > 0
+    if not (valid_start and type(req.demand_gap_start_week) is int and req.demand_gap_start_week > 0
+            and all(type(w) is int and w >= 0 for w in (req.max_early_weeks, req.max_late_weeks))):
+        checks.append(_check("delivery_alignment", "unknown", ["invalid or missing delivery weeks"]))
+    else:
+        early = req.demand_gap_start_week - offer.start_week
+        late = -early
+        if late > req.max_late_weeks:
+            checks.append(_check("delivery_alignment", "fail",
+                                 [f"arrives {late} week(s) after the demand gap opens"], late_weeks=late))
+        elif early > req.max_early_weeks:
+            checks.append(_check("delivery_alignment", "fail",
+                                 [f"arrives {early} week(s) before demand (limit {req.max_early_weeks}): "
+                                  "committed hours would be paid while idle"],
+                                 early_weeks=early))
+        else:
+            checks.append(_check("delivery_alignment", "pass", ["delivery aligns with the demand gap"],
+                                 early_weeks=max(early, 0), late_weeks=max(late, 0)))
 
     env_reasons: list[str] = []
     env_unknown: list[str] = []
+    required = req.envelope_required if isinstance(req.envelope_required, Mapping) else {}
+    supplied = offer.envelope_provided if isinstance(offer.envelope_provided, Mapping) else {}
     for key in ENVELOPE_KEYS:
-        if key not in req.envelope_required:
+        if key not in required:
             env_unknown.append(f"{key} (requirement not stated)")
-    for key, needed in sorted(req.envelope_required.items()):
-        have = offer.envelope_provided.get(key)
-        if have is None:
-            env_unknown.append(key)
+    for key, needed in required.items():
+        have = supplied.get(key)
+        if not _has_text(key) or any(not _valid_amount(v) or v < 0 for v in (needed, have)):
+            env_unknown.append(str(key))
         elif have < needed:
             env_reasons.append(f"{key}: provided {have} < required {needed}")
     if env_reasons:
@@ -141,15 +171,21 @@ def qualify_offer(offer: CapacityOffer, req: WorkloadRequirement) -> dict[str, A
     else:
         checks.append(_check("supporting_envelope", "pass", ["co-sized envelope covers requirement"]))
 
-    ready = readiness_slips(
-        offer.readiness,
-        start_week=offer.start_week,
-        sla_termination_grace_weeks=offer.sla_termination_grace_weeks,
-        telemetry_ready=offer.telemetry_ready,
-    )
-    checks.append(_check("readiness_calendar", "pass" if ready["passed"] else "fail",
-                         ready["reasons"] or ["all readiness milestones meet the start week"],
-                         binding_constraint=ready["binding_constraint"], max_slip_weeks=ready["max_slip_weeks"]))
+    grace = offer.sla_termination_grace_weeks
+    if offer.telemetry_ready is False:
+        checks.append(_check("readiness_calendar", "fail", ["cluster telemetry is not ready"]))
+    elif not (valid_start and type(grace) is int and grace >= 0
+              and isinstance(offer.readiness, ReadinessCalendar)
+              and offer.readiness.telemetry_ready_week is not None and offer.telemetry_ready is True):
+        checks.append(_check("readiness_calendar", "unknown", ["calendar or telemetry readiness not evidenced"]))
+    else:
+        ready = readiness_slips(
+            offer.readiness, start_week=offer.start_week, sla_termination_grace_weeks=grace,
+            telemetry_ready=offer.telemetry_ready,
+        )
+        checks.append(_check("readiness_calendar", "pass" if ready["passed"] else "fail",
+                             ready["reasons"] or ["all readiness milestones meet the start week"],
+                             binding_constraint=ready["binding_constraint"], max_slip_weeks=ready["max_slip_weeks"]))
 
     failed = [c["check"] for c in checks if c["status"] == "fail"]
     unknown = [c["check"] for c in checks if c["status"] == "unknown"]
@@ -167,10 +203,13 @@ HOURS_PER_WEEK_DEC = Decimal(str(HOURS_PER_WEEK))
 
 def offer_economics(offer: CapacityOffer, remaining_eligible_demand: Decimal) -> dict[str, Any]:
     """Cost of buying the block vs running the same remaining demand on demand."""
-    if remaining_eligible_demand < 0:
-        raise ValueError("remaining eligible demand cannot be negative")
+    if not _valid_amount(remaining_eligible_demand) or remaining_eligible_demand < 0:
+        raise ValueError("remaining eligible demand must be finite and nonnegative")
     d = remaining_eligible_demand
-    buy = offer.qty * offer.committed_rate + max(ZERO, d - offer.qty) * offer.on_demand_rate + offer.other_cost_difference
+    fixed = offer.qty * offer.committed_rate + offer.other_cost_difference
+    buy = fixed + max(ZERO, d - offer.qty) * offer.on_demand_rate
+    # Once the block is full both options buy excess demand at the same rate.
+    reachable = ZERO <= fixed <= offer.qty * offer.on_demand_rate
     no_buy = d * offer.on_demand_rate
     delta = buy - no_buy
     verdict = "break_even" if usd(delta) == 0 else ("buy_saves" if delta < 0 else "buy_costs_more")
@@ -181,8 +220,7 @@ def offer_economics(offer: CapacityOffer, remaining_eligible_demand: Decimal) ->
         "buy_minus_on_demand": usd(delta),
         "verdict": verdict,
         "paid_idle_if_bought": usd(max(ZERO, offer.qty - d) * offer.committed_rate),
-        "break_even_demand": ratio(offer.qty * offer.committed_rate + offer.other_cost_difference,
-                                   offer.on_demand_rate, Decimal("0.01")),
+        "break_even_demand": ratio(fixed, offer.on_demand_rate, Decimal("0.01")) if reachable else None,
     }
 
 
@@ -240,23 +278,37 @@ def plan_decision(
     """Compare existing plan, feasible reallocation and incremental purchase; recommend one action."""
     if central_scenario not in demand_scenarios:
         raise ValueError("central_scenario must name one of the demand scenarios")
+    if on_demand_cap is not None and (not _valid_amount(on_demand_cap) or on_demand_cap < 0):
+        raise ValueError("on-demand capacity must be finite and nonnegative")
     qualification = qualify_offer(offer, requirement) if offer and requirement else None
     reuse_status = (movability or {}).get("status", "not_assessed")
-    reuse_unknown_qty = ZERO
-    if movability:
-        for row in movability["rows"]:
-            if row["status"] == "unknown" and offer is not None and row["sku"] == offer.sku and row["region"] == offer.region:
-                reuse_unknown_qty += row["theoretical_ceiling_qty"]
+    # Missing assessments and explicitly unknown ones represent the same opportunity.
+    assessments: dict[tuple[str, str, str], Mapping[str, Any]] = {}
+    unknown: dict[tuple[str, str, str], Decimal | None] = {}
+    for row in (movability or {}).get("rows", []):
+        key = (row["sku"], row["region"], row["term"])
+        if key in assessments:
+            raise ValueError(f"duplicate movement assessment for {key}")
+        assessments[key] = row
+        if row.get("status") not in ("evidence_supported", "nothing_to_move") or row.get("evidence_supported_qty") is None:
+            unknown[key] = row.get("theoretical_ceiling_qty")
+    for c in (commitment_report or {}).get("commitments", []):
+        key = (c["sku"], c["region"], c["term"])
+        if key not in assessments and c["overlap_ceiling_qty"] != ZERO:
+            unknown[key] = c["overlap_ceiling_qty"]
+        elif key in assessments and assessments[key].get("theoretical_ceiling_qty") != c["overlap_ceiling_qty"]:
+            raise ValueError(f"movement ceiling does not match commitment for {key}")
+    bounds = [v for k, v in unknown.items() if offer and k[:2] == (offer.sku, offer.region)]
+    reuse_unknown_qty = None if None in bounds else sum(bounds, ZERO)
 
     scenarios = []
     for name, d in demand_scenarios.items():
+        if not _valid_amount(d) or d < 0:
+            raise ValueError("remaining eligible demand must be finite and nonnegative")
         econ = offer_economics(offer, d) if offer else None
-        unserved = None
-        if on_demand_cap is not None:
-            supplied = (offer.qty if offer else ZERO) + on_demand_cap
-            unserved = max(ZERO, d - supplied)
+        unserved = None if on_demand_cap is None else max(ZERO, d - on_demand_cap)
         flips = None
-        if econ and reuse_unknown_qty > 0:
+        if econ and reuse_unknown_qty is not None and reuse_unknown_qty > 0:
             alt = offer_economics(offer, max(ZERO, d - reuse_unknown_qty))
             flips = alt["verdict"] != econ["verdict"]
         scenarios.append({
@@ -274,14 +326,32 @@ def plan_decision(
     action = "hold"
     if offer is not None and central["incremental_purchase"] is not None:
         econ = central["incremental_purchase"]
-        changes.append(
-            f"buying breaks even at {_fmt_qty(econ['break_even_demand'])} remaining eligible {offer.sku} hours "
-            f"in {offer.region}; above that it saves money, below it costs more"
-        )
-        if central["verdict_flips_if_unverified_reuse_is_real"] and qualification and qualification["failed_checks"]:
+        fixed = offer.qty * offer.committed_rate + offer.other_cost_difference
+        block_value = offer.qty * offer.on_demand_rate
+        if fixed > block_value:
+            changes.append("break-even is unreachable: the fixed cost exceeds the value of the full block")
+        elif fixed == block_value:
+            changes.append("at or above the block size buying ties on demand and never saves money")
+        elif fixed < ZERO:
+            changes.append("the supplied cost adjustment makes buying cheaper even at zero demand")
+        else:
+            changes.append(
+                f"buying breaks even at {_fmt_qty(econ['break_even_demand'])} remaining eligible {offer.sku} hours "
+                f"in {offer.region}; above that it saves money, below it costs more"
+            )
+        if qualification is None:
+            action = "defer_pending_evidence"
+            reasons.append("no workload requirement supplied for the five pre-signature checks")
+            changes.append("supply the workload requirement")
+        elif qualification["failed_checks"] and (
+                central["verdict_flips_if_unverified_reuse_is_real"] or reuse_unknown_qty is None):
             action = "hold"
             reasons.append("the offer fails pre-signature checks as proposed: " + _blockers(qualification))
             changes.append("pass " + ", ".join(qualification["failed_checks"]))
+        elif reuse_unknown_qty is None and econ["verdict"] == "buy_saves":
+            action = "defer_pending_evidence"
+            reasons.append("the invoice lacks a quantity needed to bound potential reuse before purchase")
+            changes.append("reconcile missing usage and committed quantities")
         elif central["verdict_flips_if_unverified_reuse_is_real"]:
             action = "defer_pending_evidence"
             reasons.append(
@@ -290,7 +360,7 @@ def plan_decision(
             )
             changes.append("interval telemetry and placement evidence for the unverified reuse")
         elif econ["verdict"] == "buy_saves":
-            if qualification and not qualification["passed"]:
+            if not qualification["passed"]:
                 action = "defer_pending_evidence" if not qualification["failed_checks"] else "hold"
                 reasons.append(
                     f"buying would save ${usd(-econ['buy_minus_on_demand']):,} in scenario '{central_scenario}', "
@@ -311,25 +381,24 @@ def plan_decision(
                 f"buying costs ${econ['buy_minus_on_demand']:,} more than on demand in scenario '{central_scenario}'"
             )
 
+    if on_demand_cap is not None and action == "buy":
+        for scenario in scenarios:
+            scenario["unserved_if_on_demand_capped"] = max(
+                ZERO, scenario["remaining_eligible_demand"] - on_demand_cap - offer.qty
+            )
+
     renewal_actions = []
     if commitment_report:
-        moved: dict[tuple[str, str, str], Decimal] = {}
-        unknown_moves: set[tuple[str, str, str]] = set()
-        for row in (movability or {}).get("rows", []):
-            k3 = (row["sku"], row["region"], row["term"])
-            if row["status"] == "unknown":
-                unknown_moves.add(k3)
-            elif row.get("evidence_supported_qty"):
-                moved[k3] = moved.get(k3, ZERO) + row["evidence_supported_qty"]
         for c in commitment_report["commitments"]:
             key = (c["sku"], c["region"])
             k3 = (c["sku"], c["region"], c["term"])
             if c["used_qty"] is None or c["committed_qty"] is None or c["break_even_utilization"] is None:
                 continue
-            util_after = ratio(c["used_qty"] + moved.get(k3, ZERO), c["committed_qty"])
+            moved = ZERO if k3 in unknown else assessments.get(k3, {}).get("evidence_supported_qty", ZERO)
+            util_after = ratio(c["used_qty"] + moved, c["committed_qty"])
             if util_after is not None and util_after < c["break_even_utilization"]:
-                due = bool((renewals or {}).get(key))
-                pending = k3 in unknown_moves
+                due = (renewals or {}).get(key) is True
+                pending = k3 in unknown
                 renewal_actions.append({
                     "sku": c["sku"], "region": c["region"], "term": c["term"],
                     "utilization_after_feasible_moves": util_after,
@@ -337,7 +406,7 @@ def plan_decision(
                     "action": ("defer_pending_evidence" if pending else "reduce_at_renewal") if due
                     else "watch_until_renewal",
                 })
-                if due and pending and action == "hold":
+                if due and pending and action in ("hold", "reduce_at_renewal"):
                     action = "defer_pending_evidence"
                     reasons.append(
                         f"{c['sku']} in {c['region']} is below break-even and renewal is due, but unverified reuse "

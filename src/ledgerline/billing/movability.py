@@ -16,9 +16,11 @@ Idle capacity is allocated to workloads from one pool, so no idle unit is used t
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 from typing import Any, Mapping, Sequence
 
+from ledgerline.billing.commitments import _nonnegative
 from ledgerline.billing.money import ZERO, usd
 
 COMMITMENT_KINDS = ("physical_reservation", "billing_discount")
@@ -26,7 +28,7 @@ COMMITMENT_KINDS = ("physical_reservation", "billing_discount")
 
 @dataclass(frozen=True)
 class IntervalRecord:
-    """Occupancy telemetry for one interval (hourly or sub-daily) of one SKU and region."""
+    """Interval totals in billing units, with naive timestamps interpreted as UTC."""
 
     interval_start: str
     sku: str
@@ -34,6 +36,7 @@ class IntervalRecord:
     committed_cap_qty: Decimal
     committed_used_qty: Decimal
     on_demand_qty: Decimal
+    duration_minutes: int = 60
 
 
 @dataclass(frozen=True)
@@ -65,17 +68,39 @@ class WorkloadCandidate:
     constraints_ok: bool | None
 
 
-def decompose_intervals(intervals: Sequence[IntervalRecord]) -> dict[tuple[str, str], dict[str, Decimal]]:
-    """Split on-demand use per interval into addressable overlap and burst above the cap."""
+def _interval_bounds(rec: IntervalRecord) -> tuple[datetime, datetime]:
+    """The fixture timestamps are naive UTC. Compare aware inputs by UTC instant."""
+    if type(rec.duration_minutes) is not int or not 1 <= rec.duration_minutes <= 60:
+        raise ValueError("interval duration must be an integer from 1 to 60 minutes")
+    raw = rec.interval_start
+    if not isinstance(raw, str) or len(raw) < 13 or raw[10] not in ("T", " "):
+        raise ValueError("interval_start must include an ISO date and time")
+    start = datetime.fromisoformat(raw[:-1] + "+00:00" if raw.endswith("Z") else raw)
+    if start.tzinfo is None:
+        start = start.replace(tzinfo=timezone.utc)
+    start = start.astimezone(timezone.utc)
+    return start, start + timedelta(minutes=rec.duration_minutes)
+
+
+def decompose_intervals(
+    intervals: Sequence[IntervalRecord], *, period_start: date | None = None, period_end: date | None = None,
+) -> dict[tuple[str, str], dict[str, Decimal]]:
+    """Split non-overlapping, in-period on-demand use into addressable overlap and burst."""
     out: dict[tuple[str, str], dict[str, Decimal]] = {}
-    seen: set[tuple[str, str, str]] = set()
-    for rec in intervals:
-        key3 = (rec.interval_start, rec.sku, rec.region)
-        if key3 in seen:
-            raise ValueError(f"Duplicate interval {key3}; telemetry must be one row per interval.")
-        seen.add(key3)
+    spans = [(*_interval_bounds(rec), rec) for rec in intervals]
+    last_end: dict[tuple[str, str], datetime] = {}
+    for start, end, rec in sorted(spans, key=lambda span: span[0]):
+        key = (rec.sku, rec.region)
+        if key in last_end and start < last_end[key]:
+            raise ValueError(f"Duplicate or overlapping interval {start} for {key}")
+        last_end[key] = end
+        if ((period_start and start.date() < period_start) or
+                (period_end and (end - timedelta(microseconds=1)).date() > period_end)):
+            raise ValueError(f"Interval {start} for {key} outside the billing period")
+        for name in ("committed_used_qty", "committed_cap_qty", "on_demand_qty"):
+            _nonnegative(getattr(rec, name), name)
         if rec.committed_used_qty > rec.committed_cap_qty:
-            raise ValueError(f"{key3}: committed use exceeds the committed cap.")
+            raise ValueError(f"{key}: committed use exceeds the committed cap.")
         agg = out.setdefault(
             (rec.sku, rec.region),
             {"intervals": ZERO, "on_demand_qty": ZERO, "addressable_qty": ZERO, "peak_burst_qty": ZERO,
@@ -103,6 +128,178 @@ def _required_telemetry(sku: str, region: str) -> list[str]:
     ]
 
 
+def _validate_evidence(ev: MoveEvidence) -> None:
+    if not isinstance(ev.evidence_refs, (tuple, list)):
+        raise ValueError("evidence references must be a sequence of identifiers")
+    if ev.commitment_kind is not None and ev.commitment_kind not in COMMITMENT_KINDS:
+        raise ValueError(f"unknown commitment kind {ev.commitment_kind!r}")
+    for name in ("contract_eligible", "rescheduling_allowed", "workload_constraints_ok"):
+        value = getattr(ev, name)
+        if value is not None and type(value) is not bool:
+            raise ValueError(f"{name} must be true, false or unknown")
+    for name in ("compatible_qty", "hardware_available_qty", "switching_cost_per_unit", "transfer_cost"):
+        value = getattr(ev, name)
+        if value is not None:
+            _nonnegative(value, name)
+
+
+@dataclass(frozen=True)
+class _Move:
+    """One decision per SKU and region, with the transfer fee charged once."""
+
+    qty: Decimal | None
+    checks: dict[str, Any]
+    reasons: list[str]
+    avoided: Decimal = ZERO
+    costs: Decimal = ZERO
+
+
+def _decide_pool(
+    terms: list[Mapping[str, Any]], ev: MoveEvidence | None,
+    iv: Mapping[str, Decimal] | None, candidates: list[WorkloadCandidate],
+) -> _Move:
+    od_qty = terms[0]["same_sku_region_on_demand_qty"]
+    if od_qty == ZERO:
+        return _Move(ZERO, {}, [])
+    if od_qty is None or any(t["overlap_ceiling_qty"] is None for t in terms):
+        return _Move(None, {}, ["committed, used or on-demand quantity is missing on the invoice"])
+    ceiling = sum((t["overlap_ceiling_qty"] for t in terms), ZERO)
+    if ceiling == ZERO:
+        return _Move(ZERO, {}, [])
+
+    reasons = []
+    timing = None
+    if iv is not None:
+        # A sample can show a collision, but cannot establish zero opportunity.
+        for observed, expected in (
+            ("on_demand_qty", od_qty),
+            ("committed_cap_qty", sum((t["committed_qty"] for t in terms), ZERO)),
+            ("committed_used_qty", sum((t["used_qty"] for t in terms), ZERO)),
+        ):
+            if iv[observed] != expected:
+                return _Move(None, {}, [f"incomplete interval coverage: {observed} {iv[observed]} vs invoice {expected}"])
+        timing = iv["addressable_qty"]
+        if ev and ev.commitment_kind == "billing_discount" and timing > 0:
+            reasons.append("billing discount with concurrent on-demand in the same intervals: check the discount's scope "
+                           "before moving work; the usage may not match the commitment's billing scope")
+    if ev and ev.rescheduling_allowed is True:
+        timing = ceiling
+        reasons.append("rescheduling allowed: on-demand work may shift into idle intervals")
+    elif ev and ev.rescheduling_allowed is None and timing is not None and timing < ceiling:
+        timing = None  # Unverified rescheduling could change the result.
+
+    checks = {
+        "timing": None if timing is None else timing > 0,
+        "contract_eligible": None if ev is None else ev.contract_eligible,
+        "commitment_kind": None if ev is None else ev.commitment_kind,
+        "placement_compatible": None if ev is None or ev.compatible_qty is None else ev.compatible_qty > 0,
+        "hardware_available": None if ev is None or ev.hardware_available_qty is None else ev.hardware_available_qty > 0,
+        "workload_constraints_ok": None if ev is None else ev.workload_constraints_ok,
+    }
+    blocked = [name for name, value in checks.items() if value is False]
+    if blocked:
+        return _Move(ZERO, checks, reasons + [f"blocked by evidence: {blocked}"])
+    missing = [name for name, value in checks.items() if value is None]
+    if ev:
+        missing.extend(name for name in ("switching_cost_per_unit", "transfer_cost") if getattr(ev, name) is None)
+        if not ev.evidence_refs or not all(isinstance(ref, str) and ref.strip() for ref in ev.evidence_refs):
+            missing.append("evidence_refs")
+    for w in candidates:
+        if w.on_demand_qty and (w.placement_compatible is None or w.constraints_ok is None):
+            missing.append(f"workload_compatibility:{w.workload_id}")
+    if missing or ev is None:
+        return _Move(None, checks, reasons + [f"missing evidence: {sorted(missing)}"])
+
+    take = Decimal(min(ceiling, timing, ev.compatible_qty, ev.hardware_available_qty))
+    if candidates:
+        eligible = sum((w.on_demand_qty for w in candidates if w.placement_compatible and w.constraints_ok), ZERO)
+        take = min(take, eligible)
+    if take == ZERO:
+        return _Move(ZERO, checks, reasons + ["no eligible workloads"])
+    if take < od_qty and terms[0]["uniform_on_demand_pricing"] is not True:
+        return _Move(None, checks, reasons + ["need workload-level rates to price a subset of mixed-rate usage"])
+    # Compute before distributing to terms. Premature rounding of a unit rate
+    # can push supported savings above both the invoice and the ceiling.
+    avoided = usd(terms[0]["on_demand_net_spend"] * take / od_qty)
+    costs = usd(ev.switching_cost_per_unit * take + ev.transfer_cost)
+    if costs >= avoided:
+        return _Move(ZERO, checks, reasons + ["switching and transfer costs leave no net savings"])
+    return _Move(take, checks, reasons, avoided, costs)
+
+
+def _allocate_terms(
+    terms: list[Mapping[str, Any]], move: _Move, ev: MoveEvidence | None,
+    iv: Mapping[str, Decimal] | None, candidates: list[WorkloadCandidate],
+) -> list[dict[str, Any]]:
+    """Share a single pool across terms and report its final on-demand balance."""
+    rows = []
+    left = {w.workload_id: w.on_demand_qty for w in candidates}
+    allocated = prior_avoided = prior_costs = ZERO
+    if move.qty:
+        first = terms[0]
+        billed_basis = usd(first["on_demand_gross_spend"] * move.qty / first["same_sku_region_on_demand_qty"])
+    for c in terms:
+        sku, region = c["sku"], c["region"]
+        od_qty = c["same_sku_region_on_demand_qty"]
+        ceiling = c["overlap_ceiling_qty"]
+        row = {
+            "sku": sku, "region": region, "term": c["term"],
+            "paid_idle_value": c["paid_idle_value"],
+            "theoretical_ceiling_qty": ceiling,
+            "theoretical_ceiling_value": c["overlap_ceiling_value"],
+            "ceiling_label": "interval_tested" if iv is not None and move.qty is not None else "unverified_ceiling",
+            "interval_decomposition": iv,
+            "checks": move.checks,
+            "evidence_supported_qty": None, "evidence_supported_avoidable": None, "incremental_costs": None,
+            "status": "unknown", "required_telemetry": [], "reasons": move.reasons,
+        }
+        rows.append(row)
+        if ceiling == ZERO:
+            row.update({
+                "evidence_supported_qty": ZERO, "evidence_supported_avoidable": ZERO,
+                "incremental_costs": ZERO, "status": "nothing_to_move", "ceiling_label": "zero",
+                "remaining_on_demand_qty": None if move.qty is None else od_qty - move.qty,
+                "remaining_paid_idle_qty": c["paid_idle_qty"],
+                "reasons": ["no same-SKU same-region on-demand usage; commitments do not transfer across regions or SKUs"
+                            if od_qty == 0 else "no reusable idle capacity left for this term after the reserve and earlier terms"],
+            })
+            continue
+        if move.qty is None:
+            row["required_telemetry"] = _required_telemetry(sku, region)
+            continue
+        take = min(ceiling, move.qty - allocated)
+        if not ZERO <= take <= c["reusable_idle_qty"] <= c["paid_idle_qty"]:
+            raise ValueError("allocation exceeds reusable idle")
+        allocations = []
+        remaining = take
+        for w in candidates:
+            eligible = w.placement_compatible is True and w.constraints_ok is True
+            got = min(left[w.workload_id], remaining) if eligible else ZERO
+            remaining -= got
+            left[w.workload_id] -= got
+            allocations.append({"workload_id": w.workload_id, "allocated_qty": got, "eligible": eligible})
+        # Apportion discounts against billed cents, then fees against the
+        # avoided cents. Each marginal amount stays inside its term's ceiling.
+        allocated += take
+        gross = cost = ZERO
+        if move.qty:
+            basis = usd(c["on_demand_gross_spend"] * allocated / od_qty)
+            gross = usd(move.avoided * basis / billed_basis)
+            cost = usd(move.costs * gross / move.avoided)
+        row.update({
+            "evidence_supported_qty": take,
+            "evidence_supported_avoidable": gross - prior_avoided - (cost - prior_costs),
+            "avoided_on_demand_charges": gross - prior_avoided,
+            "incremental_costs": cost - prior_costs,
+            "remaining_on_demand_qty": od_qty - move.qty,
+            "remaining_paid_idle_qty": c["paid_idle_qty"] - take,
+            "allocations": allocations, "status": "evidence_supported",
+            "evidence_refs": list(ev.evidence_refs) if ev else [],
+        })
+        prior_avoided, prior_costs = gross, cost
+    return rows
+
+
 def assess_movability(
     commitment_report: Mapping[str, Any],
     *,
@@ -111,189 +308,61 @@ def assess_movability(
     evidence: Sequence[MoveEvidence] = (),
     workloads: Sequence[WorkloadCandidate] = (),
 ) -> dict[str, Any]:
-    """Assess each commitment row. Evidence pools (interval overlap, compatible and available
-    hardware, workloads, transfer cost) are shared by all terms of one SKU and region, so a
-    second term can never reuse what the first already took."""
+    """Gate and price each SKU-region once, then distribute the result across its terms."""
+    if type(billed_total) is int:
+        billed_total = Decimal(billed_total)
+    if not isinstance(billed_total, Decimal) or not billed_total.is_finite():
+        raise ValueError("billed_total must be a finite Decimal amount")
     ev_index = {(e.sku, e.region): e for e in evidence}
     if len(ev_index) != len(evidence):
         raise ValueError("At most one MoveEvidence record per SKU and region.")
-    interval_view = decompose_intervals(intervals)
+    for ev in evidence:
+        _validate_evidence(ev)
+    interval_view = decompose_intervals(
+        intervals, period_start=date.fromisoformat(commitment_report["billing_period_start"]),
+        period_end=date.fromisoformat(commitment_report["billing_period_end"]),
+    )
     wl_index: dict[tuple[str, str], list[WorkloadCandidate]] = {}
+    seen = set()
     for w in workloads:
+        if (not isinstance(w.workload_id, str) or not w.workload_id.strip()
+                or w.workload_id.strip() != w.workload_id or w.workload_id in seen):
+            raise ValueError("workload_id must be nonempty and unique")
+        seen.add(w.workload_id)
+        _nonnegative(w.on_demand_qty, "workload demand")
+        for flag in (w.placement_compatible, w.constraints_ok):
+            if flag is not None and type(flag) is not bool:
+                raise ValueError("workload flags must be true, false or unknown")
         wl_index.setdefault((w.sku, w.region), []).append(w)
-    # Shared per-(SKU, region) pools.
-    pools: dict[tuple[str, str], dict[str, Any]] = {}
 
-    def _pool(key: tuple[str, str], ev: MoveEvidence | None) -> dict[str, Any]:
-        if key not in pools:
-            iv = interval_view.get(key)
-            pools[key] = {
-                "timing": None if iv is None else iv["addressable_qty"],
-                "compatible": None if ev is None else ev.compatible_qty,
-                "hardware": None if ev is None else ev.hardware_available_qty,
-                "workload_left": {w.workload_id: w.on_demand_qty for w in wl_index.get(key, [])},
-                "transfer_cost_left": None if ev is None else (ev.transfer_cost or ZERO),
-            }
-        return pools[key]
-
-    rows: list[dict[str, Any]] = []
-    total_avoided_gross = ZERO
-    total_costs = ZERO
-    any_unknown = False
+    groups: dict[tuple[str, str], list[Mapping[str, Any]]] = {}
     for c in commitment_report["commitments"]:
-        sku, region = c["sku"], c["region"]
-        key = (sku, region)
-        od_qty: Decimal | None = c["same_sku_region_on_demand_qty"]
-        od_rate: Decimal | None = c["on_demand_rate"]
-        ceiling_qty: Decimal | None = c["overlap_ceiling_qty"]
-        row: dict[str, Any] = {
-            "sku": sku,
-            "region": region,
-            "term": c["term"],
-            "paid_idle_value": c["paid_idle_value"],
-            "theoretical_ceiling_qty": ceiling_qty,
-            "theoretical_ceiling_value": c["overlap_ceiling_value"],
-            "ceiling_label": "unverified_ceiling",
-            "interval_decomposition": None,
-            "checks": {},
-            "evidence_supported_qty": None,
-            "evidence_supported_avoidable": None,
-            "incremental_costs": None,
-            "status": "unknown",
-            "required_telemetry": [],
-            "reasons": [],
-        }
-        if od_qty == 0 or ceiling_qty == 0:
-            row.update({"evidence_supported_qty": ZERO, "evidence_supported_avoidable": ZERO,
-                        "incremental_costs": ZERO, "status": "nothing_to_move", "ceiling_label": "zero",
-                        "remaining_on_demand_qty": od_qty, "remaining_paid_idle_qty": c["paid_idle_qty"]})
-            row["reasons"].append(
-                "no same-SKU same-region on-demand usage; commitments do not transfer across regions or SKUs"
-                if od_qty == 0 else "no reusable idle capacity left for this term after the reserve and earlier terms"
-            )
-            rows.append(row)
-            continue
-        if ceiling_qty is None or od_qty is None:
+        groups.setdefault((c["sku"], c["region"]), []).append(c)
+    rows = []
+    savings = ZERO
+    any_unknown = False
+    for key, terms in groups.items():
+        terms.sort(key=lambda t: t["term"])
+        if len({t["term"] for t in terms}) != len(terms):
+            raise ValueError(f"duplicate commitment term for {key}")
+        ev, iv = ev_index.get(key), interval_view.get(key)
+        candidates = sorted(wl_index.get(key, []), key=lambda w: w.workload_id)
+        move = _decide_pool(terms, ev, iv, candidates)
+        rows.extend(_allocate_terms(terms, move, ev, iv, candidates))
+        if move.qty is None:
             any_unknown = True
-            row["reasons"].append("committed, used or on-demand quantity is missing on the invoice")
-            row["required_telemetry"] = _required_telemetry(sku, region)
-            rows.append(row)
-            continue
-        ev = ev_index.get(key)
-        pool = _pool(key, ev)
-        iv = interval_view.get(key)
-        timing_qty: Decimal | None = None
-        if iv is not None:
-            row["interval_decomposition"] = iv
-            row["ceiling_label"] = "interval_tested"
-            if iv["on_demand_qty"] != od_qty:
-                row["reasons"].append(
-                    f"interval on-demand total {iv['on_demand_qty']} differs from invoice {od_qty}; "
-                    "using the smaller addressable amount"
-                )
-            timing_qty = pool["timing"]
-        if ev is not None and ev.rescheduling_allowed:
-            timing_qty = ceiling_qty  # work may be shifted into any idle interval
-            row["reasons"].append("rescheduling allowed: on-demand work may shift into idle intervals")
-        if timing_qty is not None:
-            timing_qty = min(timing_qty, ceiling_qty)
-
-        cands = sorted(wl_index.get(key, []), key=lambda w: w.workload_id)
-        wl_unknown = [w.workload_id for w in cands
-                      if pool["workload_left"][w.workload_id] > 0
-                      and (w.placement_compatible is None or w.constraints_ok is None)]
-        checks = {
-            "timing": None if timing_qty is None else timing_qty > 0,
-            "contract_eligible": None if ev is None else ev.contract_eligible,
-            "commitment_kind": None if ev is None else ev.commitment_kind,
-            "placement_compatible": None if pool["compatible"] is None else pool["compatible"] > 0,
-            "hardware_available": None if pool["hardware"] is None else pool["hardware"] > 0,
-            "workload_constraints_ok": None if ev is None else ev.workload_constraints_ok,
-        }
-        row["checks"] = checks
-        if ev is not None and ev.commitment_kind == "billing_discount" and iv is not None and iv["addressable_qty"] > 0:
-            row["reasons"].append(
-                "billing discount with concurrent on-demand in the same intervals: check the discount's scope "
-                "before moving work; the usage may not match the commitment's billing scope"
-            )
-
-        gates = ("timing", "contract_eligible", "placement_compatible", "hardware_available", "workload_constraints_ok")
-        hard_no = [k for k in gates if checks[k] is False]
-        unknown = [k for k in gates + ("commitment_kind",) if checks[k] is None]
-        if ev is not None and ev.switching_cost_per_unit is None:
-            unknown.append("switching_cost_per_unit")
-        if wl_unknown:
-            unknown.append(f"workload_compatibility:{','.join(wl_unknown)}")
-        if hard_no:
-            row.update({"evidence_supported_qty": ZERO, "evidence_supported_avoidable": ZERO,
-                        "incremental_costs": ZERO, "status": "evidence_supported",
-                        "remaining_on_demand_qty": od_qty,
-                        "remaining_paid_idle_qty": c["paid_idle_qty"]})
-            row["reasons"].append(f"blocked by evidence: {hard_no}")
-            rows.append(row)
-            continue
-        if unknown or ev is None or od_rate is None:
-            any_unknown = True
-            row["status"] = "unknown"
-            row["reasons"].append(f"missing evidence: {sorted(set(unknown))}")
-            row["required_telemetry"] = _required_telemetry(sku, region)
-            rows.append(row)
-            continue
-
-        take = min(timing_qty, pool["compatible"], pool["hardware"], c["reusable_idle_qty"])  # type: ignore[type-var]
-        allocations: list[dict[str, Any]] = []
-        if cands:
-            moved = ZERO
-            for w in cands:
-                got = ZERO
-                eligible = bool(w.placement_compatible and w.constraints_ok)
-                if eligible:
-                    got = min(pool["workload_left"][w.workload_id], take - moved)
-                    pool["workload_left"][w.workload_id] -= got
-                moved += got
-                allocations.append({"workload_id": w.workload_id, "allocated_qty": got, "eligible": eligible})
-            take = moved
-        avoided = take * od_rate
-        transfer = pool["transfer_cost_left"] if take > 0 else ZERO
-        costs = take * ev.switching_cost_per_unit + transfer  # type: ignore[operator]
-        if costs >= avoided and take > 0:
-            row["reasons"].append("switching and transfer costs exceed avoided on-demand charges; not moved")
-            for a in allocations:  # give the workloads back
-                pool["workload_left"][a["workload_id"]] += a["allocated_qty"]
-                a["allocated_qty"] = ZERO
-            take, avoided, costs = ZERO, ZERO, ZERO
-        else:
-            pool["transfer_cost_left"] = ZERO if take > 0 else pool["transfer_cost_left"]
-        if pool["timing"] is not None:
-            pool["timing"] -= min(take, pool["timing"])
-        pool["compatible"] -= take
-        pool["hardware"] -= take
-        row.update(
-            {
-                "evidence_supported_qty": take,
-                "evidence_supported_avoidable": usd(avoided - costs),
-                "avoided_on_demand_charges": usd(avoided),
-                "incremental_costs": usd(costs),
-                "remaining_on_demand_qty": od_qty - take,
-                "remaining_paid_idle_qty": (c["paid_idle_qty"] or ZERO) - take,
-                "allocations": allocations,
-                "status": "evidence_supported",
-                "evidence_refs": list(ev.evidence_refs),
-            }
-        )
-        total_avoided_gross += avoided
-        total_costs += costs
-        rows.append(row)
-
-    supported_total = None if any_unknown else usd(total_avoided_gross - total_costs)
-    modeled_bill = None if any_unknown else usd(billed_total - total_avoided_gross + total_costs)
+        savings += move.avoided - move.costs
+    if savings > commitment_report["total_overlap_ceiling_value"]:
+        raise ValueError("savings exceed the theoretical ceiling")
+    if savings > max(ZERO, usd(billed_total)):
+        raise ValueError("savings exceed invoice net spend, reconcile adjustments before modeling moves")
     return {
         "rows": rows,
         "total_paid_idle_value": commitment_report["total_paid_idle_value"],
         "total_theoretical_ceiling": commitment_report["total_overlap_ceiling_value"],
-        "total_evidence_supported_avoidable": supported_total,
+        "total_evidence_supported_avoidable": None if any_unknown else savings,
         "status": "unknown" if any_unknown else "evidence_supported",
         "billed_total": usd(billed_total),
-        "modeled_bill_after_moves": modeled_bill,
+        "modeled_bill_after_moves": None if any_unknown else usd(billed_total - savings),
         "rule": "paid idle value is sunk and is never added to avoidable spend",
     }
