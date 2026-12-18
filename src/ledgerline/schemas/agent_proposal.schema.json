@@ -21,6 +21,14 @@
     "status",
     "evidence_class"
   ],
+  "if": {"properties": {"pnl_impact_usd": {"type": "null"}}},
+  "then": {
+    "properties": {
+      "agent_name": {"const": "VarianceDetectiveAgent"},
+      "action_type": {"const": "update_forecast_parameter"},
+      "requires_human_approval": {"const": true}
+    }
+  },
   "properties": {
     "proposal_id": {
       "type": "string",
@@ -56,7 +64,8 @@
       "minimum": 1
     },
     "pnl_impact_usd": {
-      "type": "number"
+      "description": "Unknown (null) only for a human-gated forecast review without a calibrated counterfactual.",
+      "type": ["number", "null"]
     },
     "recovered_gpu_hours": {
       "type": "number",

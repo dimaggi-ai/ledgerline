@@ -146,19 +146,19 @@ def _decision_summary(r: dict[str, Any]) -> list[dict[str, str]]:
             "question": "Which dollars can we explain? (Case A)",
             "answer": (
                 f"${a['reconciliation']['net_billed']:,} billed and reconciled to the printed total. "
-                f"Paid idle commitments: ${a['commitments']['total_paid_idle_value']:,} (sunk). "
+                f"Paid idle commitments: {_money(a['commitments']['total_paid_idle_value'])} (sunk). "
                 f"Same-SKU same-region on-demand that idle capacity could at most absorb: "
-                f"${a['commitments']['total_overlap_ceiling_value']:,} (us-east only; commitments are regional)."
+                f"{_money(a['commitments']['total_overlap_ceiling_value'])} (us-east only; commitments are regional)."
             ),
             "changes_if": "a commitment were transferable across regions, which this contract does not allow",
         },
         {
             "question": "Which workloads could actually move? (Case A)",
             "answer": (
-                f"From monthly totals alone: unknown (ceiling ${mo['total_theoretical_ceiling']:,}). "
-                f"With matching intervals and compatible capacity: ${mi['total_evidence_supported_avoidable']:,} "
-                f"avoidable, modeled bill ${mi['modeled_bill_after_moves']:,}. "
-                f"With zero overlap and no rescheduling: ${zo['total_evidence_supported_avoidable']:,}."
+                f"From monthly totals alone: unknown (ceiling {_money(mo['total_theoretical_ceiling'])}). "
+                f"With matching intervals and compatible capacity: {_money(mi['total_evidence_supported_avoidable'])} "
+                f"avoidable, modeled bill {_money(mi['modeled_bill_after_moves'])}. "
+                f"With zero overlap and no rescheduling: {_money(zo['total_evidence_supported_avoidable'])}."
             ),
             "changes_if": "interval telemetry and placement evidence arrive; see required_telemetry in the report",
         },
@@ -181,8 +181,8 @@ def _decision_summary(r: dict[str, Any]) -> list[dict[str, str]]:
             "answer": (
                 f"Monthly totals only: {a['planning']['monthly_only']['recommendation']}. "
                 f"With interval and placement evidence: {a['planning']['matched_intervals']['recommendation']}. "
-                f"East effective committed rate {east['effective_rate_per_used_unit']:.2f}/used GPU-hour, "
-                f"break-even utilisation {east['break_even_utilization']:.0%}."
+                f"East effective committed rate {_display(east['effective_rate_per_used_unit'], '.2f')}/used GPU-hour, "
+                f"break-even utilisation {_display(east['break_even_utilization'], '.0%')}."
             ),
             "changes_if": "; ".join(a["planning"]["monthly_only"]["what_would_change_it"]),
         },
@@ -194,6 +194,8 @@ def _case_b_answer(b: dict[str, Any]) -> str:
     committed_change = eff["commitment_volume"] + eff["commitment_rate"]
     source = "all of it from on-demand charges" if committed_change == 0 else (
         f"${committed_change:,} of it from committed purchases")
+    if any(row["effects"]["unexplained"] for row in b["accelerator_decomposition"]):
+        source = "with outstanding unexplained changes"
     by_region = ", ".join(
         f"{d['region']} ${d['change']:,}" for d in b["accelerator_decomposition"] if d["change"] != 0
     )
@@ -242,6 +244,10 @@ def _trace(r: dict[str, Any]) -> list[dict[str, Any]]:
     ]
 
 
+def _display(value: Any, spec: str) -> str:
+    return "unknown" if value is None else format(value, spec)
+
+
 def _money(v: Any) -> str:
     if v is None:
         return "unknown"
@@ -266,7 +272,7 @@ def render_memo(r: dict[str, Any]) -> str:
               "| Region | SKU | Utilisation | Paid idle | Effective $/used h | Break-even | Overlap ceiling |",
               "|---|---|---:|---:|---:|---:|---:|"]
     for c in a["commitments"]["commitments"]:
-        util = "n/a" if c["utilization"] is None else f"{c['utilization']:.0%}"
+        util = _display(c["utilization"], ".0%")
         be = "n/a (no on-demand rate)" if c["break_even_utilization"] is None else f"{c['break_even_utilization']:.0%}"
         eff = "n/a" if c["effective_rate_per_used_unit"] is None else f"${c['effective_rate_per_used_unit']:.2f}"
         lines.append(f"| {c['region']} | {c['sku']} | {util} | {_money(c['paid_idle_value'])} | {eff} | {be} | "
@@ -281,10 +287,10 @@ def render_memo(r: dict[str, Any]) -> str:
               "|---|---:|---:|---:|---:|---:|"]
     for p in b["periods"]:
         lines.append(f"| {p['period']} | {_money(p['underlying_spend'])} | {_money(p['net_billed'])} | "
-                     f"{_money(p['accelerator_spend'])} | {_money(p['supporting_spend'])} | {p['recorded_gpu_hours']:,} |")
+                     f"{_money(p['accelerator_spend'])} | {_money(p['supporting_spend'])} | {_display(p['recorded_gpu_hours'], ',')} |")
     lines += ["", f"Q1 underlying {_money(b['total_underlying_spend'])}; net billed {_money(b['total_net_billed'])}. "
-              f"Recorded GPU-hours {b['recorded_gpu_hours_change_pct']:+.2%}, accelerator cost "
-              f"{b['accelerator_cost_change_pct']:+.2%}, supporting cost {b['supporting_cost_change_pct']:+.2%}.", "",
+              f"Recorded GPU-hours {_display(b['recorded_gpu_hours_change_pct'], '+.2%')}, accelerator cost "
+              f"{_display(b['accelerator_cost_change_pct'], '+.2%')}, supporting cost {_display(b['supporting_cost_change_pct'], '+.2%')}.", "",
               "| SKU | Region | Change | Consumption | Purchasing mix | Rates | Unexplained |", "|---|---|---:|---:|---:|---:|---:|"]
     for d in b["accelerator_decomposition"]:
         e = d["effects"]
