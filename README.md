@@ -49,6 +49,16 @@ PYTHONPATH=src python3 -m ledgerline.cli export-web-data --out web/data/ledgerli
 open web/index.html
 ```
 
+## Billing Reconciliation & Commitment Decisions (`SIMULATED`)
+
+`ledgerline billing-decision` reconciles synthetic invoices, explains spend changes, tests which on-demand work could move onto idle commitments, and recommends hold, buy, reduce at renewal or defer, with a schema-validated JSON report and a Markdown memo. Paid idle value, the theoretical overlap ceiling and evidence-supported avoidable spend are reported separately. See [docs/billing/README.md](docs/billing/README.md) and the [audit and gap matrix](docs/billing/GAP_MATRIX.md).
+
+```bash
+PYTHONPATH=src python3 -m ledgerline.cli billing-decision --out-dir reports/billing
+```
+
+The Forecast-Error Attribution Tree now keeps an explicit `unexplained_residual`: roadmap demand shift holds only evidenced dollars.
+
 ## Repository Layout
 
 - `src/ledgerline/` — Modular Python/NumPy/SQL core engine + JSON Schemas (`schemas/`) + ANSI SQL analytical views (`sql/views.sql`)

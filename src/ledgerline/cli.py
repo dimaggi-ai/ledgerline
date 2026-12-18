@@ -7,6 +7,7 @@ Subcommands:
   - export-sql --out <path.db>
   - export-web-data --out web/data/ledgerline_bundle.json
   - verify-invariants
+  - billing-decision [--out-dir reports/billing] [--no-simulation]
 """
 
 from __future__ import annotations
@@ -175,6 +176,23 @@ def _cmd_chaos(args: argparse.Namespace) -> int:
     return 0 if report["all_passed"] else 1
 
 
+def _cmd_billing_decision(args: argparse.Namespace) -> int:
+    from ledgerline.billing.report import build_report, render_memo
+
+    report = build_report(include_simulation=not args.no_simulation)
+    out_dir = pathlib.Path(args.out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    json_path = out_dir / "billing_decision_report.json"
+    memo_path = out_dir / "billing_decision_memo.md"
+    json_path.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n")
+    memo_path.write_text(render_memo(report))
+    print(f"Billing decision report [SIMULATED, schema-validated]: {json_path}")
+    print(f"Decision memo: {memo_path}")
+    for item in report["decision_summary"]:
+        print(f"- {item['question']} {item['answer']}")
+    return 0
+
+
 def _cmd_verify_invariants(args: argparse.Namespace) -> int:
     # 1. Baseline 104-week run + deterministic replay identity
     base_a = run_simulation(horizon_weeks=104, shocks=[], strategy="balanced", seed=42)
@@ -252,6 +270,14 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_ver = sub.add_parser("verify-invariants", help="Verify all mathematical, SQL, lineage, and audit invariants")
     p_ver.set_defaults(func=_cmd_verify_invariants)
+
+    p_bill = sub.add_parser(
+        "billing-decision",
+        help="Reconcile synthetic invoices, test what can move and write a decision memo + validated JSON",
+    )
+    p_bill.add_argument("--out-dir", default="reports/billing")
+    p_bill.add_argument("--no-simulation", action="store_true", help="Skip the 104-week simulation attribution row")
+    p_bill.set_defaults(func=_cmd_billing_decision)
 
     p_tco = sub.add_parser("tco", help="Run transparent data center rack/power/IT-load TCO, P&L, financing & k-model alignment")
     p_tco.add_argument("--goodput", type=float, default=0.6815)

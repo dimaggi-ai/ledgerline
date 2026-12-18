@@ -1,0 +1,655 @@
+"""Invoice ingestion, normalisation and pre-analysis hygiene.
+
+Raw rows are never mutated. Each row becomes an immutable :class:`InvoiceLine`
+plus a separate :class:`LineStatus` that says whether it is included and why.
+Hygiene rules enforced here:
+
+* a configurable header-alias map turns provider column names into canonical fields;
+* the batch declares its row grain, and joins across different grains are refused;
+* exact duplicates are excluded, near duplicates are flagged as ambiguous;
+* a credit represented twice is excluded once, with the reason recorded;
+* quantities in different units are never added (no implicit GB/TB conversion);
+* internal quota credits are refused: they belong to the allocation ledger, not the bill;
+* partial billing windows and mid-period turn-ups block naive annualisation.
+"""
+
+from __future__ import annotations
+
+import calendar
+import csv
+import datetime as dt
+import io
+import re
+from dataclasses import dataclass, field, replace
+from decimal import Decimal
+from typing import Any, Iterable, Mapping, Sequence
+
+from ledgerline.billing.money import ZERO, MoneyParseError, dec, opt_dec, usd
+
+EVIDENCE_CLASS = "SIMULATED"
+
+SERVICES = ("accelerator", "cpu", "storage", "egress", "managed_service", "adjustment")
+PRICING_MODELS = ("committed", "on_demand", "spot", "none")
+LINE_TYPES = ("charge", "adjustment")
+ADJUSTMENT_KINDS = (
+    "provider_one_off_credit",
+    "provider_recurring_discount",
+    "provider_one_off_charge",
+)
+INTERNAL_CREDIT_KINDS = ("internal_quota_credit", "internal_burst_credit")
+
+CANONICAL_FIELDS = (
+    "source_id",
+    "invoice_id",
+    "period_start",
+    "period_end",
+    "currency",
+    "service",
+    "region",
+    "sku",
+    "pricing_model",
+    "term",
+    "purchased_qty",
+    "used_qty",
+    "quantity_unit",
+    "unit_rate",
+    "gross_cost",
+    "credit",
+    "net_cost",
+    "line_type",
+    "adjustment_kind",
+    "adjustment_ref",
+)
+
+DEFAULT_HEADER_ALIASES: dict[str, tuple[str, ...]] = {
+    "source_id": ("source_id", "line_item_id", "lineitem/lineitemid", "line_id", "row_id"),
+    "invoice_id": ("invoice_id", "invoice", "invoice_number", "bill_id", "billing_document"),
+    "period_start": ("period_start", "usage_start", "usage_start_time", "start_time", "lineitem/usagestartdate", "from"),
+    "period_end": ("period_end", "usage_end", "usage_end_time", "end_time", "lineitem/usageenddate", "to"),
+    "currency": ("currency", "currency_code", "cost_currency"),
+    "service": ("service", "service_category", "resource_class", "category"),
+    "region": ("region", "location", "location_region", "product/region"),
+    "sku": ("sku", "sku_id", "sku_description", "product_sku", "instance_type"),
+    "pricing_model": ("pricing_model", "purchase_option", "commitment_type", "pricing_term", "pricing"),
+    "term": ("term", "commitment_term", "contract_term"),
+    "purchased_qty": ("purchased_qty", "committed_qty", "commitment_quantity", "reserved_qty", "purchased_units"),
+    "used_qty": ("used_qty", "usage_amount", "usage_quantity", "consumed_qty", "usage"),
+    "quantity_unit": ("quantity_unit", "usage_unit", "unit", "pricing_unit"),
+    "unit_rate": ("unit_rate", "rate", "unit_price", "effective_rate"),
+    "gross_cost": ("gross_cost", "cost", "charge", "amount", "unblended_cost", "list_cost"),
+    "credit": ("credit", "credits", "credit_amount"),
+    "net_cost": ("net_cost", "net", "net_amount"),
+    "line_type": ("line_type", "charge_type", "lineitem/lineitemtype", "record_type"),
+    "adjustment_kind": ("adjustment_kind", "credit_type", "adjustment_type"),
+    "adjustment_ref": ("adjustment_ref", "credit_id", "credit_ref", "promotion_id"),
+}
+
+UNIT_ALIASES: dict[str, tuple[str, ...]] = {
+    "gpu_hour": ("gpu_hour", "gpu-hour", "gpu-hours", "gpu hour", "gpu hours", "gpu_hours", "gpu-h", "gpuh"),
+    "vcpu_hour": ("vcpu_hour", "vcpu-hour", "vcpu-hours", "vcpu hours", "vcpu_hours", "core-hour", "core_hour"),
+    "gb_month": ("gb_month", "gb-month", "gb-months", "gb-mo", "gib-month", "gb month"),
+    "gb": ("gb", "gigabyte", "gigabytes", "gib"),
+    "tb": ("tb", "terabyte", "terabytes", "tib"),
+    "usd": ("usd", "flat", "$"),
+    "request": ("request", "requests", "api_call", "api_calls"),
+    "session_hour": ("session_hour", "session-hour", "sandbox_hour", "sandbox-hour"),
+}
+
+SERVICE_UNITS: dict[str, frozenset[str]] = {
+    "accelerator": frozenset({"gpu_hour"}),
+    "cpu": frozenset({"vcpu_hour"}),
+    "storage": frozenset({"gb_month"}),
+    "egress": frozenset({"gb", "tb"}),
+    "managed_service": frozenset({"usd", "request", "session_hour"}),
+    "adjustment": frozenset({"usd"}),
+}
+
+DEFAULT_GRAIN = ("invoice_id", "period_start", "period_end", "region", "sku", "pricing_model", "term")
+
+
+class InvoiceError(ValueError):
+    """Base class for refused billing input."""
+
+
+class HeaderAliasError(InvoiceError):
+    pass
+
+
+class UnitMismatchError(InvoiceError):
+    pass
+
+
+class GrainMismatchError(InvoiceError):
+    pass
+
+
+class CurrencyMismatchError(InvoiceError):
+    pass
+
+
+class InternalCreditError(InvoiceError):
+    pass
+
+
+class AnnualizationBlocked(InvoiceError):
+    pass
+
+
+def _norm_header(name: str) -> str:
+    return re.sub(r"[^a-z0-9/]+", "_", name.strip().lower()).strip("_")
+
+
+def _norm_token(value: str) -> str:
+    return re.sub(r"[\s]+", " ", value.strip().lower())
+
+
+def normalize_unit(raw: str | None) -> str | None:
+    if raw is None or not str(raw).strip():
+        return None
+    token = _norm_token(str(raw))
+    for canonical, aliases in UNIT_ALIASES.items():
+        if token == canonical or token in aliases:
+            return canonical
+    raise UnitMismatchError(f"Unknown quantity unit {raw!r}; add it to UNIT_ALIASES explicitly.")
+
+
+def build_header_map(
+    headers: Sequence[str], aliases: Mapping[str, Sequence[str]] | None = None
+) -> dict[str, str]:
+    """Map source headers to canonical fields. Two source columns for one field is an error."""
+    alias_map = {k: tuple(_norm_header(a) for a in v) for k, v in (aliases or DEFAULT_HEADER_ALIASES).items()}
+    mapping: dict[str, str] = {}
+    claimed: dict[str, str] = {}
+    for header in headers:
+        key = _norm_header(header)
+        for canonical, names in alias_map.items():
+            if key == canonical or key in names:
+                if canonical in claimed:
+                    raise HeaderAliasError(
+                        f"Columns {claimed[canonical]!r} and {header!r} both map to {canonical!r}."
+                    )
+                claimed[canonical] = header
+                mapping[header] = canonical
+                break
+    return mapping
+
+
+@dataclass(frozen=True)
+class SkuSpec:
+    """Catalog entry: the billing SKU's service, unit and hardware profile."""
+
+    sku: str
+    service: str
+    unit: str
+    hardware_profile: str | None = None
+    on_demand_list_rate: Decimal | None = None
+
+
+@dataclass(frozen=True)
+class InvoiceLine:
+    row_index: int
+    source_id: str
+    invoice_id: str
+    period_start: dt.date
+    period_end: dt.date
+    currency: str
+    service: str
+    region: str
+    sku: str
+    pricing_model: str
+    term: str
+    purchased_qty: Decimal | None
+    used_qty: Decimal | None
+    quantity_unit: str | None
+    unit_rate: Decimal | None
+    gross_cost: Decimal
+    credit: Decimal
+    net_cost: Decimal
+    line_type: str
+    adjustment_kind: str | None
+    adjustment_ref: str | None
+    raw: Mapping[str, str] = field(default_factory=dict, compare=False, hash=False)
+
+    @property
+    def billed_qty(self) -> Decimal | None:
+        """Units charged: the purchased block for commitments, the used amount otherwise."""
+        if self.pricing_model == "committed":
+            return self.purchased_qty
+        return self.used_qty
+
+    def grain_key(self, grain: Sequence[str]) -> tuple[Any, ...]:
+        return tuple(getattr(self, g) for g in grain)
+
+    def content_key(self) -> tuple[Any, ...]:
+        return tuple(getattr(self, f) for f in CANONICAL_FIELDS if f != "source_id")
+
+
+@dataclass(frozen=True)
+class LineStatus:
+    include: bool
+    reasons: tuple[str, ...] = ()
+    flags: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class InvoiceBatch:
+    """One invoice (or export) with declared grain, window and per-line status."""
+
+    invoice_id: str
+    provider: str
+    currency: str
+    billing_period_start: dt.date
+    billing_period_end: dt.date
+    printed_total: Decimal | None
+    grain: tuple[str, ...]
+    lines: tuple[InvoiceLine, ...]
+    status: Mapping[int, LineStatus]
+    catalog: Mapping[str, SkuSpec]
+    window_flags: tuple[str, ...] = ()
+    evidence_class: str = EVIDENCE_CLASS
+
+    def included(self) -> list[InvoiceLine]:
+        return [ln for ln in self.lines if self.status[ln.row_index].include]
+
+    def excluded(self) -> list[tuple[InvoiceLine, LineStatus]]:
+        return [(ln, self.status[ln.row_index]) for ln in self.lines if not self.status[ln.row_index].include]
+
+    def flagged(self, flag: str) -> list[InvoiceLine]:
+        return [ln for ln in self.lines if flag in self.status[ln.row_index].flags]
+
+    @property
+    def is_partial_window(self) -> bool:
+        return "partial_billing_window" in self.window_flags
+
+
+def _parse_date(value: str, field_name: str) -> dt.date:
+    text = str(value).strip()
+    for fmt in ("%Y-%m-%d", "%Y-%m-%dT%H:%M:%SZ", "%Y-%m-%dT%H:%M:%S", "%Y/%m/%d", "%m/%d/%Y"):
+        try:
+            return dt.datetime.strptime(text, fmt).date()
+        except ValueError:
+            continue
+    raise InvoiceError(f"{field_name}: cannot parse date {value!r}")
+
+
+def _norm_pricing(raw: str | None, line_type: str) -> str:
+    if line_type == "adjustment":
+        return "none"
+    token = _norm_token(raw or "")
+    table = {
+        "committed": "committed", "commitment": "committed", "reserved": "committed", "fixed": "committed",
+        "cud": "committed", "savings plan": "committed", "take_or_pay": "committed", "fixed_take_or_pay": "committed",
+        "on_demand": "on_demand", "on-demand": "on_demand", "on demand": "on_demand", "ondemand": "on_demand",
+        "payg": "on_demand", "spot": "spot", "preemptible": "spot", "none": "none", "": "none",
+    }
+    if token not in table:
+        raise InvoiceError(f"Unknown pricing model {raw!r}.")
+    return table[token]
+
+
+def _norm_service(raw: str | None, sku_spec: SkuSpec | None, line_type: str) -> str:
+    if line_type == "adjustment":
+        return "adjustment"
+    if raw and raw.strip():
+        token = _norm_token(raw)
+        table = {
+            "accelerator": "accelerator", "accelerators": "accelerator", "gpu": "accelerator", "tpu": "accelerator",
+            "cpu": "cpu", "compute": "cpu", "host cpu": "cpu", "storage": "storage", "egress": "egress",
+            "network egress": "egress", "network": "egress", "managed service": "managed_service",
+            "managed_service": "managed_service", "managed services": "managed_service",
+        }
+        if token not in table:
+            raise InvoiceError(f"Unknown service {raw!r}.")
+        return table[token]
+    if sku_spec is not None:
+        return sku_spec.service
+    raise InvoiceError("Service is missing and the SKU is not in the catalog.")
+
+
+def normalize_rows(
+    rows: Sequence[Mapping[str, Any]],
+    *,
+    invoice_id: str,
+    provider: str,
+    billing_period_start: dt.date,
+    billing_period_end: dt.date,
+    printed_total: Any = None,
+    catalog: Mapping[str, SkuSpec] | None = None,
+    header_aliases: Mapping[str, Sequence[str]] | None = None,
+    grain: Sequence[str] = DEFAULT_GRAIN,
+    default_currency: str | None = None,
+) -> InvoiceBatch:
+    """Normalise provider rows and attach hygiene status. Raw values are kept on each line."""
+    catalog = dict(catalog or {})
+    if not rows:
+        raise InvoiceError("Invoice has no rows.")
+    for g in grain:
+        if g not in CANONICAL_FIELDS:
+            raise GrainMismatchError(f"Grain field {g!r} is not canonical.")
+    header_map = build_header_map(list(rows[0].keys()), header_aliases)
+    lines: list[InvoiceLine] = []
+    flags: dict[int, list[str]] = {}
+    for idx, raw in enumerate(rows):
+        canon: dict[str, Any] = {}
+        for src, value in raw.items():
+            if src in header_map:
+                canon[header_map[src]] = value if value is None else str(value)
+        row_flags: list[str] = []
+        line_type = _norm_token(canon.get("line_type") or "charge")
+        line_type = {"usage": "charge", "fee": "charge", "credit": "adjustment", "discount": "adjustment"}.get(
+            line_type, line_type
+        )
+        if line_type not in LINE_TYPES:
+            raise InvoiceError(f"row {idx}: unknown line type {canon.get('line_type')!r}")
+        adj_kind = (canon.get("adjustment_kind") or "").strip() or None
+        if adj_kind in INTERNAL_CREDIT_KINDS:
+            raise InternalCreditError(
+                f"row {idx}: {adj_kind} is an internal quota credit; record it in the allocation ledger, not the invoice."
+            )
+        if line_type == "adjustment" and adj_kind not in ADJUSTMENT_KINDS:
+            raise InvoiceError(f"row {idx}: adjustment needs adjustment_kind in {ADJUSTMENT_KINDS}.")
+        sku = (canon.get("sku") or ("ADJUSTMENT" if line_type == "adjustment" else "")).strip()
+        if not sku:
+            raise InvoiceError(f"row {idx}: SKU is missing.")
+        spec = catalog.get(sku)
+        service = _norm_service(canon.get("service"), spec, line_type)
+        pricing = _norm_pricing(canon.get("pricing_model"), line_type)
+        unit = normalize_unit(canon.get("quantity_unit"))
+        if line_type == "adjustment":
+            unit = unit or "usd"
+        purchased = opt_dec(canon.get("purchased_qty"), field=f"row {idx} purchased_qty")
+        used = opt_dec(canon.get("used_qty"), field=f"row {idx} used_qty")
+        unit_rate = opt_dec(canon.get("unit_rate"), field=f"row {idx} unit_rate")
+        if spec is None and line_type == "charge":
+            row_flags.append("unsupported_sku")
+        elif spec is not None and unit is not None and unit != spec.unit:
+            raise UnitMismatchError(f"row {idx}: SKU {sku} is billed in {spec.unit}, line says {unit}.")
+        if unit is not None and unit not in SERVICE_UNITS[service]:
+            raise UnitMismatchError(f"row {idx}: unit {unit} is not valid for service {service}.")
+        if unit is None and (purchased is not None or used is not None):
+            raise UnitMismatchError(f"row {idx}: quantity without a unit.")
+        gross = opt_dec(canon.get("gross_cost"), field=f"row {idx} gross_cost")
+        billed = purchased if pricing == "committed" else used
+        if gross is None:
+            if billed is None or unit_rate is None:
+                raise InvoiceError(f"row {idx}: gross cost is missing and cannot be derived.")
+            gross = billed * unit_rate
+            row_flags.append("gross_derived_from_rate")
+        elif billed is not None and unit_rate is not None and usd(billed * unit_rate) != usd(gross):
+            row_flags.append("rate_times_quantity_mismatch")
+        credit = opt_dec(canon.get("credit"), field=f"row {idx} credit") or ZERO
+        if credit > 0:
+            credit = -credit
+            row_flags.append("credit_sign_normalized")
+        net = opt_dec(canon.get("net_cost"), field=f"row {idx} net_cost")
+        if net is None:
+            net = gross + credit
+        elif usd(net) != usd(gross + credit):
+            row_flags.append("line_net_mismatch")
+        currency = (canon.get("currency") or default_currency or "").strip().upper()
+        if not currency:
+            raise CurrencyMismatchError(f"row {idx}: currency is missing.")
+        p_start = _parse_date(canon["period_start"], "period_start") if canon.get("period_start") else billing_period_start
+        p_end = _parse_date(canon["period_end"], "period_end") if canon.get("period_end") else billing_period_end
+        if p_end < p_start:
+            raise InvoiceError(f"row {idx}: period_end precedes period_start.")
+        lines.append(
+            InvoiceLine(
+                row_index=idx,
+                source_id=(canon.get("source_id") or f"row-{idx}").strip(),
+                invoice_id=(canon.get("invoice_id") or invoice_id).strip(),
+                period_start=p_start,
+                period_end=p_end,
+                currency=currency,
+                service=service,
+                region=(canon.get("region") or "global").strip(),
+                sku=sku,
+                pricing_model=pricing,
+                term=(canon.get("term") or "").strip(),
+                purchased_qty=purchased,
+                used_qty=used,
+                quantity_unit=unit,
+                unit_rate=unit_rate,
+                gross_cost=gross,
+                credit=credit,
+                net_cost=net,
+                line_type=line_type,
+                adjustment_kind=adj_kind,
+                adjustment_ref=(canon.get("adjustment_ref") or "").strip() or None,
+                raw=dict(raw),
+            )
+        )
+        flags[idx] = row_flags
+
+    currencies = {ln.currency for ln in lines}
+    if len(currencies) != 1:
+        raise CurrencyMismatchError(f"Mixed currencies {sorted(currencies)}; convert explicitly before analysis.")
+
+    status = _hygiene(lines, flags, tuple(grain))
+    window_flags = _window_flags(lines, billing_period_start, billing_period_end)
+    return InvoiceBatch(
+        invoice_id=invoice_id,
+        provider=provider,
+        currency=currencies.pop(),
+        billing_period_start=billing_period_start,
+        billing_period_end=billing_period_end,
+        printed_total=opt_dec(printed_total, field="printed_total"),
+        grain=tuple(grain),
+        lines=tuple(lines),
+        status=status,
+        catalog=catalog,
+        window_flags=window_flags,
+    )
+
+
+def _hygiene(lines: Sequence[InvoiceLine], flags: dict[int, list[str]], grain: tuple[str, ...]) -> dict[int, LineStatus]:
+    include = {ln.row_index: True for ln in lines}
+    reasons: dict[int, list[str]] = {ln.row_index: [] for ln in lines}
+
+    seen_exact: dict[tuple[Any, ...], int] = {}
+    seen_grain: dict[tuple[Any, ...], int] = {}
+    for ln in lines:
+        exact = (ln.source_id,) + ln.content_key()
+        if exact in seen_exact:
+            include[ln.row_index] = False
+            reasons[ln.row_index].append(f"exact_duplicate_of_row_{seen_exact[exact]}")
+            continue
+        seen_exact[exact] = ln.row_index
+        if ln.line_type != "charge":
+            continue
+        gkey = ln.grain_key(grain)
+        if gkey in seen_grain:
+            first = seen_grain[gkey]
+            other = next(o for o in lines if o.row_index == first)
+            if usd(other.gross_cost) == usd(ln.gross_cost):
+                flags[ln.row_index].append(f"ambiguous_duplicate_of_row_{first}")
+            else:
+                flags[ln.row_index].append(f"same_grain_as_row_{first}")
+        else:
+            seen_grain[gkey] = ln.row_index
+
+    # A provider credit may appear both inside a charge line and as its own adjustment.
+    credit_refs: dict[str, int] = {}
+    for ln in lines:
+        if not include[ln.row_index] or ln.adjustment_ref is None:
+            continue
+        carries_credit = ln.line_type == "adjustment" or ln.credit != 0
+        if not carries_credit:
+            continue
+        if ln.adjustment_ref in credit_refs:
+            include[ln.row_index] = False
+            reasons[ln.row_index].append(
+                f"credit_{ln.adjustment_ref}_already_represented_in_row_{credit_refs[ln.adjustment_ref]}"
+            )
+        else:
+            credit_refs[ln.adjustment_ref] = ln.row_index
+
+    return {
+        ln.row_index: LineStatus(
+            include=include[ln.row_index],
+            reasons=tuple(reasons[ln.row_index]),
+            flags=tuple(flags.get(ln.row_index, ())),
+        )
+        for ln in lines
+    }
+
+
+def _month_bounds(day: dt.date) -> tuple[dt.date, dt.date]:
+    last = calendar.monthrange(day.year, day.month)[1]
+    return day.replace(day=1), day.replace(day=last)
+
+
+def _window_flags(lines: Sequence[InvoiceLine], start: dt.date, end: dt.date) -> tuple[str, ...]:
+    out: list[str] = []
+    m_start, m_end = _month_bounds(start)
+    if (start, end) != (m_start, m_end):
+        out.append("partial_billing_window")
+    for ln in lines:
+        if ln.line_type == "charge" and (ln.period_start > start or ln.period_end < end):
+            out.append("line_coverage_shorter_than_window")
+            break
+    return tuple(out)
+
+
+def read_csv_text(text: str) -> list[dict[str, str]]:
+    return [dict(r) for r in csv.DictReader(io.StringIO(text))]
+
+
+def sum_quantity(lines: Iterable[InvoiceLine], attr: str = "used_qty") -> tuple[Decimal, str] | None:
+    """Sum a quantity across lines that share one unit. Mixed units raise."""
+    units: set[str] = set()
+    total = ZERO
+    any_value = False
+    for ln in lines:
+        value = getattr(ln, attr)
+        if value is None:
+            continue
+        if ln.quantity_unit is None:
+            raise UnitMismatchError(f"row {ln.row_index}: quantity without unit")
+        units.add(ln.quantity_unit)
+        total += value
+        any_value = True
+    if len(units) > 1:
+        raise UnitMismatchError(f"Refusing to add quantities in different units: {sorted(units)}.")
+    if not any_value:
+        return None
+    return total, units.pop()
+
+
+def require_same_grain(left: Sequence[str], right: Sequence[str]) -> None:
+    """Refuse a join between record sets declared at different grains."""
+    if tuple(left) != tuple(right):
+        raise GrainMismatchError(f"Grain mismatch: {tuple(left)} vs {tuple(right)}.")
+
+
+@dataclass(frozen=True)
+class DailyUsage:
+    day: dt.date
+    sku: str
+    region: str
+    used_qty: Decimal
+    unit: str
+
+
+def detect_turn_up(daily: Sequence[DailyUsage], start: dt.date, end: dt.date) -> list[dict[str, Any]]:
+    """Find SKU/region series that start late or step up mid-window (cluster turn-up)."""
+    series: dict[tuple[str, str], list[DailyUsage]] = {}
+    for d in daily:
+        series.setdefault((d.sku, d.region), []).append(d)
+    findings: list[dict[str, Any]] = []
+    for (sku, region), rows in sorted(series.items()):
+        units = {r.unit for r in rows}
+        if len(units) != 1:
+            raise UnitMismatchError(f"{sku}/{region}: daily usage in mixed units {sorted(units)}.")
+        rows = sorted(rows, key=lambda r: r.day)
+        by_day = {r.day: r.used_qty for r in rows}
+        days = [start + dt.timedelta(days=i) for i in range((end - start).days + 1)]
+        values = [by_day.get(d, ZERO) for d in days]
+        first_active = next((d for d, v in zip(days, values) if v > 0), None)
+        half = len(values) // 2
+        first_mean = sum(values[:half], ZERO) / max(half, 1)
+        last_mean = sum(values[half:], ZERO) / max(len(values) - half, 1)
+        late_start = first_active is not None and (first_active - start).days >= 2
+        step_up = first_mean > 0 and last_mean >= first_mean * Decimal("1.5")
+        if late_start or step_up or (first_mean == 0 and last_mean > 0):
+            findings.append(
+                {
+                    "sku": sku,
+                    "region": region,
+                    "first_active_day": first_active.isoformat() if first_active else None,
+                    "first_half_daily_mean": first_mean,
+                    "second_half_daily_mean": last_mean,
+                    "reason": "late_start" if late_start or first_mean == 0 else "mid_window_step_up",
+                }
+            )
+    return findings
+
+
+def annualize_run_rate(
+    batch: InvoiceBatch,
+    *,
+    daily_usage: Sequence[DailyUsage] = (),
+    allow_partial: bool = False,
+) -> dict[str, Any]:
+    """Annualise underlying spend only for a full, steady window unless explicitly overridden."""
+    blockers: list[str] = []
+    if batch.is_partial_window:
+        blockers.append("partial_billing_window")
+    if "line_coverage_shorter_than_window" in batch.window_flags:
+        blockers.append("line_coverage_shorter_than_window")
+    ramps = detect_turn_up(daily_usage, batch.billing_period_start, batch.billing_period_end) if daily_usage else []
+    if ramps:
+        blockers.append("mid_window_cluster_turn_up")
+    if blockers and not allow_partial:
+        raise AnnualizationBlocked(
+            f"Naive annualisation blocked: {blockers}. Supply a full steady window or pass allow_partial=True "
+            "to get a labelled, non-decision estimate."
+        )
+    days = (batch.billing_period_end - batch.billing_period_start).days + 1
+    charges = sum((ln.gross_cost for ln in batch.included() if ln.line_type == "charge"), ZERO)
+    annual = charges / days * 365
+    return {
+        "annualized_charges": usd(annual),
+        "window_days": days,
+        "blockers_overridden": blockers,
+        "label": "labelled_estimate_not_for_decisions" if blockers else "steady_full_window",
+        "turn_up_findings": ramps,
+    }
+
+
+def with_status(batch: InvoiceBatch, row_index: int, *, include: bool, reason: str) -> InvoiceBatch:
+    """Return a new batch with one line's include flag changed (raw data untouched)."""
+    if row_index not in batch.status:
+        raise InvoiceError(f"No row {row_index}.")
+    old = batch.status[row_index]
+    status = dict(batch.status)
+    status[row_index] = replace(old, include=include, reasons=old.reasons + (reason,))
+    return replace(batch, status=status)
+
+
+__all__ = [
+    "AnnualizationBlocked",
+    "CurrencyMismatchError",
+    "DEFAULT_GRAIN",
+    "DEFAULT_HEADER_ALIASES",
+    "DailyUsage",
+    "GrainMismatchError",
+    "HeaderAliasError",
+    "InternalCreditError",
+    "InvoiceBatch",
+    "InvoiceError",
+    "InvoiceLine",
+    "LineStatus",
+    "MoneyParseError",
+    "SkuSpec",
+    "UnitMismatchError",
+    "annualize_run_rate",
+    "build_header_map",
+    "detect_turn_up",
+    "normalize_rows",
+    "normalize_unit",
+    "read_csv_text",
+    "require_same_grain",
+    "sum_quantity",
+    "with_status",
+]

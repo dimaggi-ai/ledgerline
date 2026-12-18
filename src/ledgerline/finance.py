@@ -85,7 +85,11 @@ ATTRIBUTION_CAUSES: tuple[str, ...] = (
     "unrecorded_side_trade",
     "checkpoint_retention_expansion",
     "roadmap_demand_shift",
+    "unexplained_residual",
 )
+
+# Causes a caller may supply as evidence. The residual is always derived.
+EVIDENCED_ATTRIBUTION_CAUSES: tuple[str, ...] = ATTRIBUTION_CAUSES[:-1]
 
 CAUSE_DESCRIPTIONS: dict[str, str] = {
     "vendor_delivery_slip": "Physical power/cooling/fabric delivery slippage forcing spot backfill or delayed ramp.",
@@ -93,7 +97,8 @@ CAUSE_DESCRIPTIONS: dict[str, str] = {
     "sandbox_cpu_bloat": "Nonlinear host CPU and per-session agentic sandbox growth above linear GPU scaling.",
     "unrecorded_side_trade": "Informal quota sharing / hoarding outside ledger causing misallocated burst spend.",
     "checkpoint_retention_expansion": "Tier-1 checkpoint write bursts and compounding Tier-2 durable retention expansion.",
-    "roadmap_demand_shift": "True roadmap workload demand shift (training, inference, evals, or release pauses).",
+    "roadmap_demand_shift": "Evidenced roadmap workload demand shift (training, inference, evals, or release pauses).",
+    "unexplained_residual": "Variance not supported by any evidenced cause. Never relabelled as roadmap demand.",
 }
 
 
@@ -178,12 +183,14 @@ class AttributionNode:
 
 @dataclass(frozen=True)
 class ErrorAttributionTree:
-    """Zero-sum decomposition of total dollar variance across six root causes."""
+    """Zero-sum decomposition of total dollar variance: evidenced causes plus an explicit residual."""
 
     total_variance_usd: float
     nodes: list[AttributionNode]
     reconciliation_error_usd: float
     evidence_class: str = "SIMULATED"
+    explained_usd: float = 0.0
+    unexplained_residual_usd: float = 0.0
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -396,20 +403,32 @@ def build_error_attribution_tree(
     total_variance_usd: float,
     driver_components: Mapping[str, float],
 ) -> ErrorAttributionTree:
-    """Decompose total dollar variance into six root causes with exact zero-sum reconciliation."""
+    """Decompose total dollar variance into evidenced causes plus an explicit residual.
+
+    Supported causes, including ``roadmap_demand_shift``, keep exactly the dollars the
+    caller evidences. Whatever they do not explain goes to ``unexplained_residual``, so
+    ``sum(nodes) == total_variance_usd`` holds exactly in cents without relabelling
+    unexplained dollars as roadmap demand.
+    """
     if not math.isfinite(total_variance_usd):
         raise ValueError(f"total_variance_usd must be finite (got {total_variance_usd}).")
+    unknown = sorted(set(driver_components) - set(EVIDENCED_ATTRIBUTION_CAUSES))
+    if unknown:
+        raise AttributionError(
+            f"Unknown or derived attribution cause(s) {unknown}; the residual cannot be supplied."
+        )
 
     values: dict[str, float] = {}
-    for cause in ATTRIBUTION_CAUSES:
+    for cause in EVIDENCED_ATTRIBUTION_CAUSES:
         val = float(driver_components.get(cause, 0.0))
         if not math.isfinite(val):
             raise ValueError(f"Driver component '{cause}' must be finite (got {val}).")
         values[cause] = round(val, 2)
 
-    # Absorb any residual variance into roadmap_demand_shift so sum(nodes) == total_variance_usd exactly
-    subtotal_without_roadmap = sum(v for k, v in values.items() if k != "roadmap_demand_shift")
-    values["roadmap_demand_shift"] = round(total_variance_usd - subtotal_without_roadmap, 2)
+    # Exact cent arithmetic for the balancing residual.
+    total_cents = round(total_variance_usd * 100)
+    explained_cents = sum(round(v * 100) for v in values.values())
+    values["unexplained_residual"] = (total_cents - explained_cents) / 100
 
     denom = abs(total_variance_usd) if abs(total_variance_usd) > 1e-9 else 1.0
     nodes: list[AttributionNode] = []
@@ -425,11 +444,13 @@ def build_error_attribution_tree(
             )
         )
 
-    reconciled_sum = sum(n.variance_usd for n in nodes)
-    reconciliation_error = round(abs(total_variance_usd - reconciled_sum), 8)
+    reconciled_cents = sum(round(n.variance_usd * 100) for n in nodes)
+    reconciliation_error = abs(total_cents - reconciled_cents) / 100
     return ErrorAttributionTree(
-        total_variance_usd=round(total_variance_usd, 2),
+        total_variance_usd=total_cents / 100,
         nodes=nodes,
         reconciliation_error_usd=reconciliation_error,
         evidence_class="SIMULATED",
+        explained_usd=explained_cents / 100,
+        unexplained_residual_usd=values["unexplained_residual"],
     )
