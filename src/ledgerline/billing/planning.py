@@ -302,6 +302,8 @@ def _unverified_reuse(
         status = row.get("status")
         ceiling = _reuse_bound(row.get("theoretical_ceiling_qty"))
         supported = _reuse_bound(row.get("evidence_supported_qty"))
+        if (status == "nothing_to_move") != (ceiling == ZERO):
+            raise ValueError(f"zero ceiling and nothing_to_move must agree for {key}")
         if status == "unknown":
             if supported is not None:
                 raise ValueError(f"unknown movement cannot claim supported hours for {key}")
@@ -309,8 +311,6 @@ def _unverified_reuse(
         elif status in ("evidence_supported", "nothing_to_move"):
             if ceiling is None or supported is None or supported > ceiling:
                 raise ValueError(f"movement must be bounded by a known ceiling for {key}")
-            if status == "nothing_to_move" and ceiling != ZERO:
-                raise ValueError(f"nothing_to_move requires a zero ceiling for {key}")
         else:
             raise ValueError(f"invalid movement status for {key}")
     if movability is not None and movability.get("status") != ("unknown" if unknown else "evidence_supported"):
@@ -349,7 +349,10 @@ def plan_decision(
     assessments = _index_terms(movability, "rows")
     commitments = _index_terms(commitment_report, "commitments")
     unknown = _unverified_reuse(movability, assessments, commitments)
-    reuse_status = movability["status"] if movability is not None else "not_assessed"
+    # The supplied rows can be complete in isolation yet omit a commitment with possible reuse.
+    reuse_status = "not_assessed"
+    if movability is not None:
+        reuse_status = "unknown" if unknown else "evidence_supported"
     bounds = [v for k, v in unknown.items() if offer and k[:2] == (offer.sku, offer.region)]
     reuse_unknown_qty = None if None in bounds else sum(bounds, ZERO)
 

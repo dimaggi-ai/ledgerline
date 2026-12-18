@@ -139,6 +139,40 @@ class PurchaseControls(unittest.TestCase):
         self.assertEqual(_plan(movability=absent, commitment_report=metrics)["recommendation"], DEFER)
         self.assertEqual(_plan(movability=supported, commitment_report=metrics)["recommendation"], "buy")
 
+    def test_zero_ceiling_has_one_consistent_state_for_purchase_and_renewal(self):
+        metrics = commitment_metrics(_batch([_block(qty=1000), _row(2, used="0")]))
+        assessment = assess_movability(metrics, billed_total=D(1000))
+        row, = assessment["rows"]
+        self.assertEqual(row["status"], "nothing_to_move")
+        for status, qty in (("unknown", None), ("evidence_supported", 0)):
+            malformed = dict(row, status=status, evidence_supported_qty=qty)
+            for report in (None, metrics):
+                with self.subTest(status=status, report=report is not None), self.assertRaises(ValueError):
+                    _plan(movability={"status": status, "rows": [malformed]}, commitment_report=report,
+                          renewals={KEY: True})
+        actual = _plan(movability=assessment, commitment_report=metrics, renewals={KEY: True})
+        self.assertEqual(actual["unverified_reuse_qty"], 0)
+        self.assertEqual(actual["reuse_status"], "evidence_supported")
+        self.assertEqual(actual["renewal_actions"][0]["action"], "reduce_at_renewal")
+
+    def test_missing_assessment_changes_effective_status_even_when_verdict_holds(self):
+        incomplete = {"rows": [], "status": "evidence_supported"}
+        for qty, expected_bound, expected_status, action in (
+            ("0", 0, "evidence_supported", "buy"), ("100", 100, "unknown", "buy"),
+            ("400", 400, "unknown", DEFER), ("", None, "unknown", DEFER),
+        ):
+            with self.subTest(usage=qty):
+                metrics = commitment_metrics(_batch([_block(qty=1000), _row(2, used=qty, cost=None if qty else "400")]))
+                result = _plan(movability=incomplete, commitment_report=metrics)
+                self.assertEqual(result["reuse_status"], expected_status)
+                self.assertEqual(result["unverified_reuse_qty"], expected_bound)
+                self.assertEqual(result["recommendation"], action)
+                self.assertEqual(_plan(commitment_report=metrics)["reuse_status"], "not_assessed")
+                if qty:
+                    recovered = _plan(movability=_move(metrics), commitment_report=metrics)
+                    self.assertEqual(recovered["reuse_status"], "evidence_supported")
+                    self.assertEqual(recovered["recommendation"], "buy")
+
     def test_no_pool_zero_and_unrelated_reuse_preserve_valid_decisions(self):
         self.assertEqual(_plan()["recommendation"], "buy")
         for batch in (_batch([_row(1)]), _batch([_block()]),
