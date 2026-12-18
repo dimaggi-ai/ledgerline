@@ -170,7 +170,8 @@ def commitment_metrics(
                 "committed_rate": None if c_rate is None else rate(c_rate),
                 "utilization": None if c_qty is None or used is None else ratio(used, c_qty),
                 "paid_idle_qty": idle,
-                "paid_idle_value": None if idle is None or c_rate is None else usd(idle * c_rate),
+                # Divide last so a repeating unit rate cannot move a half-cent below the rounding tie.
+                "paid_idle_value": None if idle is None or c_rate is None else usd(idle * cost / c_qty),
                 "reliability_reserve_qty": reserve,
                 "reusable_idle_qty": reusable_idle,
                 "effective_rate_per_used_unit": None if used is None else ratio(cost, used),

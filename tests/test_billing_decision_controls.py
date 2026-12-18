@@ -104,6 +104,14 @@ class PurchaseControls(unittest.TestCase):
 
 
 class MovementControls(unittest.TestCase):
+    def test_idle_share_rounds_after_applying_quantity_to_cost(self):
+        for used, expected in ((13, "0.01"), (14, "0.01"), (15, "0.00")):
+            with self.subTest(used=used):
+                batch = _batch([_row(1, pricing="committed", purchased="28", used=str(used), rate="", cost="0.01")])
+                row, = commitment_metrics(batch)["commitments"]
+                self.assertEqual(row["paid_idle_value"], D(expected))
+
+
     def test_billed_od_is_a_bound_even_if_only_one_rate_is_declared(self):
         bill = _batch([_block(), _row(2, used="1", rate="4"),
                        _row(3, used="99", rate="", cost="99")], printed="203")
