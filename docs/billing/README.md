@@ -31,7 +31,7 @@ PYTHONPATH=src python3 -m unittest discover -s tests
 | Explain | `billing/explain.py` | Change by service, region and SKU; accelerator change split exactly into commitment volume, commitment rate, consumption, purchasing mix, on-demand rate and unexplained. Supporting spend is linked to drivers only with evidence. |
 | Plan | `billing/planning.py` | Five pre-signature checks (shape, region and data policy, delivery alignment, supporting envelope, readiness via `commitments.readiness_slips`); buy-vs-on-demand economics per scenario; defer when unverified reuse would flip the verdict; reduce at renewal below break-even. |
 | Report | `billing/report.py`, `billing/schema.py` | Typed read-only entry point `build_report()`; dependency-free schema validation; trace from figures to rows and formulas. |
-| SQL | `sql/billing/{sqlite,duckdb,bigquery}.sql`, `billing/sql.py` | Reference views for cash reconciliation, commitment metrics and spend by service. SQLite parity is tested; DuckDB and BigQuery are unverified here. |
+| SQL | `sql/billing/{sqlite,duckdb,bigquery}.sql`, `billing/sql.py` | Reference views for cash reconciliation, commitment metrics and spend by service. Offline parity tests use SQLite and, when installed, DuckDB. The revised BigQuery views still need execution. |
 
 ## Synthetic cases
 
@@ -42,9 +42,14 @@ PYTHONPATH=src python3 -m unittest discover -s tests
 | C | A 1,000-hour block at $2 vs $4 on demand costs $800 more, breaks even, or saves $1,200 at 300, 500 or 800 remaining hours. A readiness slip past the SLA grace blocks the 800-hour purchase. |
 | Fixtures | Partial invoice with duplicates and a double-counted credit; monthly-vs-hourly trap where half the on-demand is burst above the cap; mid-month turn-up that blocks annualisation. |
 
+## SQL reserves and overlap
+
+Use `load_sqlite([batch], reserve_qty={(batch.invoice_id, sku, region): Decimal("50")})`. For direct SQL imports, supply one `billing_commitment_inputs` row per invoice, SKU and region with the reserve in the SKU's unit and optional common and catalog rates in cents per unit. If omitted, the reserve is zero and the rate comes from billed cost and usage.
+
+Terms in text order draw from one reserve and then one on-demand pool. Missing idle quantities stay NULL and consume neither. Absent or zero on-demand usage gives zero overlap. A present line with missing usage makes overlap unknown.
+
 ## Limits
 
 - Fixtures are synthetic. Real use needs provider exports mapped through the alias table and reviewed SKU catalog entries.
-- The SQL commitment view assumes one committed term per SKU and region; the Python model shares the on-demand pool across terms.
-- DuckDB and BigQuery views are not executed in this repository's tests.
+- Use the Decimal workflow for sub-cent amounts. The SQL loader rejects them and partial rate coverage in a committed pool. SQL stores whole-cent line amounts, but quantities and derived calculations use floating point. Verify rounding boundaries with Python.
 - No forecast family in the existing simulation maps to the fixture SKUs, so the forecast adapter is tested but not used in the examples. The mapping must always be declared by the caller.

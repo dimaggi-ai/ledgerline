@@ -7,6 +7,7 @@ import json
 import random
 import sqlite3
 import unittest
+from dataclasses import replace
 from decimal import Decimal as D
 
 from ledgerline.billing import examples as E
@@ -356,29 +357,105 @@ class PlanningChecks(unittest.TestCase):
         self.assertEqual(s["mapping"], "declared_by_caller")
 
 
+def _sql_invoices():
+    # Six synthetic invoices, including five West rows with no matching demand.
+    batches = [E.case_a_batch(), E.fixture_partial_batch(), E.fixture_trap_batch(),
+               *(batch for _, batch in E.case_b_batches())]
+
+    def block(i, used="0", purchased="100"):
+        return _row(i, pricing="committed", term=f"{i}y", purchased=purchased, used=used, rate="2")
+
+    listed = _batch([block(1)], invoice_id="catalog")
+    sku = replace(listed.catalog[E.H100], on_demand_list_rate=D("5"))
+    batches.extend([
+        replace(listed, catalog={E.H100: sku}),
+        _batch([block(1, purchased="50"), _row(2, used="100", rate="0.0029")],
+               invoice_id="half-cent"),
+        # Reverse input order. The missing second term spends neither reserve nor usage.
+        _batch([block(4), block(3), block(2, ""), block(1),
+                _row(5, used="90"), _row(6, used="10", pricing="spot", rate="2")], invoice_id="terms"),
+        _batch([block(1), _row(5, used="70"), _row(6, used="", cost="50")], invoice_id="unknown-od"),
+        _batch([block(1, purchased=""), block(2, "0", "0")], invoice_id="absent-od"),
+        _batch([block(1), _row(5, used="0")], invoice_id="zero-od"),
+        _batch([block(1, used="120"), block(2), _row(3)], invoice_id="excess-reserve"),
+    ])
+    reserves = {("terms", E.H100, "us-east"): D(120),
+                ("excess-reserve", E.H100, "us-east"): D(200)}
+    return batches, reserves
+
+
+def _assert_sql_parity(test, conn, batches, reserves):
+    from ledgerline.billing.explain import _comparison_amount
+
+    def cents(value):
+        return None if value is None else int(value * 100)
+
+    def number(value):
+        return None if value is None else float(value)
+
+    for batch in batches:
+        inv = batch.invoice_id
+        with test.subTest(invoice=inv):
+            cash = reconcile_cash(batch)
+            actual = conn.execute(
+                "SELECT net_billed_cents, unreconciled_residual_cents, recurring_comparison_cents "
+                "FROM v_billing_cash_reconciliation WHERE invoice_id = ?", (inv,)).fetchall()
+            test.assertEqual(actual, [(cents(cash["net_billed"]), cents(cash["unreconciled_residual"]),
+                                       cents(cash["recurring_comparison_spend"]))])
+
+            by_service = {}
+            for line in batch.included():
+                by_service[line.service] = by_service.get(line.service, 0) + cents(_comparison_amount(line))
+            actual = conn.execute("SELECT service, comparison_cents FROM v_billing_spend_by_service "
+                                  "WHERE invoice_id = ? ORDER BY service", (inv,)).fetchall()
+            test.assertEqual(actual, sorted(by_service.items()))
+
+            reserve = {(sku, region): q for (i, sku, region), q in reserves.items() if i == inv}
+            rows = commitment_metrics(batch, reserve_qty=reserve)["commitments"]
+            # Compare full keyed rows. None and zero must always be different.
+            actual = conn.execute(
+                "SELECT sku, region, term, committed_qty, used_qty, committed_cost_cents, utilization, "
+                "paid_idle_qty, paid_idle_value_cents, effective_rate_per_used_unit, break_even_utilization, "
+                "od_qty, overlap_ceiling_qty, overlap_ceiling_value_cents, reliability_reserve_qty, "
+                "reusable_idle_qty FROM v_billing_commitment_metrics WHERE invoice_id = ? "
+                "ORDER BY sku, region, term", (inv,)).fetchall()
+            test.assertEqual(actual, [
+                (c["sku"], c["region"], c["term"], number(c["committed_qty"]), number(c["used_qty"]),
+                 cents(c["committed_cost"]), number(c["utilization"]), number(c["paid_idle_qty"]),
+                 cents(c["paid_idle_value"]), number(c["effective_rate_per_used_unit"]),
+                 number(c["break_even_utilization"]), number(c["same_sku_region_on_demand_qty"]),
+                 number(c["overlap_ceiling_qty"]), cents(c["overlap_ceiling_value"]),
+                 number(c["reliability_reserve_qty"]), number(c["reusable_idle_qty"]))
+                for c in rows
+            ])
+            if inv == "half-cent":
+                test.assertEqual(actual[0][13], 15)
+            if inv == "terms":
+                test.assertEqual([r[12] for r in actual], [0, None, 80, 20])
+                test.assertEqual([r[14] for r in actual], [100, 0, 20, 0])
+
+
 class SqlAndSchema(unittest.TestCase):
     def test_sqlite_parity(self) -> None:
-        batches = [E.case_a_batch(), E.fixture_partial_batch(), E.fixture_trap_batch()]
-        conn = load_sqlite(batches)
-        for b in batches:
-            cash = reconcile_cash(b)
-            row = conn.execute("SELECT net_billed_cents, unreconciled_residual_cents, recurring_comparison_cents "
-                               "FROM v_billing_cash_reconciliation WHERE invoice_id = ?", (b.invoice_id,)).fetchone()
-            self.assertEqual(row[0], int(cash["net_billed"] * 100))
-            self.assertEqual(row[1], int(cash["unreconciled_residual"] * 100))
-            self.assertEqual(row[2], int(cash["recurring_comparison_spend"] * 100))
-            for c in commitment_metrics(b)["commitments"]:
-                r = conn.execute("SELECT utilization, paid_idle_value_cents, overlap_ceiling_value_cents, "
-                                 "break_even_utilization FROM v_billing_commitment_metrics "
-                                 "WHERE invoice_id=? AND sku=? AND region=?", (b.invoice_id, c["sku"], c["region"])
-                                 ).fetchone()
-                self.assertAlmostEqual(r[0], float(c["utilization"]), places=4)
-                self.assertAlmostEqual(r[1], float(c["paid_idle_value"]) * 100, places=2)
-                self.assertAlmostEqual(r[2] or 0.0, float(c["overlap_ceiling_value"]) * 100, places=2)
-                if c["break_even_utilization"] is None:
-                    self.assertIsNone(r[3])
-                else:
-                    self.assertAlmostEqual(r[3], float(c["break_even_utilization"]), places=4)
+        batches, reserves = _sql_invoices()
+        conn = load_sqlite(batches, reserve_qty=reserves)
+        self.addCleanup(conn.close)
+        _assert_sql_parity(self, conn, batches, reserves)
+
+    def test_refuse_lossy_or_invalid_load_and_recover(self) -> None:
+        conn = sqlite3.connect(":memory:", isolation_level=None)
+        self.addCleanup(conn.close)
+        b = E.case_a_batch()
+        bad = _batch([_row(1, rate="1.005", used="1"), _row(2, rate="1.005", used="1")])
+        mixed = _batch([_row(1, pricing="committed", purchased="100"), _row(2),
+                        _row(3, rate="", cost="10")])
+        for batch, reserves in [(bad, {}), (mixed, {}), (b, {(b.invoice_id, E.H100, "us-east"): D("-1")}),
+                                (b, {("other", E.H100, "us-east"): D(1)})]:
+            with self.assertRaises(ValueError):
+                load_sqlite([batch], conn, reserve_qty=reserves)
+            self.assertEqual(conn.execute("SELECT count(*) FROM billing_invoice_lines").fetchone(), (0,))
+        load_sqlite([b], conn)
+        _assert_sql_parity(self, conn, [b], {})
 
     def test_other_dialects_ship_same_views(self) -> None:
         for dialect in ("duckdb", "bigquery"):

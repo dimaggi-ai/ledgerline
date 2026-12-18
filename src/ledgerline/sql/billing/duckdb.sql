@@ -1,10 +1,10 @@
--- Ledgerline billing reference views (DuckDB). SIMULATED fixtures only. Same ANSI text as sqlite.sql; unverified here (no DuckDB engine installed).
+-- Ledgerline billing reference views (DuckDB). SIMULATED fixtures only. Offline parity test requires the optional DuckDB package.
 -- Money is stored as integer cents; quantities as DOUBLE in their declared unit.
 -- Zero denominators yield NULL via NULLIF, never NaN or an error string.
--- Simplification vs Python: one committed term per (sku, region); the Python model shares
--- one on-demand pool across several terms. Excluded rows (include_flag = 0) never count.
--- No reliability reserve is applied here. Line amounts load as cents, so derived sub-cent
--- line amounts can differ from the Python totals by under one cent per line.
+-- One optional input per invoice/SKU/region. Reserve quantities use the SKU's unit.
+-- declared_rate_cents is the single common on-demand/spot unit rate, if known.
+-- Otherwise use total cost / usage, falling back to the catalog rate if unavailable.
+-- Supply normalized, whole-cent line amounts. Derived values use floating point.
 
 CREATE TABLE IF NOT EXISTS billing_invoice_lines (
     invoice_id TEXT NOT NULL,
@@ -37,6 +37,16 @@ CREATE TABLE IF NOT EXISTS billing_printed_totals (
     printed_total_cents BIGINT
 );
 
+CREATE TABLE IF NOT EXISTS billing_commitment_inputs (
+    invoice_id TEXT NOT NULL,
+    sku TEXT NOT NULL,
+    region TEXT NOT NULL,
+    reserve_qty DOUBLE NOT NULL,
+    declared_rate_cents DOUBLE,
+    catalog_rate_cents DOUBLE,
+    PRIMARY KEY (invoice_id, sku, region)
+);
+
 CREATE VIEW IF NOT EXISTS v_billing_cash_reconciliation AS
 SELECT
     l.invoice_id,
@@ -62,7 +72,8 @@ LEFT JOIN (
 WHERE l.include_flag = 1
 GROUP BY l.invoice_id;
 
-CREATE VIEW IF NOT EXISTS v_billing_commitment_metrics AS
+DROP VIEW IF EXISTS v_billing_commitment_metrics;
+CREATE VIEW v_billing_commitment_metrics AS
 WITH accel AS (
     SELECT * FROM billing_invoice_lines
     WHERE include_flag = 1 AND line_type = 'charge' AND unsupported_sku = 0 AND service = 'accelerator'
@@ -83,26 +94,72 @@ od AS (
     FROM accel WHERE pricing_model IN ('on_demand', 'spot')
     GROUP BY invoice_id, sku, region
 ),
+inputs AS (
+    -- Collapse duplicate input keys without multiplying terms on unconstrained engines.
+    -- An invalid or ambiguous reserve makes the affected reusable pool unknown.
+    SELECT invoice_id, sku, region,
+           CASE WHEN COUNT(*) = 1 AND MIN(reserve_qty) >= 0 THEN MIN(reserve_qty) END AS reserve_qty,
+           CASE WHEN COUNT(*) = 1 THEN MIN(declared_rate_cents) END AS declared_rate_cents,
+           CASE WHEN COUNT(*) = 1 THEN MIN(catalog_rate_cents) END AS catalog_rate_cents
+    FROM billing_commitment_inputs
+    GROUP BY invoice_id, sku, region
+),
 joined AS (
     SELECT c.*, CASE WHEN o.invoice_id IS NULL THEN 0 ELSE o.od_qty END AS od_qty, o.od_cost_cents,
+           CASE WHEN i.invoice_id IS NULL THEN 0 ELSE i.reserve_qty END AS reserve_qty,
+           COALESCE(i.declared_rate_cents, o.od_cost_cents / NULLIF(o.od_qty, 0),
+                    i.catalog_rate_cents) AS od_rate_cents,
            CASE WHEN c.committed_qty IS NULL OR c.used_qty IS NULL THEN NULL
-                WHEN c.committed_qty - c.used_qty > 0 THEN c.committed_qty - c.used_qty ELSE 0 END AS paid_idle_qty
+                WHEN c.committed_qty > c.used_qty THEN c.committed_qty - c.used_qty ELSE 0 END AS paid_idle_qty
     FROM committed AS c
     LEFT JOIN od AS o ON o.invoice_id = c.invoice_id AND o.sku = c.sku AND o.region = c.region
+    LEFT JOIN inputs AS i ON i.invoice_id = c.invoice_id AND i.sku = c.sku AND i.region = c.region
+),
+prefix AS (
+    -- Unknown idle spends neither pool. Sort by term exactly as commitment_metrics does.
+    SELECT j.*, COALESCE(SUM(paid_idle_qty) OVER (
+               PARTITION BY invoice_id, sku, region ORDER BY term
+               ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING), 0) AS prior_idle
+    FROM joined AS j
+),
+allocated AS (
+    -- Earlier idle first takes the reserve, then takes from the single demand pool.
+    SELECT p.*,
+           CASE WHEN reserve_qty IS NULL THEN NULL
+                WHEN paid_idle_qty IS NULL OR prior_idle >= reserve_qty THEN 0
+                WHEN reserve_qty - prior_idle < paid_idle_qty THEN reserve_qty - prior_idle
+                ELSE paid_idle_qty END AS reliability_reserve_qty,
+           CASE WHEN prior_idle <= reserve_qty THEN od_qty
+                ELSE od_qty - (prior_idle - reserve_qty) END AS remaining_od
+    FROM prefix AS p
+),
+reusable AS (
+    SELECT a.*, paid_idle_qty - reliability_reserve_qty AS reusable_idle_qty FROM allocated AS a
+),
+capped AS (
+    SELECT r.*, CASE WHEN od_qty = 0 THEN 0
+                     WHEN reusable_idle_qty IS NULL OR remaining_od IS NULL THEN NULL
+                     WHEN remaining_od <= 0 THEN 0
+                     WHEN reusable_idle_qty < remaining_od THEN reusable_idle_qty
+                     ELSE remaining_od END AS overlap_ceiling_qty
+    FROM reusable AS r
 )
 SELECT
     invoice_id, sku, region, term, committed_qty, used_qty, committed_cost_cents,
-    used_qty / NULLIF(committed_qty, 0) AS utilization,
+    ROUND(used_qty / NULLIF(committed_qty, 0), 4) AS utilization,
     paid_idle_qty,
-    paid_idle_qty * committed_cost_cents / NULLIF(committed_qty, 0) AS paid_idle_value_cents,
-    committed_cost_cents / 100.0 / NULLIF(used_qty, 0) AS effective_rate_per_used_unit,
-    (committed_cost_cents / NULLIF(committed_qty, 0)) / NULLIF(od_cost_cents / NULLIF(od_qty, 0), 0)
-        AS break_even_utilization,
-    od_qty,
-    CASE WHEN paid_idle_qty IS NULL OR od_qty IS NULL THEN NULL WHEN paid_idle_qty < od_qty THEN paid_idle_qty ELSE od_qty END AS overlap_ceiling_qty,
-    (CASE WHEN paid_idle_qty IS NULL OR od_qty IS NULL THEN NULL WHEN paid_idle_qty < od_qty THEN paid_idle_qty ELSE od_qty END)
-        * od_cost_cents / NULLIF(od_qty, 0) AS overlap_ceiling_value_cents
-FROM joined;
+    ROUND(paid_idle_qty * committed_cost_cents / NULLIF(committed_qty, 0)) AS paid_idle_value_cents,
+    ROUND(committed_cost_cents / 100.0 / NULLIF(used_qty, 0), 4) AS effective_rate_per_used_unit,
+    ROUND(committed_cost_cents / NULLIF(committed_qty, 0) / NULLIF(od_rate_cents, 0), 4) AS break_even_utilization,
+    od_qty, overlap_ceiling_qty,
+    -- Keep billed cents in the numerator until the final division. For example,
+    -- 50 of 100 hours costing 29 cents is 14.5 cents, rounded to 15.
+    CASE WHEN overlap_ceiling_qty = 0 THEN 0
+         WHEN od_rate_cents = od_cost_cents / NULLIF(od_qty, 0)
+         THEN ROUND(overlap_ceiling_qty * od_cost_cents / NULLIF(od_qty, 0))
+         ELSE ROUND(overlap_ceiling_qty * od_rate_cents) END AS overlap_ceiling_value_cents,
+    reliability_reserve_qty, reusable_idle_qty
+FROM capped;
 
 CREATE VIEW IF NOT EXISTS v_billing_spend_by_service AS
 SELECT invoice_id, service,

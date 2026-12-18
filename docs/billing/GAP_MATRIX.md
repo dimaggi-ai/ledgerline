@@ -46,7 +46,7 @@ Status: **working** = exists and its tests pass at the base; **partial** = exist
 | Hold / buy / reduce at renewal / defer decision with readiness | missing | `agents.py` Tranche Gatekeeper proposes on simulated tranches only | `billing/planning.py` |
 | Decision memo and machine-readable report from one command | missing | none | `ledgerline billing-decision` CLI subcommand |
 | JSON Schema validation of outputs | partial | schemas exist; tests only load them | `billing/schema.py` validates every report in tests and at CLI run time. |
-| BigQuery and DuckDB SQL views | unverified | `sql/duckdb`, `sql/bigquery` exist; only SQLite runs in tests | New billing views added in three dialects; SQLite parity tested, DuckDB and BigQuery remain unverified here (no engine installed). |
+| BigQuery and DuckDB SQL views | unverified | `sql/duckdb`, `sql/bigquery` exist; only SQLite runs in tests | SQLite and optional DuckDB tests compare all three billing views with Python. The revised BigQuery views still need execution. |
 | Web attribution tree | partial | `web/app.js:558` uses fixed heuristic weights, not engine output | Not changed (web is outside this branch's scope). Recorded as a remaining gap. |
 
 ## Result on this branch
@@ -66,6 +66,6 @@ At base `9aec1e6` the seeded 104-week baseline simulation (seed 42) reported $12
 
 1. `paper/` figure 3 and its caption still show the pre-fix roadmap label (needs regeneration after the open paper PR lands).
 2. `web/app.js` draws its attribution tree from fixed heuristic weights, not engine output.
-3. DuckDB and BigQuery billing views are untested here.
+3. The revised BigQuery views need a separate parity run. DuckDB tests skip only when its optional package is absent.
 4. Real provider exports, scheduler interval exports and contract records have not been run through the importer; all evidence is synthetic.
 5. The scheduler-vs-more-gpus placement previews are not wired in; placement compatibility is supplied as an evidence record.
