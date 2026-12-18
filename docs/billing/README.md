@@ -48,8 +48,10 @@ Use `load_sqlite([batch], reserve_qty={(batch.invoice_id, sku, region): Decimal(
 
 Terms in text order draw from one reserve and then one on-demand pool. Missing idle quantities stay NULL and consume neither. Absent or zero on-demand usage gives zero overlap. A present line with missing usage makes overlap unknown.
 
+For positive known usage, the overlap ceiling uses the billed gross cost of the on-demand and spot pool, even if only some rates are quoted. Each term receives the change in rounded cumulative cents so small terms share the same pennies. With zero or unknown usage, break-even uses the sole distinct nonblank quoted rate, falling back to the catalog if no unique rate exists. A ceiling is an upper bound. Use the Python movement assessment for savings after eligibility, credits and movement costs.
+
 ## Limits
 
 - Fixtures are synthetic. Real use needs provider exports mapped through the alias table and reviewed SKU catalog entries.
-- Use the Decimal workflow for sub-cent amounts. The SQL loader rejects them and partial rate coverage in a committed pool. SQL stores whole-cent line amounts, but quantities and derived calculations use floating point. Verify rounding boundaries with Python.
+- Use the Decimal workflow for sub-cent amounts. The SQL loader rejects sub-cent line amounts and printed totals. Fractional unit rates are allowed. SQL stores whole-cent line amounts, but quantities and derived calculations use floating point. Verify rounding boundaries with Python.
 - No forecast family in the existing simulation maps to the fixture SKUs, so the forecast adapter is tested but not used in the examples. The mapping must always be declared by the caller.

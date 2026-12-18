@@ -2,8 +2,8 @@
 -- Money is stored as integer cents; quantities as REAL in their declared unit.
 -- Zero denominators yield NULL via NULLIF, never NaN or an error string.
 -- One optional input per invoice/SKU/region. Reserve quantities use the SKU's unit.
--- declared_rate_cents is the single common on-demand/spot unit rate, if known.
--- Otherwise use total cost / usage, falling back to the catalog rate if unavailable.
+-- Price known usage from billed gross. For missing or zero usage, break-even
+-- falls back to the sole distinct quoted on-demand/spot rate, then the catalog.
 -- Supply normalized, whole-cent line amounts. Derived values use floating point.
 
 CREATE TABLE IF NOT EXISTS billing_invoice_lines (
@@ -107,7 +107,7 @@ inputs AS (
 joined AS (
     SELECT c.*, CASE WHEN o.invoice_id IS NULL THEN 0 ELSE o.od_qty END AS od_qty, o.od_cost_cents,
            CASE WHEN i.invoice_id IS NULL THEN 0 ELSE i.reserve_qty END AS reserve_qty,
-           COALESCE(i.declared_rate_cents, o.od_cost_cents / NULLIF(o.od_qty, 0),
+           COALESCE(o.od_cost_cents / NULLIF(o.od_qty, 0), i.declared_rate_cents,
                     i.catalog_rate_cents) AS od_rate_cents,
            CASE WHEN c.committed_qty IS NULL OR c.used_qty IS NULL THEN NULL
                 WHEN c.committed_qty > c.used_qty THEN c.committed_qty - c.used_qty ELSE 0 END AS paid_idle_qty
@@ -137,11 +137,13 @@ reusable AS (
     SELECT a.*, paid_idle_qty - reliability_reserve_qty AS reusable_idle_qty FROM allocated AS a
 ),
 capped AS (
-    SELECT r.*, CASE WHEN od_qty = 0 THEN 0
-                     WHEN reusable_idle_qty IS NULL OR remaining_od IS NULL THEN NULL
-                     WHEN remaining_od <= 0 THEN 0
-                     WHEN reusable_idle_qty < remaining_od THEN reusable_idle_qty
-                     ELSE remaining_od END AS overlap_ceiling_qty
+    SELECT r.*,
+           CASE WHEN prior_idle > reserve_qty THEN prior_idle - reserve_qty ELSE 0 END AS prior_reusable,
+           CASE WHEN od_qty = 0 THEN 0
+                WHEN reusable_idle_qty IS NULL OR remaining_od IS NULL THEN NULL
+                WHEN remaining_od <= 0 THEN 0
+                WHEN reusable_idle_qty < remaining_od THEN reusable_idle_qty
+                ELSE remaining_od END AS overlap_ceiling_qty
     FROM reusable AS r
 )
 SELECT
@@ -152,12 +154,13 @@ SELECT
     ROUND(committed_cost_cents / 100.0 / NULLIF(used_qty, 0), 4) AS effective_rate_per_used_unit,
     ROUND(committed_cost_cents / NULLIF(committed_qty, 0) / NULLIF(od_rate_cents, 0), 4) AS break_even_utilization,
     od_qty, overlap_ceiling_qty,
-    -- Keep billed cents in the numerator until the final division. For example,
-    -- 50 of 100 hours costing 29 cents is 14.5 cents, rounded to 15.
+    -- Price the cumulative overlap and subtract the previous rounded total.
+    -- Every positive allocation starts before the demand cap. Keep the billed
+    -- cents in the numerator until division so half cents round up only once.
     CASE WHEN overlap_ceiling_qty = 0 THEN 0
-         WHEN od_rate_cents = od_cost_cents / NULLIF(od_qty, 0)
-         THEN ROUND(overlap_ceiling_qty * od_cost_cents / NULLIF(od_qty, 0))
-         ELSE ROUND(overlap_ceiling_qty * od_rate_cents) END AS overlap_ceiling_value_cents,
+         ELSE ROUND((prior_reusable + overlap_ceiling_qty) * od_cost_cents / NULLIF(od_qty, 0))
+            - ROUND(prior_reusable * od_cost_cents / NULLIF(od_qty, 0))
+    END AS overlap_ceiling_value_cents,
     reliability_reserve_qty, reusable_idle_qty
 FROM capped;
 

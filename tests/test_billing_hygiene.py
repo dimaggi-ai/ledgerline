@@ -371,6 +371,18 @@ def _sql_invoices():
         replace(listed, catalog={E.H100: sku}),
         _batch([block(1, purchased="50"), _row(2, used="100", rate="0.0029")],
                invoice_id="half-cent"),
+        # Three 1h terms use three fifths of a two-cent pool. Rounding per
+        # term would lose the one cent this cumulative allocation earns.
+        _batch([block(i, purchased="1") for i in (3, 1, 2)] + [_row(4, used="5", rate="0.004")],
+               invoice_id="cumulative-cents"),
+        _batch([_row(1, pricing="committed", purchased="100", used="0", rate="1"),
+                _row(2, used="1"), _row(3, used="99", rate="", cost="99")],
+               printed="203", invoice_id="partial-rate"),
+        _batch([block(1), _row(2, used="100", rate="4", cost="125")], invoice_id="billed-rate"),
+        _batch([block(1), _row(2, used="", cost="50"), _row(3, rate="", cost="10")],
+               invoice_id="unknown-partial-rate"),
+        _batch([block(1), _row(2, used="0", rate="3"), _row(3, used="0", rate="", cost="0")],
+               invoice_id="zero-partial-rate"),
         # Reverse input order. The missing second term spends neither reserve nor usage.
         _batch([block(4), block(3), block(2, ""), block(1),
                 _row(5, used="90"), _row(6, used="10", pricing="spot", rate="2")], invoice_id="terms"),
@@ -430,6 +442,16 @@ def _assert_sql_parity(test, conn, batches, reserves):
             ])
             if inv == "half-cent":
                 test.assertEqual(actual[0][13], 15)
+            if inv == "cumulative-cents":
+                test.assertEqual([r[13] for r in actual], [0, 1, 0])
+            if inv == "partial-rate":
+                test.assertEqual(actual[0][13], 10300)
+            if inv == "billed-rate":
+                test.assertEqual((actual[0][10], actual[0][13]), (1.6, 12500))
+            if inv == "unknown-partial-rate":
+                test.assertEqual((actual[0][10], actual[0][13]), (0.5, None))
+            if inv == "zero-partial-rate":
+                test.assertEqual((actual[0][10], actual[0][13]), (0.6667, 0))
             if inv == "terms":
                 test.assertEqual([r[12] for r in actual], [0, None, 80, 20])
                 test.assertEqual([r[14] for r in actual], [100, 0, 20, 0])
@@ -447,10 +469,11 @@ class SqlAndSchema(unittest.TestCase):
         self.addCleanup(conn.close)
         b = E.case_a_batch()
         bad = _batch([_row(1, rate="1.005", used="1"), _row(2, rate="1.005", used="1")])
-        mixed = _batch([_row(1, pricing="committed", purchased="100"), _row(2),
-                        _row(3, rate="", cost="10")])
-        for batch, reserves in [(bad, {}), (mixed, {}), (b, {(b.invoice_id, E.H100, "us-east"): D("-1")}),
-                                (b, {("other", E.H100, "us-east"): D(1)})]:
+        bad_total = _batch([_row(1)], printed="40.001")
+        invalid = [(bad, {}), (bad_total, {}), (b, {("other", E.H100, "us-east"): D(1)})]
+        for value in (D("-1"), D("NaN"), D("Infinity"), True, "10", 10.5):
+            invalid.append((b, {(b.invoice_id, E.H100, "us-east"): value}))
+        for batch, reserves in invalid:
             with self.assertRaises(ValueError):
                 load_sqlite([batch], conn, reserve_qty=reserves)
             self.assertEqual(conn.execute("SELECT count(*) FROM billing_invoice_lines").fetchone(), (0,))

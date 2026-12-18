@@ -11,8 +11,9 @@ import sqlite3
 from decimal import Decimal
 from typing import Iterable, Mapping
 
+from ledgerline.billing.commitments import _nonnegative
 from ledgerline.billing.invoice import InvoiceBatch
-from ledgerline.billing.money import ZERO, dec, usd
+from ledgerline.billing.money import ZERO, usd
 
 SQL_DIR = pathlib.Path(__file__).resolve().parent.parent / "sql" / "billing"
 DIALECTS = ("sqlite", "duckdb", "bigquery")
@@ -40,7 +41,7 @@ def _qty(value: Decimal | None) -> float | None:
 
 
 def _pool_inputs(batch: InvoiceBatch, reserves: dict[tuple[str, str, str], Decimal]):
-    rates: dict[tuple[str, str], set[Decimal | None]] = {}
+    rates: dict[tuple[str, str], set[Decimal]] = {}
     committed = set()
     for line in batch.included():
         flags = batch.status[line.row_index].flags
@@ -49,14 +50,13 @@ def _pool_inputs(batch: InvoiceBatch, reserves: dict[tuple[str, str, str], Decim
         key = (line.sku, line.region)
         if line.pricing_model == "committed":
             committed.add(key)
-        elif line.pricing_model in ("on_demand", "spot"):
+        elif line.pricing_model in ("on_demand", "spot") and line.unit_rate is not None:
             rates.setdefault(key, set()).add(line.unit_rate)
     for sku, region in sorted(committed):
         key = (batch.invoice_id, sku, region)
-        reserve = dec(reserves.pop(key, ZERO), field="reserve_qty")
+        reserve = reserves.pop(key, ZERO)
+        _nonnegative(reserve, "reserve_qty")
         observed = rates.get((sku, region), set())
-        if None in observed and len(observed) > 1:
-            raise ValueError("incomplete on-demand rates; supply rates for all lines or none")
         declared = next(iter(observed)) if len(observed) == 1 else None
         catalog = batch.catalog[sku].on_demand_list_rate
         yield (*key, _qty(reserve), _qty(None if declared is None else declared * 100),
