@@ -14,11 +14,14 @@ PYTHONPATH=src python3 -m ledgerline.cli billing-decision --out-dir reports/bill
 
 Writes `billing_decision_report.json` (validated against `src/ledgerline/schemas/billing_decision_report.schema.json`) and `billing_decision_memo.md`. `--no-simulation` skips the 104-week simulation row of the attribution check. A committed copy of that output is in [`sample-output/`](sample-output/); a test fails if it drifts from a fresh run.
 
-Tests:
+Run the suite from the repository root. The separate wheel check uses local pip, setuptools 68 or newer and wheel, with NumPy already installed in the runtime. It builds and installs into temporary directories without a package index, checks the bundled schemas and SQL, runs the installed `ledgerline verify-invariants` console command, then compares both billing outputs byte for byte with the sample. Pass the path to a separate build Python as the final argument if necessary.
 
 ```bash
 PYTHONPATH=src python3 -m unittest discover -s tests
+python3 tests/offline_wheel_smoke.py
 ```
+
+To refresh the examples after verifying a change, run `PYTHONPATH=src python3 -m ledgerline.cli billing-decision --no-simulation --out-dir docs/billing/sample-output` and inspect the diff.
 
 ## Workflow and modules
 
@@ -31,7 +34,15 @@ PYTHONPATH=src python3 -m unittest discover -s tests
 | Explain | `billing/explain.py` | Change by service, region and SKU; accelerator change split exactly into commitment volume, commitment rate, consumption, purchasing mix, on-demand rate and unexplained. Supporting spend is linked to drivers only with evidence. |
 | Plan | `billing/planning.py` | Five pre-signature checks (shape, region and data policy, delivery alignment, supporting envelope, readiness via `commitments.readiness_slips`); buy-vs-on-demand economics per scenario; defer when unverified reuse would flip the verdict; reduce at renewal below break-even. |
 | Report | `billing/report.py`, `billing/schema.py` | Typed read-only entry point `build_report()`; dependency-free schema validation; trace from figures to rows and formulas. |
-| SQL | `sql/billing/{sqlite,duckdb,bigquery}.sql`, `billing/sql.py` | Reference views for cash reconciliation, commitment metrics and spend by service. SQLite parity is tested; DuckDB and BigQuery are unverified here. |
+| SQL | `sql/billing/{sqlite,duckdb,bigquery}.sql`, `billing/sql.py` | Reference views for cash reconciliation, commitment metrics and spend by service. Offline parity tests use SQLite and, when installed, DuckDB. The revised BigQuery views still need execution. |
+
+## Interpreting missing evidence
+
+- Import one invoice at a time. Keep source identifiers and the declared unit on each row. Binary and decimal units differ. Resolve ambiguous duplicate and credit flags before relying on the totals.
+- A missing usage quantity can leave recorded GPU-hours, paid idle or overlap unknown. Check `totals_complete` and `totals_note` before using an aggregate. An incomplete aggregate covers only known rows. A zero denominator produces a null ratio.
+- For movement claims, supply consistent interval and placement evidence, eligibility and incremental costs. Timestamps are compared in UTC, with naive times treated as UTC. Overlapping intervals for the same SKU and region are refused. A peak burst or a reliability reserve can reduce the usable overlap.
+- Inspect `qualification` and `what_would_change_it` before acting on purchase economics. Unknown evidence can defer a purchase. Failed checks can block it even if the price comparison is favorable.
+- The attribution check rounds the total and each evidenced cause to cents, with half-cent ties rounded away from zero. The residual balances those cents. Signed shares use the absolute total and are null when it rounds to zero. A forecast review requires human approval. Without a calibrated counterfactual its projected P&L stays null, even when the asymmetric cost of forecast error is known.
 
 ## Synthetic cases
 
@@ -42,9 +53,20 @@ PYTHONPATH=src python3 -m unittest discover -s tests
 | C | A 1,000-hour block at $2 vs $4 on demand costs $800 more, breaks even, or saves $1,200 at 300, 500 or 800 remaining hours. A readiness slip past the SLA grace blocks the 800-hour purchase. |
 | Fixtures | Partial invoice with duplicates and a double-counted credit; monthly-vs-hourly trap where half the on-demand is burst above the cap; mid-month turn-up that blocks annualisation. |
 
+## SQL reserves and overlap
+
+Use `load_sqlite([batch], reserve_qty={(batch.invoice_id, sku, region): Decimal("50")})`. For direct SQL imports, supply one `billing_commitment_inputs` row per invoice, SKU and region with the reserve in the SKU's unit and optional common and catalog rates in cents per unit. If omitted, the reserve is zero and the rate comes from billed cost and usage.
+
+Terms in text order draw from one reserve and then one on-demand pool. Missing idle quantities stay NULL and consume neither. Absent or zero on-demand usage gives zero overlap. A present line with missing usage makes overlap unknown.
+
+For positive known usage, the overlap ceiling uses the billed gross cost of the on-demand and spot pool, even if only some rates are quoted. Each term receives the change in rounded cumulative cents so small terms share the same pennies. With zero or unknown usage, break-even uses the sole distinct nonblank quoted rate, falling back to the catalog if no unique rate exists. A ceiling is an upper bound. Use the Python movement assessment for savings after eligibility, credits and movement costs.
+
+The SQL views scale quantities to millionths of a unit for aggregation. For example, 0.125 hours becomes 125,000 internally. They retain finer inputs as fractional millionths instead of rounding them to six places. Floating-point calculations can still change a cent at a rounding boundary.
+
+`load_sqlite` compares paid idle and overlap cents for each loaded term with the Python Decimal calculation. Missing rows or mismatched cents raise `ValueError` and roll back that load to a savepoint. An existing caller transaction stays open and uncommitted. Direct SQL clients, including DuckDB and BigQuery users, must run their own comparison against `commitment_metrics` before relying on those amounts.
+
 ## Limits
 
 - Fixtures are synthetic. Real use needs provider exports mapped through the alias table and reviewed SKU catalog entries.
-- The SQL commitment view assumes one committed term per SKU and region; the Python model shares the on-demand pool across terms.
-- DuckDB and BigQuery views are not executed in this repository's tests.
+- Use the Decimal workflow for sub-cent amounts. The SQL loader rejects sub-cent line amounts and printed totals. Fractional unit rates are allowed. SQL stores whole-cent line amounts, but quantities and derived calculations use floating point. Verify rounding boundaries with Python.
 - No forecast family in the existing simulation maps to the fixture SKUs, so the forecast adapter is tested but not used in the examples. The mapping must always be declared by the caller.

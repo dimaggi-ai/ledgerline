@@ -20,6 +20,7 @@ import csv
 import datetime as dt
 import io
 import re
+from collections import Counter, defaultdict
 from dataclasses import dataclass, field, replace
 from decimal import Decimal
 from typing import Any, Iterable, Mapping, Sequence
@@ -87,9 +88,12 @@ DEFAULT_HEADER_ALIASES: dict[str, tuple[str, ...]] = {
 UNIT_ALIASES: dict[str, tuple[str, ...]] = {
     "gpu_hour": ("gpu_hour", "gpu-hour", "gpu-hours", "gpu hour", "gpu hours", "gpu_hours", "gpu-h", "gpuh"),
     "vcpu_hour": ("vcpu_hour", "vcpu-hour", "vcpu-hours", "vcpu hours", "vcpu_hours", "core-hour", "core_hour"),
-    "gb_month": ("gb_month", "gb-month", "gb-months", "gb-mo", "gib-month", "gb month"),
-    "gb": ("gb", "gigabyte", "gigabytes", "gib"),
-    "tb": ("tb", "terabyte", "terabytes", "tib"),
+    "gb_month": ("gb_month", "gb-month", "gb-months", "gb-mo", "gb month"),
+    "gib_month": ("gib-month", "gib-months", "gib-mo", "gib month"),
+    "gb": ("gb", "gigabyte", "gigabytes"),
+    "gib": ("gib", "gibibyte", "gibibytes"),
+    "tb": ("tb", "terabyte", "terabytes"),
+    "tib": ("tib", "tebibyte", "tebibytes"),
     "usd": ("usd", "flat", "$"),
     "request": ("request", "requests", "api_call", "api_calls"),
     "session_hour": ("session_hour", "session-hour", "sandbox_hour", "sandbox-hour"),
@@ -98,8 +102,8 @@ UNIT_ALIASES: dict[str, tuple[str, ...]] = {
 SERVICE_UNITS: dict[str, frozenset[str]] = {
     "accelerator": frozenset({"gpu_hour"}),
     "cpu": frozenset({"vcpu_hour"}),
-    "storage": frozenset({"gb_month"}),
-    "egress": frozenset({"gb", "tb"}),
+    "storage": frozenset({"gb_month", "gib_month"}),
+    "egress": frozenset({"gb", "gib", "tb", "tib"}),
     "managed_service": frozenset({"usd", "request", "session_hour"}),
     "adjustment": frozenset({"usd"}),
 }
@@ -161,16 +165,19 @@ def build_header_map(
     mapping: dict[str, str] = {}
     claimed: dict[str, str] = {}
     for header in headers:
+        if not isinstance(header, str) or not header.strip():
+            raise HeaderAliasError("Expected a non-empty column name.")
         key = _norm_header(header)
         for canonical, names in alias_map.items():
             if key == canonical or key in names:
+                if header in mapping:
+                    raise HeaderAliasError(f"Ambiguous or repeated source header {header!r}.")
                 if canonical in claimed:
                     raise HeaderAliasError(
                         f"Columns {claimed[canonical]!r} and {header!r} both map to {canonical!r}."
                     )
                 claimed[canonical] = header
                 mapping[header] = canonical
-                break
     return mapping
 
 
@@ -321,6 +328,9 @@ def normalize_rows(
 ) -> InvoiceBatch:
     """Normalise provider rows and attach hygiene status. Raw values are kept on each line."""
     catalog = dict(catalog or {})
+    if not isinstance(invoice_id, str) or not invoice_id.strip():
+        raise InvoiceError("A batch needs an invoice ID.")
+    invoice_id = invoice_id.strip()
     if billing_period_end < billing_period_start:
         raise InvoiceError("billing_period_end precedes billing_period_start.")
     if not rows:
@@ -328,15 +338,33 @@ def normalize_rows(
     for g in grain:
         if g not in CANONICAL_FIELDS:
             raise GrainMismatchError(f"Grain field {g!r} is not canonical.")
-    header_map = build_header_map(list(rows[0].keys()), header_aliases)
+    # Cache each header shape. The first row must never cause a later amount
+    # or identifier to be silently ignored.
+    headers = frozenset(rows[0])
+    mappings = {headers: build_header_map(list(rows[0]), header_aliases)}
+    expected = set(mappings[headers].values())
     lines: list[InvoiceLine] = []
     flags: dict[int, list[str]] = {}
     for idx, raw in enumerate(rows):
+        headers = frozenset(raw)
+        if headers not in mappings:
+            mappings[headers] = build_header_map(list(raw), header_aliases)
+            if set(mappings[headers].values()) != expected:
+                raise HeaderAliasError(f"row {idx}: canonical columns differ from the first row.")
+        header_map = mappings[headers]
         canon: dict[str, Any] = {}
         for src, value in raw.items():
             if src in header_map:
                 canon[header_map[src]] = value if value is None else str(value)
         row_flags: list[str] = []
+        source_id = (canon.get("source_id") or "").strip()
+        if not source_id:
+            row_flags.append("source_id_missing")
+        if (canon.get("invoice_id") or invoice_id).strip() != invoice_id:
+            raise InvoiceError(f"row {idx}: invoice ID differs from batch {invoice_id!r}.")
+        currency = (canon.get("currency") or default_currency or "").strip().upper()
+        if not currency:
+            raise CurrencyMismatchError(f"row {idx}: currency is missing.")
         line_type = _norm_token(canon.get("line_type") or "charge")
         line_type = {"usage": "charge", "fee": "charge", "credit": "adjustment", "discount": "adjustment"}.get(
             line_type, line_type
@@ -361,9 +389,11 @@ def normalize_rows(
         unit = normalize_unit(canon.get("quantity_unit"))
         if line_type == "adjustment":
             unit = unit or "usd"
-        purchased = opt_dec(canon.get("purchased_qty"), field=f"row {idx} purchased_qty")
-        used = opt_dec(canon.get("used_qty"), field=f"row {idx} used_qty")
-        unit_rate = opt_dec(canon.get("unit_rate"), field=f"row {idx} unit_rate")
+        purchased = opt_dec(canon.get("purchased_qty"), field=f"row {idx} purchased_qty", currency="")
+        used = opt_dec(canon.get("used_qty"), field=f"row {idx} used_qty", currency="")
+        unit_rate = opt_dec(canon.get("unit_rate"), field=f"row {idx} unit_rate", currency=currency)
+        if any(x is not None and x < ZERO for x in (purchased, used, unit_rate)):
+            raise InvoiceError(f"row {idx}: quantities and unit rates must be nonnegative.")
         if spec is None and line_type == "charge":
             row_flags.append("unsupported_sku")
         elif spec is not None and unit is not None and unit != spec.unit:
@@ -372,7 +402,7 @@ def normalize_rows(
             raise UnitMismatchError(f"row {idx}: unit {unit} is not valid for service {service}.")
         if unit is None and (purchased is not None or used is not None):
             raise UnitMismatchError(f"row {idx}: quantity without a unit.")
-        gross = opt_dec(canon.get("gross_cost"), field=f"row {idx} gross_cost")
+        gross = opt_dec(canon.get("gross_cost"), field=f"row {idx} gross_cost", currency=currency)
         billed = purchased if pricing == "committed" else used
         if gross is None:
             if billed is None or unit_rate is None:
@@ -381,18 +411,19 @@ def normalize_rows(
             row_flags.append("gross_derived_from_rate")
         elif billed is not None and unit_rate is not None and usd(billed * unit_rate) != usd(gross):
             row_flags.append("rate_times_quantity_mismatch")
-        credit = opt_dec(canon.get("credit"), field=f"row {idx} credit") or ZERO
+        if line_type == "charge" and gross < ZERO:
+            raise InvoiceError(f"row {idx}: negative gross charge. Record reversals as adjustments.")
+        credit = opt_dec(canon.get("credit"), field=f"row {idx} credit", currency=currency) or ZERO
         if credit > 0:
             credit = -credit
             row_flags.append("credit_sign_normalized")
-        net = opt_dec(canon.get("net_cost"), field=f"row {idx} net_cost")
+        net = opt_dec(canon.get("net_cost"), field=f"row {idx} net_cost", currency=currency)
         if net is None:
             net = gross + credit
         elif usd(net) != usd(gross + credit):
             row_flags.append("line_net_mismatch")
-        currency = (canon.get("currency") or default_currency or "").strip().upper()
-        if not currency:
-            raise CurrencyMismatchError(f"row {idx}: currency is missing.")
+        if line_type == "charge" and net < ZERO and net != gross + credit:
+            raise InvoiceError(f"row {idx}: negative net charge without a matching inline credit.")
         p_start = _parse_date(canon["period_start"], "period_start") if canon.get("period_start") else billing_period_start
         p_end = _parse_date(canon["period_end"], "period_end") if canon.get("period_end") else billing_period_end
         if p_end < p_start:
@@ -400,8 +431,8 @@ def normalize_rows(
         lines.append(
             InvoiceLine(
                 row_index=idx,
-                source_id=(canon.get("source_id") or f"row-{idx}").strip(),
-                invoice_id=(canon.get("invoice_id") or invoice_id).strip(),
+                source_id=source_id or f"row-{idx}",
+                invoice_id=invoice_id,
                 period_start=p_start,
                 period_end=p_end,
                 currency=currency,
@@ -428,22 +459,52 @@ def normalize_rows(
     currencies = {ln.currency for ln in lines}
     if len(currencies) != 1:
         raise CurrencyMismatchError(f"Mixed currencies {sorted(currencies)}; convert explicitly before analysis.")
+    currency = currencies.pop()
 
     status = _hygiene(lines, flags, tuple(grain))
     window_flags = _window_flags(lines, billing_period_start, billing_period_end)
     return InvoiceBatch(
         invoice_id=invoice_id,
         provider=provider,
-        currency=currencies.pop(),
+        currency=currency,
         billing_period_start=billing_period_start,
         billing_period_end=billing_period_end,
-        printed_total=opt_dec(printed_total, field="printed_total"),
+        printed_total=opt_dec(printed_total, field="printed_total", currency=currency),
         grain=tuple(grain),
         lines=tuple(lines),
         status=status,
         catalog=catalog,
         window_flags=window_flags,
     )
+
+
+def _credit_pairs(inline: list[InvoiceLine], adjustments: list[InvoiceLine]) -> dict[int, int]:
+    """Resolve a single promotion reference without a pairwise join.
+
+    A provider may issue a global or non-SKU-specific adjustment. Index each
+    inline credit under the (up to four) scopes it can match, then require a
+    unique match in both directions. Never match on rounded amounts.
+    """
+    candidates: dict[tuple[Any, ...], list[int]] = defaultdict(list)
+    for line in inline:
+        if line.net_cost != line.gross_cost + line.credit:
+            continue
+        for region in {line.region, "global"}:
+            for sku in {line.sku, "ADJUSTMENT"}:
+                key = (line.period_start, line.period_end, line.adjustment_kind, line.credit, region, sku)
+                candidates[key].append(line.row_index)
+    requests = {
+        adj.row_index: (adj.period_start, adj.period_end, adj.adjustment_kind, adj.net_cost, adj.region, adj.sku)
+        for adj in adjustments if adj.net_cost == adj.gross_cost + adj.credit
+    }
+    uses: Counter[int] = Counter()
+    for key, count in Counter(requests.values()).items():
+        for candidate in candidates[key]:
+            uses[candidate] += count
+    return {
+        idx: candidates[key][0] for idx, key in requests.items()
+        if len(candidates[key]) == 1 and uses[candidates[key][0]] == 1
+    }
 
 
 def _hygiene(lines: Sequence[InvoiceLine], flags: dict[int, list[str]], grain: tuple[str, ...]) -> dict[int, LineStatus]:
@@ -453,18 +514,20 @@ def _hygiene(lines: Sequence[InvoiceLine], flags: dict[int, list[str]], grain: t
     seen_exact: dict[tuple[Any, ...], int] = {}
     seen_grain: dict[tuple[Any, ...], int] = {}
     for ln in lines:
-        exact = (ln.source_id,) + ln.content_key()
-        if exact in seen_exact:
-            include[ln.row_index] = False
-            reasons[ln.row_index].append(f"exact_duplicate_of_row_{seen_exact[exact]}")
-            continue
-        seen_exact[exact] = ln.row_index
+        # A generated display label is not evidence of duplicate source rows.
+        if "source_id_missing" not in flags[ln.row_index]:
+            exact = (ln.source_id,) + ln.content_key()
+            if exact in seen_exact:
+                include[ln.row_index] = False
+                reasons[ln.row_index].append(f"exact_duplicate_of_row_{seen_exact[exact]}")
+                continue
+            seen_exact[exact] = ln.row_index
         if ln.line_type != "charge":
             continue
         gkey = ln.grain_key(grain)
         if gkey in seen_grain:
             first = seen_grain[gkey]
-            other = next(o for o in lines if o.row_index == first)
+            other = lines[first]
             if usd(other.gross_cost) == usd(ln.gross_cost):
                 flags[ln.row_index].append(f"ambiguous_duplicate_of_row_{first}")
             else:
@@ -472,9 +535,9 @@ def _hygiene(lines: Sequence[InvoiceLine], flags: dict[int, list[str]], grain: t
         else:
             seen_grain[gkey] = ln.row_index
 
-    # A provider credit may appear both inside a charge line and as its own adjustment.
-    # Only an adjustment row is ever excluded for this, and only when the amount matches:
-    # a charge line's gross is never dropped, and one promotion may legitimately span lines.
+    # A credit can appear inside a charge and separately as an adjustment.
+    # A promotion reference alone is not an event ID. Require a unique match
+    # in both directions, without rounding amounts or merging adjustments.
     by_ref: dict[str, list[InvoiceLine]] = {}
     for ln in lines:
         if include[ln.row_index] and ln.adjustment_ref is not None and (ln.line_type == "adjustment" or ln.credit != 0):
@@ -483,19 +546,19 @@ def _hygiene(lines: Sequence[InvoiceLine], flags: dict[int, list[str]], grain: t
         if len(group) < 2:
             continue
         inline = [ln for ln in group if ln.line_type == "charge"]
-        kept_adjustments: list[InvoiceLine] = []
-        for ln in group:
-            if ln.line_type != "adjustment":
-                continue
-            twin = next((c for c in inline if usd(c.credit) == usd(ln.net_cost)), None)
-            twin = twin or next((a for a in kept_adjustments if usd(a.net_cost) == usd(ln.net_cost)), None)
-            if twin is not None:
-                include[ln.row_index] = False
-                reasons[ln.row_index].append(f"credit_{ref}_already_represented_in_row_{twin.row_index}")
+        adjustments = [ln for ln in group if ln.line_type == "adjustment" and ln.net_cost < ZERO
+                       and ln.adjustment_kind in ("provider_one_off_credit", "provider_recurring_discount")]
+        pairs = _credit_pairs(inline, adjustments)
+        amounts = {c.credit for c in inline}
+        for adj in adjustments:
+            idx = adj.row_index
+            if idx in pairs:
+                include[idx] = False
+                reasons[idx].append(f"credit_{ref}_already_represented_in_row_{pairs[idx]}")
+            elif inline and adj.net_cost not in amounts:
+                flags[idx].append(f"credit_{ref}_amount_differs_from_inline_credit")
             else:
-                kept_adjustments.append(ln)
-                if inline:
-                    flags[ln.row_index].append(f"credit_{ref}_amount_differs_from_inline_credit")
+                flags[idx].append(f"credit_{ref}_ambiguous_adjustment")
         if len(inline) > 1:
             for ln in inline:
                 flags[ln.row_index].append(f"credit_ref_{ref}_shared_across_lines")
@@ -528,28 +591,48 @@ def _window_flags(lines: Sequence[InvoiceLine], start: dt.date, end: dt.date) ->
 
 
 def read_csv_text(text: str) -> list[dict[str, str]]:
-    return [dict(r) for r in csv.DictReader(io.StringIO(text))]
+    """Validate column identity and width before turning rows into mappings."""
+    reader = csv.reader(io.StringIO(text.removeprefix("\ufeff"), newline=""), strict=True)
+    try:
+        headers = next(reader, None)
+        if headers is None:
+            return []
+        names = [h.strip().casefold() for h in headers]
+        if not names or not all(names) or len(set(names)) != len(names):
+            raise HeaderAliasError("CSV contains a repeated or missing column name.")
+        rows = []
+        for values in reader:
+            if not values:
+                continue
+            if len(values) != len(headers):
+                raise HeaderAliasError(f"CSV line {reader.line_num}: column count differs from header.")
+            rows.append(dict(zip(headers, values)))
+        return rows
+    except csv.Error as exc:
+        raise HeaderAliasError(f"Invalid CSV on line {reader.line_num}: {exc}") from exc
 
 
 def sum_quantity(lines: Iterable[InvoiceLine], attr: str = "used_qty") -> tuple[Decimal, str] | None:
-    """Sum a quantity across lines that share one unit. Mixed units raise."""
-    units: set[str] = set()
+    """Sum a complete, single-unit series. Never report a partial sum as a total."""
+    unit = None
     total = ZERO
-    any_value = False
+    complete = True
     for ln in lines:
         value = getattr(ln, attr)
-        if value is None:
-            continue
-        if ln.quantity_unit is None:
+        if ln.quantity_unit is not None:
+            if unit is not None and unit != ln.quantity_unit:
+                pair = sorted((unit, ln.quantity_unit))
+                raise UnitMismatchError(f"Refusing to add quantities in different units: {pair}.")
+            unit = ln.quantity_unit
+        elif value is not None:
             raise UnitMismatchError(f"row {ln.row_index}: quantity without unit")
-        units.add(ln.quantity_unit)
+        if value is None:
+            complete = False
+            continue
         total += value
-        any_value = True
-    if len(units) > 1:
-        raise UnitMismatchError(f"Refusing to add quantities in different units: {sorted(units)}.")
-    if not any_value:
+    if not complete or unit is None:
         return None
-    return total, units.pop()
+    return total, unit
 
 
 def require_same_grain(left: Sequence[str], right: Sequence[str]) -> None:

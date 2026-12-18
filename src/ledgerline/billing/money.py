@@ -17,15 +17,26 @@ CENT = Decimal("0.01")
 RATE_PLACES = Decimal("0.0001")
 ZERO = Decimal("0")
 
-_NUMBER_CLEAN = re.compile(r"[\s,$€£]")
+# One decimal point convention. A comma must separate a complete group of
+# three digits. Never remove punctuation or spaces before validating the value.
+_NUMBER = re.compile(
+    r"(?P<sign>[+-]?)"
+    r"(?:(?P<symbol>[$€£]) *(?P<inner_sign>[+-]?))?"
+    r"(?P<magnitude>(?:(?:[0-9]+|[0-9]{1,3}(?:,[0-9]{3})+)(?:\.[0-9]+)?|\.[0-9]+)(?:[Ee][+-]?[0-9]+)?)"
+)
+_CURRENCY = {"$": "USD", "€": "EUR", "£": "GBP"}
 
 
 class MoneyParseError(ValueError):
     """A billing amount or quantity could not be parsed exactly."""
 
 
-def dec(value: Any, *, field: str = "value") -> Decimal:
-    """Parse ``value`` to a finite Decimal. Accepts '(1,000.00)' accounting negatives."""
+def dec(value: Any, *, field: str = "value", currency: str | None = None) -> Decimal:
+    """Parse a finite decimal with optional thousands grouping or accounting parentheses.
+
+    Specify the currency code to validate a symbol, or the empty string for
+    physical quantities where no currency symbol is allowed.
+    """
     if isinstance(value, Decimal):
         out = value
     elif isinstance(value, bool):
@@ -36,18 +47,20 @@ def dec(value: Any, *, field: str = "value") -> Decimal:
         out = Decimal(str(value))
     elif isinstance(value, str):
         text = value.strip()
-        negative = text.startswith("(") and text.endswith(")")
-        if negative:
-            text = text[1:-1]
-        text = _NUMBER_CLEAN.sub("", text)
-        if text == "":
-            raise MoneyParseError(f"{field}: empty value")
+        accounting = text.startswith("(") and text.endswith(")")
+        match = _NUMBER.fullmatch(text[1:-1].strip() if accounting else text)
+        if not match:
+            raise MoneyParseError(f"{field}: invalid number {value!r}")
+        signs = match["sign"] + (match["inner_sign"] or "")
+        if len(signs) > 1 or (signs and accounting):
+            raise MoneyParseError(f"{field}: conflicting signs in {value!r}")
+        symbol = match["symbol"]
+        if symbol and currency is not None and _CURRENCY[symbol] != currency:
+            raise MoneyParseError(f"{field}: unexpected currency symbol {symbol!r}")
         try:
-            out = Decimal(text)
+            out = Decimal(("-" if accounting else signs) + match["magnitude"].replace(",", ""))
         except InvalidOperation as exc:
             raise MoneyParseError(f"{field}: cannot parse {value!r}") from exc
-        if negative:
-            out = -out
     else:
         raise MoneyParseError(f"{field}: unsupported type {type(value).__name__}")
     if not out.is_finite():
@@ -55,11 +68,11 @@ def dec(value: Any, *, field: str = "value") -> Decimal:
     return out
 
 
-def opt_dec(value: Any, *, field: str = "value") -> Decimal | None:
+def opt_dec(value: Any, *, field: str = "value", currency: str | None = None) -> Decimal | None:
     """Like :func:`dec` but blank or None means unknown (None), not zero."""
     if value is None or (isinstance(value, str) and value.strip() in {"", "-", "n/a", "NA", "null"}):
         return None
-    return dec(value, field=field)
+    return dec(value, field=field, currency=currency)
 
 
 def usd(value: Decimal) -> Decimal:

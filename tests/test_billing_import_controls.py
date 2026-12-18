@@ -1,0 +1,200 @@
+"""Offline regressions for invoice identity, credit scope and incomplete evidence (SIMULATED)."""
+
+import unittest
+from decimal import Decimal as D
+from itertools import permutations
+
+from ledgerline.billing import examples as E
+from ledgerline.billing.commitments import commitment_metrics
+from ledgerline.billing.explain import decompose_accelerator_change, explain_change
+from ledgerline.billing.invoice import (
+    CurrencyMismatchError, GrainMismatchError, HeaderAliasError, InvoiceError,
+    UnitMismatchError, normalize_unit, read_csv_text, sum_quantity,
+)
+from ledgerline.billing.money import MoneyParseError, dec
+from ledgerline.billing.reconcile import SchedulingRecord, reconcile_cash, unit_ladder
+from test_billing_hygiene import _batch, _row
+
+
+def _adjustment(i, amount, kind="provider_one_off_credit", **kwargs):
+    return _row(i, sku="ADJUSTMENT", charge_type="adjustment", pricing="", used="", rate="", unit="usd",
+                cost=amount, credit_id="shared", credit_type=kind, **kwargs)
+
+
+def _inline(i, **kwargs):
+    return _row(i, credits="-10", credit_type="provider_one_off_credit", credit_id="shared", **kwargs)
+
+
+def _block(i, used, purchased="100", term="1y"):
+    return _row(i, pricing="committed", term=term, purchased=purchased, used=used, rate="2", cost="200")
+
+
+class CreditScope(unittest.TestCase):
+    def test_anonymous_rows_do_not_duplicate_a_generated_identifier(self):
+        rows = [_row(1, line_id=""), _row(2, line_id="row-0"), _row(3, line_id=" ")]
+        for order in permutations(rows):
+            batch = _batch(order)
+            self.assertEqual(len(batch.included()), 3)
+            self.assertEqual(len(batch.flagged("source_id_missing")), 2)
+
+    def test_positive_adjustments_survive_shared_reference(self):
+        rows = [_adjustment(i, "25", "provider_one_off_charge", region=region)
+                for i, region in enumerate(("us-east", "us-west"))]
+        for order in permutations(rows):
+            cash = reconcile_cash(_batch(order, printed="50"))
+            self.assertEqual(cash["excluded_lines"], [])
+            self.assertEqual(cash["net_billed"], D(50))
+            self.assertTrue(cash["reconciled"])
+
+    def test_promotion_is_not_an_event_identifier(self):
+        for adjustment in (
+            _adjustment(2, "-10", region="us-west"),
+            _adjustment(2, "-10", "provider_recurring_discount"),
+            _adjustment(2, "-10.001"),
+            _adjustment(2, "-10", period_start="2026-11-02"),
+        ):
+            charge = _inline(1)
+            if "period_start" in adjustment:
+                charge["period_start"] = "2026-11-01"
+            for order in permutations([charge, adjustment]):
+                batch = _batch(order)
+                self.assertEqual(len(batch.included()), 2)
+                self.assertTrue(batch.status[order.index(adjustment)].flags)
+
+    def test_ambiguous_credits_survive_and_exact_match_recovers(self):
+        for rows in (
+            [_inline(1), _adjustment(2, "-10"), _adjustment(3, "-10")],
+            [_inline(1), _inline(2, region="us-west"), _adjustment(3, "-10", region="global")],
+        ):
+            for order in permutations(rows):
+                batch = _batch(order)
+                self.assertEqual(len(batch.included()), 3)
+                self.assertTrue(batch.flagged("credit_shared_ambiguous_adjustment"))
+        for order in permutations([_inline(1), _adjustment(2, "-10"),
+                                   _inline(3, region="us-west"), _adjustment(4, "-10", region="us-west")]):
+            batch = _batch(order)
+            self.assertEqual({ln.source_id for ln in batch.included()}, {"L1", "L3"})
+            self.assertEqual(reconcile_cash(batch)["net_billed"], D(60))
+
+
+class InputShape(unittest.TestCase):
+    def test_ragged_input_never_drops_a_later_column(self):
+        for order in permutations([_row(1), _row(2, net="20")]):
+            with self.assertRaises(HeaderAliasError):
+                _batch(order)
+        alias = _row(2, net="20")
+        alias["cost"] = alias.pop("amount")
+        for order in permutations([_row(1, net=""), alias, _row(3, net="")]):
+            self.assertEqual(reconcile_cash(_batch(order))["net_billed"], D(100))
+
+    def test_csv_rejects_repeated_missing_or_extra_columns(self):
+        for csv in ("amount,amount\n40,99", "Amount, amount \n40,99", "x,\n1,2",
+                    "x,y\n1", "x,y\n1,2,3", 'x,y\n1,"unterminated'):
+            with self.subTest(csv=csv), self.assertRaises(HeaderAliasError):
+                read_csv_text(csv)
+        self.assertEqual(read_csv_text('\ufeffline_id,amount\nA,"1,000.00"'),
+                         [{"line_id": "A", "amount": "1,000.00"}])
+
+    def test_different_invoice_ids_cannot_share_capacity(self):
+        block = dict(_block(1, "0"), invoice="A")
+        demand = _row(2, used="100", invoice="B")
+        for order in permutations([block, demand]):
+            with self.assertRaises(InvoiceError):
+                _batch(order, invoice_id="A")
+        with self.assertRaises(InvoiceError):
+            _batch([_row(1)], invoice_id=" ")
+        corrected = _batch([block, dict(demand, invoice="A")], invoice_id="A")
+        self.assertEqual(commitment_metrics(corrected)["total_overlap_ceiling_value"], D(400))
+
+    def test_signed_reversals_must_be_adjustments(self):
+        for row in (_block(1, "-1"), _block(1, "25", purchased="-100"),
+                    _row(2, rate="-2", cost="-200"), _row(3, cost="-200"),
+                    _row(4, net="-10"), _row(5, used="-5"), _row(6, rate="NaN", cost="4")):
+            with self.subTest(row=row), self.assertRaises(ValueError):
+                _batch([row])
+        batch = _batch([_row(1), _adjustment(2, "-50")], printed="-10")
+        self.assertTrue(reconcile_cash(batch)["reconciled"])
+
+    def test_numbers_reject_sign_and_grouping_ambiguity(self):
+        for value in ("(-12.50)", "(+12.50)", "1,25", "1 2", "1,00,000", "12$3", "$€1", "-$-3", "1_234"):
+            with self.subTest(value=value), self.assertRaises(MoneyParseError):
+                dec(value)
+        for value in ("(1,234.50)", "($1,234.50)", "-$1,234.50", "$-1234.5"):
+            self.assertEqual(dec(value), D("-1234.50"))
+        self.assertEqual(dec(".05"), D("0.05"))
+        for row in (_row(1, cost="€2.00"), _row(1, used="$10", cost="40")):
+            with self.assertRaises(MoneyParseError):
+                _batch([row])
+        euro = _batch([_row(1, currency="EUR", cost="€40")], printed="€40")
+        self.assertTrue(reconcile_cash(euro)["reconciled"])
+
+
+class QuantityCoverage(unittest.TestCase):
+    def test_every_schedule_measurement_requires_matching_units(self):
+        def record(i, queued, unit="gpu_hour"):
+            return SchedulingRecord(str(i), E.H100, "us-east", D(1), queued_qty=queued, unit=unit)
+
+        batch = _batch([_row(1)])
+        with self.assertRaises(UnitMismatchError):
+            unit_ladder(batch, [record(1, D(7), "tb"), record(2, None)])
+        partial = unit_ladder(batch, [record(1, D(7)), record(2, None)])[0]
+        self.assertIsNone(partial["queued_or_unmet"])
+        self.assertNotEqual(partial["queued_status"], "evidenced")
+        recovered = unit_ladder(batch, [record(1, D(7)), record(2, D(0))])[0]
+        self.assertEqual(recovered["queued_or_unmet"], D(7))
+        self.assertEqual(recovered["queued_status"], "evidenced")
+
+    def test_one_missing_quantity_makes_the_sum_unknown(self):
+        for unit in ("", "gpu_hour"):
+            batch = _batch([_row(1), _row(2, used="", cost="40", unit=unit)])
+            self.assertIsNone(sum_quantity(batch.included()))
+            row = unit_ladder(batch)[0]
+            self.assertIsNone(row["consumed"])
+            self.assertIsNone(row["billed"])
+        mixed = _batch([_block(1, "10"), _block(2, "20", purchased="")])
+        self.assertIsNone(unit_ladder(mixed)[0]["purchased"])
+        self.assertEqual(unit_ladder(mixed)[0]["consumed"], D(30))
+
+    def test_binary_units_are_not_decimal_aliases(self):
+        for binary, decimal, sku in (("GiB", "GB", "egress-interregion"), ("TiB", "TB", "egress-internet"),
+                                     ("GiB-month", "GB-month", "storage-tier1-flash")):
+            self.assertNotEqual(normalize_unit(binary), normalize_unit(decimal))
+            with self.assertRaises(UnitMismatchError):
+                _batch([_row(1, sku=sku, unit=binary), _row(2, sku=sku, unit=decimal)])
+            self.assertEqual(unit_ladder(_batch([_row(1, sku=sku, unit=decimal)]))[0]["consumed"], D(10))
+        with self.assertRaises(UnitMismatchError):
+            decompose_accelerator_change(_batch([_row(1)]).included(), E.case_a_batch().included())
+
+    def test_incomplete_spend_change_never_invents_usage_or_idle(self):
+        base = _batch([_block(1, "10"), _row(2)])
+        comp = _batch([_block(1, ""), _row(2, used="", cost="40")])
+        for periods in ([("a", base), ("b", comp)], [("b", comp), ("a", base)]):
+            report = explain_change(periods)
+            self.assertIsNone(report["recorded_gpu_hours_change_pct"])
+            key = "comparison" if periods[1][1] is comp else "base"
+            result = report["accelerator_decomposition"][0]
+            for field in ("paid_idle_qty", "committed_used", "on_demand_qty"):
+                self.assertIsNone(result[f"{key}_{field}"])
+        recovered = explain_change([("a", base), ("b", _batch([_block(1, "0"), _row(2, used="0")]))])
+        self.assertEqual(recovered["recorded_gpu_hours_change_pct"], D(-1))
+
+    def test_overage_cannot_cancel_idle_of_another_term(self):
+        base = _batch([_block(1, "10")])
+        for rows in ([_block(1, "125")], [_block(1, "125"), _block(2, "25", term="3y")]):
+            comp = _batch(rows)
+            result = explain_change([("a", base), ("b", comp)])["accelerator_decomposition"][0]
+            idle = sum(row["paid_idle_qty"] for row in commitment_metrics(comp)["commitments"])
+            self.assertEqual(result["comparison_paid_idle_qty"], idle)
+            self.assertIn("25 GPU-hours", " ".join(result["notes"]))
+
+    def test_cross_period_currency_and_grain_must_agree(self):
+        base = _batch([_row(1)])
+        comp = _batch([_row(2, currency="EUR", rate="10")])
+        with self.assertRaises(CurrencyMismatchError):
+            explain_change([("a", base), ("b", comp), ("c", base)])
+        with self.assertRaises(CurrencyMismatchError):
+            decompose_accelerator_change(base.included(), comp.included())
+        with self.assertRaises(GrainMismatchError):
+            explain_change([("a", base), ("b", _batch([_row(2)], grain=("invoice_id",)))])
+        self.assertEqual(explain_change([("a", base), ("b", _batch([_row(2, rate="10")]))])["underlying_change"],
+                         D(60))

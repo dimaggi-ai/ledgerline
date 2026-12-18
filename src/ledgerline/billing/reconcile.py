@@ -19,8 +19,8 @@ from dataclasses import dataclass
 from decimal import Decimal
 from typing import Any, Mapping, Sequence
 
-from ledgerline.billing.invoice import InvoiceBatch, InvoiceLine, UnitMismatchError, sum_quantity
-from ledgerline.billing.money import ZERO, usd
+from ledgerline.billing.invoice import InvoiceBatch, InvoiceLine, UnitMismatchError, normalize_unit, sum_quantity
+from ledgerline.billing.money import ZERO, dec, usd
 
 ONE_OFF_KINDS = frozenset({"provider_one_off_credit", "provider_one_off_charge"})
 RECURRING_KINDS = frozenset({"provider_recurring_discount"})
@@ -124,35 +124,33 @@ def unit_ladder(
     """Purchased, billed, consumed and productive units per (service, SKU, region)."""
     groups: dict[tuple[str, str, str], list[InvoiceLine]] = {}
     for ln in batch.included():
-        if ln.line_type != "charge" or ln.quantity_unit is None:
+        if ln.line_type != "charge":
             continue
         groups.setdefault((ln.service, ln.sku, ln.region), []).append(ln)
     sched: dict[tuple[str, str], list[SchedulingRecord]] = {}
     for rec in scheduling:
+        for value in (rec.consumed_qty, rec.productive_qty, rec.queued_qty):
+            if value is not None and dec(value, currency="") < ZERO:
+                raise ValueError("Scheduling quantities must be nonnegative.")
         sched.setdefault((rec.sku, rec.region), []).append(rec)
     out: list[dict[str, Any]] = []
     for (service, sku, region), lines in sorted(groups.items()):
+        recs = sched.get((sku, region), [])
+        units = {ln.quantity_unit for ln in lines if ln.quantity_unit is not None}
+        if not units and not recs:
+            continue  # Pure currency lines have no quantity ladder.
+        if len(units) != 1 or any(normalize_unit(r.unit) not in units for r in recs):
+            raise UnitMismatchError(f"{sku}/{region}: invoice and scheduling records require one unit.")
+        unit = units.pop()
         purchased = sum_quantity([ln for ln in lines if ln.pricing_model == "committed"], "purchased_qty")
         consumed = sum_quantity(lines, "used_qty")
-        billed_total = ZERO
-        unit = lines[0].quantity_unit
-        billed_known = True
-        for ln in lines:
-            if ln.quantity_unit != unit:
-                raise UnitMismatchError(f"{sku}/{region}: mixed units in one SKU group.")
-            if ln.billed_qty is None:
-                billed_known = False
-            else:
-                billed_total += ln.billed_qty
-        recs = sched.get((sku, region), [])
+        billed = sum_quantity(lines, "billed_qty")
         productive: Decimal | None = None
         queued: Decimal | None = None
         if recs and all(r.productive_qty is not None for r in recs):
-            if any(r.unit != unit for r in recs):
-                raise UnitMismatchError(f"{sku}/{region}: scheduling records not in {unit}.")
-            productive = sum((r.productive_qty for r in recs), ZERO)  # type: ignore[misc]
-        if recs and any(r.queued_qty is not None for r in recs):
-            queued = sum((r.queued_qty or ZERO for r in recs), ZERO)
+            productive = sum((dec(r.productive_qty) for r in recs), ZERO)
+        if recs and all(r.queued_qty is not None for r in recs):
+            queued = sum((dec(r.queued_qty) for r in recs), ZERO)
         out.append(
             {
                 "service": service,
@@ -160,7 +158,7 @@ def unit_ladder(
                 "region": region,
                 "unit": unit,
                 "purchased": None if purchased is None else purchased[0],
-                "billed": billed_total if billed_known else None,
+                "billed": None if billed is None else billed[0],
                 "consumed": None if consumed is None else consumed[0],
                 "productive": productive,
                 "productive_status": "evidenced" if productive is not None else "unknown_no_scheduling_evidence",

@@ -1,0 +1,377 @@
+"""Offline adversarial purchase and movement regressions on synthetic invoices."""
+
+from dataclasses import replace
+from decimal import Decimal as D
+import random
+import unittest
+
+from ledgerline.billing import examples as E
+from ledgerline.billing.commitments import ReductionInputs, commitment_metrics, non_accelerator_reduction_screen
+from ledgerline.billing.movability import WorkloadCandidate, assess_movability, decompose_intervals
+from ledgerline.billing.planning import offer_economics, plan_decision
+from test_billing_hygiene import _batch, _row
+
+KEY = (E.H100, "us-east")
+OFFER = E.case_c_offer()
+REQUIREMENT = E.case_c_requirement()
+EVIDENCE = E.case_a_full_evidence(rescheduling=True)[0]
+DEFER = "defer_pending_evidence"
+
+
+def _block(i=1, qty=100):
+    return _row(i, pricing="committed", term=f"{i}y", purchased=str(qty), used="0", rate="1")
+
+
+def _plan(offer=OFFER, requirement=REQUIREMENT, **kwargs):
+    return plan_decision(offer=offer, requirement=requirement, demand_scenarios={"high": D(800)},
+                         central_scenario="high", **kwargs)
+
+
+def _move(metrics, ev=EVIDENCE, billed=D(55500), **kwargs):
+    return assess_movability(metrics, evidence=[ev], billed_total=billed, **kwargs)
+
+
+class PurchaseControls(unittest.TestCase):
+    def test_missing_or_malformed_qualification_cannot_buy(self):
+        self.assertEqual(_plan(requirement=None)["recommendation"], DEFER)
+        for field, value in (
+            ("fabric_qualified", "false"), ("telemetry_ready", "false"),
+            ("fabric_qualified", 1), ("telemetry_ready", None), ("readiness", None),
+            ("readiness", replace(OFFER.readiness, telemetry_ready_week=None)),
+            ("start_week", float("nan")), ("start_week", True),
+            ("sla_termination_grace_weeks", -1), ("data_policy_tags", "us_data_residency"),
+            ("envelope_provided", dict(OFFER.envelope_provided, power_kw=D("NaN"))),
+        ):
+            with self.subTest(field=field, value=value):
+                answer = _plan(offer=replace(OFFER, **{field: value}))
+                self.assertEqual(answer["recommendation"], DEFER)
+                self.assertTrue(answer["qualification"]["unknown_checks"])
+        for field, value in (("hardware_profile", None), ("sku", " "), ("interconnect", "")):
+            args = {field: value}
+            self.assertEqual(_plan(replace(OFFER, **args), replace(REQUIREMENT, **args))["recommendation"], DEFER)
+        blank = _plan(replace(OFFER, region="", data_policy_tags=("",)),
+                      replace(REQUIREMENT, allowed_regions=("",), required_policy_tags=("",)))
+        self.assertEqual(blank["recommendation"], DEFER)
+        self.assertEqual(_plan()["recommendation"], "buy")
+
+    def test_nonfinite_milestones_and_money_are_refused(self):
+        for bad in (float("nan"), float("inf"), False, -1):
+            with self.assertRaises(ValueError):
+                replace(OFFER.readiness, power_ready_week=bad)
+            with self.assertRaises(ValueError):
+                replace(OFFER.readiness, telemetry_ready_week=bad)
+            with self.assertRaises(ValueError):
+                _plan(on_demand_cap=bad)
+            with self.assertRaises(ValueError):
+                replace(OFFER, committed_rate=bad)
+
+    def test_failed_or_unknown_purchase_supplies_no_capacity(self):
+        for offer, expected in ((E.case_c_offer(readiness_ok=False), "hold"),
+                                (replace(OFFER, fabric_qualified=None), DEFER),
+                                (OFFER, "buy")):
+            answer = _plan(offer, on_demand_cap=D(0))
+            self.assertEqual(answer["recommendation"], expected)
+            self.assertEqual(answer["scenarios"][0]["unserved_if_on_demand_capped"], 0 if expected == "buy" else 800)
+
+    def test_unknown_quantity_prevents_unqualified_economic_claim(self):
+        metrics = commitment_metrics(_batch([_block(), _row(2, used="", cost="400")]))
+        assessment = _move(metrics)
+        for args in ({"movability": assessment}, {"commitment_report": metrics}):
+            answer = _plan(**args)
+            self.assertIsNone(answer["unverified_reuse_qty"])
+            self.assertEqual(answer["recommendation"], DEFER)
+        failed = _plan(replace(OFFER, fabric_qualified=False), movability=assessment)
+        self.assertEqual(failed["recommendation"], "hold")
+
+    def test_renewal_needs_assessment_of_outstanding_reuse(self):
+        metrics = commitment_metrics(_batch([_block(), _row(2, used="100")]))
+        blocked = _move(metrics, replace(EVIDENCE, contract_eligible=False))
+        pending = assess_movability(metrics, billed_total=D(500))
+        for assessment, expected in ((None, DEFER), (pending, DEFER), (blocked, "reduce_at_renewal"),
+                                     (_move(metrics), "hold")):
+            answer = _plan(None, None, commitment_report=metrics, renewals={KEY: True}, movability=assessment)
+            self.assertEqual(answer["recommendation"], expected)
+
+    def test_movement_summary_must_describe_identifiable_rows(self):
+        metrics = commitment_metrics(E.case_a_batch())
+        pending = assess_movability(metrics, billed_total=D(55500))
+        supported = _move(metrics)
+        east, west = pending["rows"]
+        malformed = [
+            {}, {"status": "unknown"}, {"status": "unknown", "rows": []},
+            {"status": "evidence_supported", "rows": None}, {"status": "unknown", "rows": [None]},
+            dict(pending, status="unsupported"), dict(pending, status="evidence_supported"),
+            dict(supported, status="unknown"), dict(pending, rows=[west]), dict(pending, rows=[east, east]),
+            dict(pending, rows=[dict(east, status="unsupported")]),
+        ]
+        for field in ("sku", "region", "term"):
+            missing = {k: v for k, v in east.items() if k != field}
+            malformed.append(dict(pending, rows=[missing]))
+            for invalid in (None, "", " ", " padded", []):
+                malformed.append(dict(pending, rows=[dict(east, **{field: invalid})]))
+        for i, assessment in enumerate(malformed):
+            with self.subTest(case=i), self.assertRaises(ValueError):
+                _plan(movability=assessment)
+        self.assertEqual(_plan(movability=pending)["recommendation"], DEFER)
+        self.assertEqual(_plan(movability=supported)["recommendation"], "buy")
+
+    def test_movement_quantities_and_states_cannot_erase_opportunities(self):
+        metrics = commitment_metrics(E.case_a_batch())
+        pending = assess_movability(metrics, billed_total=D(55500))
+        supported = _move(metrics)
+        for bad in (-100, D("-0.01"), False, D("NaN"), D("Infinity"), float("nan"), "0"):
+            for base, field in ((pending, "theoretical_ceiling_qty"), (supported, "evidence_supported_qty")):
+                row = dict(base["rows"][0], **{field: bad})
+                with self.subTest(field=field, bad=bad), self.assertRaises(ValueError):
+                    _plan(movability=dict(base, rows=[row]))
+        east = supported["rows"][0]
+        for patch in ({"status": "nothing_to_move", "evidence_supported_qty": D(0)},
+                      {"evidence_supported_qty": D(3001)}, {"evidence_supported_qty": None},
+                      {"theoretical_ceiling_qty": None}):
+            with self.subTest(patch=patch), self.assertRaises(ValueError):
+                _plan(movability=dict(supported, rows=[dict(east, **patch)]))
+        with self.assertRaises(ValueError):
+            _plan(movability=dict(pending, rows=[dict(pending["rows"][0], evidence_supported_qty=0)]))
+        forged = dict(east, status="nothing_to_move", evidence_supported_qty=0, theoretical_ceiling_qty=0)
+        with self.assertRaises(ValueError):
+            _plan(movability=dict(supported, rows=[forged]), commitment_report=metrics)
+        absent = dict(supported, rows=[supported["rows"][1]])
+        self.assertEqual(_plan(movability=absent, commitment_report=metrics)["recommendation"], DEFER)
+        self.assertEqual(_plan(movability=supported, commitment_report=metrics)["recommendation"], "buy")
+
+    def test_zero_ceiling_has_one_consistent_state_for_purchase_and_renewal(self):
+        metrics = commitment_metrics(_batch([_block(qty=1000), _row(2, used="0")]))
+        assessment = assess_movability(metrics, billed_total=D(1000))
+        row, = assessment["rows"]
+        self.assertEqual(row["status"], "nothing_to_move")
+        for status, qty in (("unknown", None), ("evidence_supported", 0)):
+            malformed = dict(row, status=status, evidence_supported_qty=qty)
+            for report in (None, metrics):
+                with self.subTest(status=status, report=report is not None), self.assertRaises(ValueError):
+                    _plan(movability={"status": status, "rows": [malformed]}, commitment_report=report,
+                          renewals={KEY: True})
+        actual = _plan(movability=assessment, commitment_report=metrics, renewals={KEY: True})
+        self.assertEqual(actual["unverified_reuse_qty"], 0)
+        self.assertEqual(actual["reuse_status"], "evidence_supported")
+        self.assertEqual(actual["renewal_actions"][0]["action"], "reduce_at_renewal")
+
+    def test_missing_assessment_changes_effective_status_even_when_verdict_holds(self):
+        incomplete = {"rows": [], "status": "evidence_supported"}
+        for qty, expected_bound, expected_status, action in (
+            ("0", 0, "evidence_supported", "buy"), ("100", 100, "unknown", "buy"),
+            ("400", 400, "unknown", DEFER), ("", None, "unknown", DEFER),
+        ):
+            with self.subTest(usage=qty):
+                metrics = commitment_metrics(_batch([_block(qty=1000), _row(2, used=qty, cost=None if qty else "400")]))
+                result = _plan(movability=incomplete, commitment_report=metrics)
+                self.assertEqual(result["reuse_status"], expected_status)
+                self.assertEqual(result["unverified_reuse_qty"], expected_bound)
+                self.assertEqual(result["recommendation"], action)
+                self.assertEqual(_plan(commitment_report=metrics)["reuse_status"], "not_assessed")
+                if qty:
+                    recovered = _plan(movability=_move(metrics), commitment_report=metrics)
+                    self.assertEqual(recovered["reuse_status"], "evidence_supported")
+                    self.assertEqual(recovered["recommendation"], "buy")
+
+    def test_no_pool_zero_and_unrelated_reuse_preserve_valid_decisions(self):
+        self.assertEqual(_plan()["recommendation"], "buy")
+        for batch in (_batch([_row(1)]), _batch([_block()]),
+                      _batch([_block(), _row(2, used="400")])):
+            metrics = commitment_metrics(batch)
+            assessment = _move(metrics)
+            self.assertEqual(_plan(movability=assessment, commitment_report=metrics)["recommendation"], "buy")
+        west = commitment_metrics(_batch([dict(_block(), region="us-west"),
+                                          _row(2, region="us-west", used="", cost="400")]))
+        other = assess_movability(west, billed_total=D(500))
+        self.assertEqual(other["status"], "unknown")
+        self.assertEqual(_plan(movability=other, commitment_report=west)["recommendation"], "buy")
+
+    def test_break_even_requires_a_reachable_crossing(self):
+        for rate, threshold, delta, phrase in (
+            (5, None, 1000, "unreachable"), (4, 1000, 0, "ties"), (2, 500, -2000, "above"),
+        ):
+            offer = replace(OFFER, committed_rate=D(rate))
+            econ = offer_economics(offer, D(2000))
+            self.assertEqual(econ["break_even_demand"], threshold)
+            self.assertEqual(econ["buy_minus_on_demand"], delta)
+            self.assertIn(phrase, _plan(offer)["what_would_change_it"][0])
+
+
+class MovementControls(unittest.TestCase):
+    def test_idle_share_rounds_after_applying_quantity_to_cost(self):
+        for used, expected in ((13, "0.01"), (14, "0.01"), (15, "0.00")):
+            with self.subTest(used=used):
+                batch = _batch([_row(1, pricing="committed", purchased="28", used=str(used), rate="", cost="0.01")])
+                row, = commitment_metrics(batch)["commitments"]
+                self.assertEqual(row["paid_idle_value"], D(expected))
+
+
+    def test_billed_od_is_a_bound_even_if_only_one_rate_is_declared(self):
+        bill = _batch([_block(), _row(2, used="1", rate="4"),
+                       _row(3, used="99", rate="", cost="99")], printed="203")
+        cm = commitment_metrics(bill)
+        self.assertEqual(cm["total_overlap_ceiling_value"], D("103.00"))
+        full = _move(cm, billed=D(203))
+        self.assertEqual(full["total_evidence_supported_avoidable"], D("103.00"))
+        self.assertEqual(full["modeled_bill_after_moves"], D(100))
+        # There is no evidence about which tariff the selected 50 h would displace.
+        partial = _move(cm, replace(EVIDENCE, compatible_qty=D(50)), D(203))
+        self.assertIsNone(partial["total_evidence_supported_avoidable"])
+
+    def test_cost_with_no_usage_is_not_a_movable_charge(self):
+        bill = _batch([_block(), _row(2, used="25", rate="2"), _row(3, used="0", cost="75", rate="")])
+        self.assertEqual(_move(commitment_metrics(bill))["total_evidence_supported_avoidable"], 50)
+
+    def test_price_with_full_precision_and_discount_bound(self):
+        for credits, expected in (("", "12.35"), ("-1.27", "11.08")):
+            usage = _row(2, used="1000", rate="0.012350", cost="12.35", credits=credits,
+                         credit_type="provider_recurring_discount" if credits else "")
+            cm = commitment_metrics(_batch([_block(qty=1000), usage]))
+            self.assertEqual(cm["total_overlap_ceiling_value"], D("12.35"))
+            self.assertEqual(_move(cm)["total_evidence_supported_avoidable"], D(expected))
+
+    def test_only_known_costs_and_explicit_eligibility_unlock_savings(self):
+        cm = commitment_metrics(E.case_a_batch())
+        for missing in ("transfer_cost", "switching_cost_per_unit", "contract_eligible",
+                        "workload_constraints_ok", "commitment_kind", "rescheduling_allowed"):
+            row = _move(cm, replace(EVIDENCE, **{missing: None}))
+            self.assertIsNone(row["total_evidence_supported_avoidable"])
+            self.assertIsNone(row["modeled_bill_after_moves"])
+        for flag in ("contract_eligible", "workload_constraints_ok", "rescheduling_allowed", "commitment_kind"):
+            with self.assertRaises(ValueError):
+                _move(cm, replace(EVIDENCE, **{flag: "false"}))
+        self.assertEqual(_move(cm, replace(EVIDENCE, transfer_cost=D(12000)))["total_evidence_supported_avoidable"], 0)
+        self.assertEqual(_move(cm)["total_evidence_supported_avoidable"], 12000)
+
+    def test_sub_cent_terms_conserve_money_and_preserve_each_ceiling(self):
+        terms = [_block(i, 1) for i in (1, 2, 3)]
+        for rate in ("0.004", "0.005", "0.009", "0.012350"):
+            cm = commitment_metrics(_batch(terms + [_row(4, used="3", rate=rate)]))
+            result = _move(cm)
+            self.assertEqual(result["total_evidence_supported_avoidable"], cm["total_overlap_ceiling_value"])
+            self.assertEqual(sum(row["evidence_supported_avoidable"] for row in result["rows"]),
+                             cm["total_overlap_ceiling_value"])
+            for row in result["rows"]:
+                self.assertEqual(row["evidence_supported_avoidable"], row["theoretical_ceiling_value"])
+        low = commitment_metrics(_batch(terms + [_row(4, used="5", rate="0.004")]))
+        self.assertEqual(low["total_overlap_ceiling_value"], D("0.01"))
+        self.assertEqual([r["overlap_ceiling_value"] for r in low["commitments"]], [0, D("0.01"), 0])
+
+    def test_partial_movements_conserve_discounted_cents(self):
+        rng = random.Random(2243)
+        for _ in range(100):
+            terms = [_block(i + 1, rng.randrange(1, 12)) for i in range(rng.randrange(1, 9))]
+            rate = D(rng.randrange(1, 20)) / 1000
+            od_qty = D(rng.randrange(1, 100))
+            fee = D(rng.randrange(20)) / 100
+            rebate = D(rng.randrange(int(rate * od_qty * 100) + 1)) / 100
+            ev = replace(EVIDENCE, transfer_cost=fee, compatible_qty=D(rng.randrange(70)))
+            usage = _row(len(terms) + 1, used=str(od_qty), rate=str(rate), credits=str(-rebate),
+                         credit_type="provider_recurring_discount")
+            cm = commitment_metrics(_batch(terms + [usage]), reserve_qty={KEY: D(rng.randrange(25))})
+            result = _move(cm, ev)
+            rows = result["rows"]
+            self.assertEqual(sum(r["evidence_supported_avoidable"] for r in rows),
+                             result["total_evidence_supported_avoidable"])
+            self.assertIn(sum(r["incremental_costs"] for r in rows), (0, fee))
+            self.assertTrue(all(0 <= r["evidence_supported_avoidable"] <= r["theoretical_ceiling_value"]
+                                for r in rows))
+
+    def test_unmatched_reserve_and_excess_savings_are_refused(self):
+        bill = E.case_a_batch()
+        with self.assertRaisesRegex(ValueError, "reserve_qty"):
+            commitment_metrics(bill, reserve_qty={(E.H100, "unknown"): D(3)})
+        with self.assertRaisesRegex(ValueError, "exceed invoice"):
+            _move(commitment_metrics(bill), billed=D(12))
+
+    def test_invalid_quantities_and_negative_fees_are_refused(self):
+        bill = E.case_a_batch()
+        cm = commitment_metrics(bill)
+        for value in (D(-1), D("NaN"), D("Infinity")):
+            with self.assertRaises(ValueError):
+                commitment_metrics(bill, reserve_qty={KEY: value})
+            for field in ("compatible_qty", "hardware_available_qty", "switching_cost_per_unit", "transfer_cost"):
+                with self.subTest(field=field, value=value), self.assertRaises(ValueError):
+                    _move(cm, replace(EVIDENCE, **{field: value}))
+            with self.assertRaises(ValueError):
+                _move(cm, workloads=[WorkloadCandidate("w", *KEY, value, True, True)])
+            with self.assertRaises(ValueError):
+                decompose_intervals([replace(E.case_a_intervals_matching()[0], on_demand_qty=value)])
+
+    def test_conflicting_candidates_cannot_change_results_by_order(self):
+        cm = commitment_metrics(_batch([_block(), _row(2, used="100")]))
+        allowed = WorkloadCandidate("same", *KEY, D(5), True, True)
+        denied = replace(allowed, placement_compatible=False, on_demand_qty=D(100))
+        for pair in ([allowed, denied], [denied, allowed], [allowed, allowed]):
+            with self.assertRaises(ValueError):
+                _move(cm, workloads=pair)
+        self.assertEqual(_move(cm, workloads=[allowed])["total_evidence_supported_avoidable"], D(20))
+        self.assertEqual(_move(cm, workloads=[denied])["total_evidence_supported_avoidable"], D(0))
+
+    def test_transfer_fee_and_final_od_balance_shared_by_terms(self):
+        cm = commitment_metrics(_batch([_block(), _block(2), _row(3, used="200")]))
+        result = _move(cm, replace(EVIDENCE, transfer_cost=D(500)), D(1000))
+        self.assertEqual(result["total_evidence_supported_avoidable"], 300)
+        self.assertEqual(result["modeled_bill_after_moves"], 700)
+        self.assertEqual([r["remaining_on_demand_qty"] for r in result["rows"]], [0, 0])
+        self.assertEqual(sum(r["incremental_costs"] for r in result["rows"]), 500)
+        self.assertEqual(sum(r["evidence_supported_avoidable"] for r in result["rows"]), 300)
+        capped = _move(cm, replace(EVIDENCE, transfer_cost=D(500), hardware_available_qty=D(100)))
+        self.assertEqual(capped["total_evidence_supported_avoidable"], 0)
+
+    def test_shared_resource_conservation(self):
+        rng = random.Random(12018)
+        for _ in range(80):
+            n = rng.randrange(1, 6)
+            terms = [_block(i + 1, rng.randrange(151)) for i in range(n)]
+            demand, reserve, compatible, hardware, work = [D(rng.randrange(600)) for _ in range(5)]
+            cm = commitment_metrics(_batch(terms + [_row(n + 1, used=str(demand))]), reserve_qty={KEY: reserve})
+            idle = sum(t["paid_idle_qty"] for t in cm["commitments"])
+            ev = replace(EVIDENCE, compatible_qty=compatible, hardware_available_qty=hardware)
+            result = _move(cm, ev, workloads=[WorkloadCandidate("w", *KEY, work, True, True)])
+            expected = min(demand, compatible, hardware, work, max(0, idle - reserve))
+            self.assertEqual(sum(r["evidence_supported_qty"] for r in result["rows"]), expected)
+            self.assertTrue(all(r["remaining_paid_idle_qty"] >= 0 for r in result["rows"]))
+            self.assertTrue(all(r["remaining_on_demand_qty"] == demand - expected for r in result["rows"]))
+            self.assertEqual(result["total_evidence_supported_avoidable"], 4 * expected)
+
+    def test_intervals_reconcile_before_savings_are_claimed(self):
+        cm = commitment_metrics(E.case_a_batch())
+        ev = replace(EVIDENCE, rescheduling_allowed=False)
+        sample = E.case_a_intervals_no_overlap()
+        for windows in (sample[-1:], sample[1:],
+                        [replace(sample[0], committed_cap_qty=D(21)), *sample[1:]],
+                        [replace(sample[0], committed_used_qty=D(19)), *sample[1:]]):
+            result = _move(cm, ev, intervals=windows)
+            self.assertIsNone(result["total_evidence_supported_avoidable"])
+            self.assertIn("incomplete interval", result["rows"][0]["reasons"][0])
+        self.assertEqual(_move(cm, ev, intervals=sample)["total_evidence_supported_avoidable"], D(0))
+        self.assertEqual(_move(cm, ev, intervals=E.case_a_intervals_matching())["total_evidence_supported_avoidable"],
+                         D(12000))
+
+    def test_interval_identity_and_duration(self):
+        first = replace(E.case_a_intervals_matching()[0], interval_start="2026-11-01T00:00Z")
+        for variant in ("2026-11-01T00:00:00+00:00", "2026-11-01T03:00+03:00", "2026-11-01T00:59"):
+            with self.assertRaises(ValueError):
+                decompose_intervals([replace(first, interval_start=variant), first])
+        for minutes in (0, 61):
+            with self.assertRaises(ValueError):
+                decompose_intervals([replace(first, duration_minutes=minutes)])
+        with self.assertRaises(ValueError):
+            _move(commitment_metrics(E.case_a_batch()), intervals=[replace(first, interval_start="2026-12-01T00:00")])
+        half = replace(first, duration_minutes=30)
+        pair = [replace(half, interval_start="2026-11-01T00:30Z"), half]
+        self.assertEqual(decompose_intervals(pair)[KEY]["intervals"], 2)
+
+    def test_egress_and_storage_require_marginal_price(self):
+        cases = [("egress", "egress-internet", "tb", {"avoidable_transfer_qty": D(3)}),
+                 ("storage", "storage-tier2-object", "gb-month",
+                  {"expired_retention_qty": D(3), "checkpoint_write_bw_required_ratio": D("0.3")})]
+        for service, sku, unit, inputs in cases:
+            ev = ReductionInputs(**inputs, evidence_refs=("synthetic:price",))
+            for rate, expected in (("", None), ("50", D("150.00"))):
+                bill = _batch([_row(1, sku=sku, unit=unit, used="10", rate=rate, cost="500")])
+                row = non_accelerator_reduction_screen(bill, {(service, sku, KEY[1]): ev})[0]
+                self.assertEqual(row["candidate_reduction"], expected)
+                if expected is None:
+                    self.assertIn("unit_rate", row["missing_inputs"])

@@ -15,13 +15,14 @@ Provides:
     Forecast Error (CFE) with an explicit spot-availability cap, unmet-demand
     starvation penalty, and alpha_under sensitivity range [1.25, 1.65, 2.25]
   - Exact zero-sum Forecast-Error Attribution Tree decomposing total dollar
-    variance into six root causes.
+    variance into six evidenced causes and a residual.
 """
 
 from __future__ import annotations
 
 import math
 from dataclasses import asdict, dataclass, field
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from typing import Any, Mapping, Sequence
 
 # Dated 2026-12-10 SIMULATED unit economics for non-accelerator envelopes
@@ -173,7 +174,7 @@ class AttributionNode:
 
     cause: str
     variance_usd: float
-    share_of_total: float
+    share_of_total: float | None
     description: str
     evidence_class: str = "SIMULATED"
 
@@ -399,58 +400,64 @@ def compute_forecast_error_metrics(
     )
 
 
-def build_error_attribution_tree(
-    total_variance_usd: float,
-    driver_components: Mapping[str, float],
-) -> ErrorAttributionTree:
-    """Decompose total dollar variance into evidenced causes plus an explicit residual.
+def _attribution_cents(value: float | Decimal) -> int:
+    """Use the same half-up rule for every signed input, before balancing the tree."""
+    if isinstance(value, bool) or not isinstance(value, (int, float, Decimal)):
+        raise AttributionError("Attribution requires numeric USD amounts.")
+    amount = Decimal(str(value))
+    if not amount.is_finite():
+        raise AttributionError("Attribution requires finite USD amounts.")
+    try:
+        return int(amount.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP) * 100)
+    except InvalidOperation as exc:
+        raise AttributionError("Attribution amount exceeds cent precision.") from exc
 
-    Supported causes, including ``roadmap_demand_shift``, keep exactly the dollars the
-    caller evidences. Whatever they do not explain goes to ``unexplained_residual``, so
-    ``sum(nodes) == total_variance_usd`` holds exactly in cents without relabelling
-    unexplained dollars as roadmap demand.
+
+def _attribution_dollars(cents: int) -> float:
+    # The public report uses JSON numbers. Never silently lose a cent in that conversion.
+    dollars = cents / 100
+    if Decimal(str(dollars)) * 100 != cents:
+        raise AttributionError("Attribution amount loses cents in the report.")
+    return dollars
+
+
+def build_error_attribution_tree(
+    total_variance_usd: float | Decimal,
+    driver_components: Mapping[str, float | Decimal],
+) -> ErrorAttributionTree:
+    """Balance evidenced causes and an explicit residual in integer cents.
+
+    Shares are signed contributions divided by the absolute reported total. They
+    can exceed one when opposing causes cancel and are undefined for a zero total.
+    Only supplied evidence can be attributed to roadmap demand.
     """
-    if not math.isfinite(total_variance_usd):
-        raise ValueError(f"total_variance_usd must be finite (got {total_variance_usd}).")
+    total_cents = _attribution_cents(total_variance_usd)
     unknown = sorted(set(driver_components) - set(EVIDENCED_ATTRIBUTION_CAUSES))
     if unknown:
         raise AttributionError(
             f"Unknown or derived attribution cause(s) {unknown}; the residual cannot be supplied."
         )
 
-    values: dict[str, float] = {}
-    for cause in EVIDENCED_ATTRIBUTION_CAUSES:
-        val = float(driver_components.get(cause, 0.0))
-        if not math.isfinite(val):
-            raise ValueError(f"Driver component '{cause}' must be finite (got {val}).")
-        values[cause] = round(val, 2)
-
-    # Exact cent arithmetic for the balancing residual.
-    total_cents = round(total_variance_usd * 100)
-    explained_cents = sum(round(v * 100) for v in values.values())
-    values["unexplained_residual"] = (total_cents - explained_cents) / 100
-
-    denom = abs(total_variance_usd) if abs(total_variance_usd) > 1e-9 else 1.0
-    nodes: list[AttributionNode] = []
-    for cause in ATTRIBUTION_CAUSES:
-        val = values[cause]
-        nodes.append(
-            AttributionNode(
-                cause=cause,
-                variance_usd=val,
-                share_of_total=round(val / denom, 6),
-                description=CAUSE_DESCRIPTIONS[cause],
-                evidence_class="SIMULATED",
-            )
+    values = {
+        cause: _attribution_cents(driver_components.get(cause, 0))
+        for cause in EVIDENCED_ATTRIBUTION_CAUSES
+    }
+    explained_cents = sum(values.values())
+    values["unexplained_residual"] = total_cents - explained_cents
+    nodes = [
+        AttributionNode(
+            cause=cause,
+            variance_usd=_attribution_dollars(values[cause]),
+            share_of_total=round(values[cause] / abs(total_cents), 6) if total_cents else None,
+            description=CAUSE_DESCRIPTIONS[cause],
         )
-
-    reconciled_cents = sum(round(n.variance_usd * 100) for n in nodes)
-    reconciliation_error = abs(total_cents - reconciled_cents) / 100
+        for cause in ATTRIBUTION_CAUSES
+    ]
+    reconciled_cents = sum(values[cause] for cause in ATTRIBUTION_CAUSES)
     return ErrorAttributionTree(
-        total_variance_usd=total_cents / 100,
+        total_variance_usd=_attribution_dollars(total_cents),
         nodes=nodes,
-        reconciliation_error_usd=reconciliation_error,
-        evidence_class="SIMULATED",
-        explained_usd=explained_cents / 100,
-        unexplained_residual_usd=values["unexplained_residual"],
+        reconciliation_error_usd=_attribution_dollars(abs(total_cents - reconciled_cents)),
+        explained_usd=_attribution_dollars(explained_cents),
+        unexplained_residual_usd=_attribution_dollars(values["unexplained_residual"]),
     )

@@ -179,6 +179,8 @@
   },
   "case_a": {
     "commitments": {
+      "billing_period_end": "2026-11-30",
+      "billing_period_start": "2026-11-01",
       "boundary_rule": "overlap counted only within the same billing SKU and region; no hardware substitution",
       "commitments": [
         {
@@ -187,6 +189,8 @@
           "committed_qty": 10000,
           "committed_rate": 2,
           "effective_rate_per_used_unit": 2.8571,
+          "on_demand_gross_spend": 16000,
+          "on_demand_net_spend": 16000,
           "on_demand_rate": 4,
           "overlap_ceiling_qty": 3000,
           "overlap_ceiling_value": 12000,
@@ -201,6 +205,7 @@
             0
           ],
           "term": "1y",
+          "uniform_on_demand_pricing": true,
           "used_qty": 7000,
           "utilization": 0.7
         },
@@ -210,6 +215,8 @@
           "committed_qty": 5000,
           "committed_rate": 2,
           "effective_rate_per_used_unit": 5,
+          "on_demand_gross_spend": 0,
+          "on_demand_net_spend": 0,
           "on_demand_rate": null,
           "overlap_ceiling_qty": 0,
           "overlap_ceiling_value": 0,
@@ -224,6 +231,7 @@
             2
           ],
           "term": "1y",
+          "uniform_on_demand_pricing": null,
           "used_qty": 2000,
           "utilization": 0.4
         }
@@ -800,6 +808,8 @@
         "modeled_bill_after_moves": 55500,
         "rows": [
           {
+            "allocations": [],
+            "avoided_on_demand_charges": 0,
             "ceiling_label": "interval_tested",
             "checks": {
               "commitment_kind": null,
@@ -809,6 +819,7 @@
               "timing": false,
               "workload_constraints_ok": null
             },
+            "evidence_refs": [],
             "evidence_supported_avoidable": 0,
             "evidence_supported_qty": 0,
             "incremental_costs": 0,
@@ -1480,6 +1491,8 @@
         "status": "blocked"
       },
       "commitments": {
+        "billing_period_end": "2026-12-31",
+        "billing_period_start": "2026-12-10",
         "boundary_rule": "overlap counted only within the same billing SKU and region; no hardware substitution",
         "commitments": [
           {
@@ -1488,6 +1501,8 @@
             "committed_qty": 2000,
             "committed_rate": 2,
             "effective_rate_per_used_unit": 5,
+            "on_demand_gross_spend": 0,
+            "on_demand_net_spend": 0,
             "on_demand_rate": null,
             "overlap_ceiling_qty": 0,
             "overlap_ceiling_value": 0,
@@ -1502,6 +1517,7 @@
               0
             ],
             "term": "1y",
+            "uniform_on_demand_pricing": null,
             "used_qty": 800,
             "utilization": 0.4
           }

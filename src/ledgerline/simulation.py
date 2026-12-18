@@ -1041,7 +1041,7 @@ def run_simulation(
         hourly_spot_usd=blended_spot,
     )
     attribution_tree = build_error_attribution_tree(
-        total_variance_usd=round(total_cost_variance_usd, 2),
+        total_variance_usd=total_cost_variance_usd,
         driver_components={
             "vendor_delivery_slip": attr_vendor_slip_usd,
             "chip_efficiency_shift": attr_chip_eff_usd,
