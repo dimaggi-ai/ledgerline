@@ -19,6 +19,24 @@ class TestWebAttribution(unittest.TestCase):
     def test_engine_matches_all_published_cases(self):
         subprocess.run([sys.executable, str(WEB / "export_attribution.py"), "--check"], check=True)
 
+    def test_paper_metrics_match_web_provenance_and_values(self):
+        paper = json.loads((WEB.parent / "paper/figures/paper_metrics.json").read_text())
+        bundle = json.loads(BUNDLE.read_text())
+        self.assertEqual(paper["evidence_class"], bundle["evidence_class"])
+        for field in ("seed", "horizon_weeks"):
+            self.assertEqual(paper[field], bundle["baseline"][field])
+        self.assertEqual(set(paper["shock_summaries"]), set(SHOCKS.values()))
+        self.assertEqual(set(bundle["shock_scenarios"]), set(SHOCKS.values()))
+        for name in ("baseline", *SHOCKS.values()):
+            with self.subTest(scenario=name):
+                run = bundle["baseline"] if name == "baseline" else bundle["shock_scenarios"][name]
+                # Compare the entire summaries, including audit and lineage hashes.
+                for field in ("summary", "error_metrics"):
+                    value = paper[f"baseline_{field}"] if name == "baseline" else paper["shock_summaries"][name][field]
+                    self.assertEqual(value, run[field])
+        self.assertEqual(paper["red_team_sample"], bundle["sample_red_team"])
+        self.assertEqual(paper["chaos_report"], bundle["chaos_report"])
+
     def test_bundle_matches_baseline_and_each_single_shock(self):
         bundle = json.loads(BUNDLE.read_text())
         script = (WEB / "data" / "attribution.js").read_text()
