@@ -92,6 +92,66 @@ class PurchaseControls(unittest.TestCase):
             answer = _plan(None, None, commitment_report=metrics, renewals={KEY: True}, movability=assessment)
             self.assertEqual(answer["recommendation"], expected)
 
+    def test_movement_summary_must_describe_identifiable_rows(self):
+        metrics = commitment_metrics(E.case_a_batch())
+        pending = assess_movability(metrics, billed_total=D(55500))
+        supported = _move(metrics)
+        east, west = pending["rows"]
+        malformed = [
+            {}, {"status": "unknown"}, {"status": "unknown", "rows": []},
+            {"status": "evidence_supported", "rows": None}, {"status": "unknown", "rows": [None]},
+            dict(pending, status="unsupported"), dict(pending, status="evidence_supported"),
+            dict(supported, status="unknown"), dict(pending, rows=[west]), dict(pending, rows=[east, east]),
+            dict(pending, rows=[dict(east, status="unsupported")]),
+        ]
+        for field in ("sku", "region", "term"):
+            missing = {k: v for k, v in east.items() if k != field}
+            malformed.append(dict(pending, rows=[missing]))
+            for invalid in (None, "", " ", " padded", []):
+                malformed.append(dict(pending, rows=[dict(east, **{field: invalid})]))
+        for i, assessment in enumerate(malformed):
+            with self.subTest(case=i), self.assertRaises(ValueError):
+                _plan(movability=assessment)
+        self.assertEqual(_plan(movability=pending)["recommendation"], DEFER)
+        self.assertEqual(_plan(movability=supported)["recommendation"], "buy")
+
+    def test_movement_quantities_and_states_cannot_erase_opportunities(self):
+        metrics = commitment_metrics(E.case_a_batch())
+        pending = assess_movability(metrics, billed_total=D(55500))
+        supported = _move(metrics)
+        for bad in (-100, D("-0.01"), False, D("NaN"), D("Infinity"), float("nan"), "0"):
+            for base, field in ((pending, "theoretical_ceiling_qty"), (supported, "evidence_supported_qty")):
+                row = dict(base["rows"][0], **{field: bad})
+                with self.subTest(field=field, bad=bad), self.assertRaises(ValueError):
+                    _plan(movability=dict(base, rows=[row]))
+        east = supported["rows"][0]
+        for patch in ({"status": "nothing_to_move", "evidence_supported_qty": D(0)},
+                      {"evidence_supported_qty": D(3001)}, {"evidence_supported_qty": None},
+                      {"theoretical_ceiling_qty": None}):
+            with self.subTest(patch=patch), self.assertRaises(ValueError):
+                _plan(movability=dict(supported, rows=[dict(east, **patch)]))
+        with self.assertRaises(ValueError):
+            _plan(movability=dict(pending, rows=[dict(pending["rows"][0], evidence_supported_qty=0)]))
+        forged = dict(east, status="nothing_to_move", evidence_supported_qty=0, theoretical_ceiling_qty=0)
+        with self.assertRaises(ValueError):
+            _plan(movability=dict(supported, rows=[forged]), commitment_report=metrics)
+        absent = dict(supported, rows=[supported["rows"][1]])
+        self.assertEqual(_plan(movability=absent, commitment_report=metrics)["recommendation"], DEFER)
+        self.assertEqual(_plan(movability=supported, commitment_report=metrics)["recommendation"], "buy")
+
+    def test_no_pool_zero_and_unrelated_reuse_preserve_valid_decisions(self):
+        self.assertEqual(_plan()["recommendation"], "buy")
+        for batch in (_batch([_row(1)]), _batch([_block()]),
+                      _batch([_block(), _row(2, used="400")])):
+            metrics = commitment_metrics(batch)
+            assessment = _move(metrics)
+            self.assertEqual(_plan(movability=assessment, commitment_report=metrics)["recommendation"], "buy")
+        west = commitment_metrics(_batch([dict(_block(), region="us-west"),
+                                          _row(2, region="us-west", used="", cost="400")]))
+        other = assess_movability(west, billed_total=D(500))
+        self.assertEqual(other["status"], "unknown")
+        self.assertEqual(_plan(movability=other, commitment_report=west)["recommendation"], "buy")
+
     def test_break_even_requires_a_reachable_crossing(self):
         for rate, threshold, delta, phrase in (
             (5, None, 1000, "unreachable"), (4, 1000, 0, "ties"), (2, 500, -2000, "above"),

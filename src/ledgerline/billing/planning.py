@@ -261,6 +261,71 @@ def _blockers(q: Mapping[str, Any]) -> str:
     return "; ".join(parts)
 
 
+_PoolTerm = tuple[str, str, str]
+
+
+def _index_terms(report: Mapping[str, Any] | None, field: str) -> dict[_PoolTerm, Mapping[str, Any]]:
+    """Omitted evidence is allowed. Supplied rows need stable, unique billing identities."""
+    if report is None:
+        return {}
+    if not isinstance(report, Mapping) or not isinstance(report.get(field), (list, tuple)):
+        raise ValueError(f"expected a report with {field} as a sequence")
+    indexed = {}
+    for row in report[field]:
+        if not isinstance(row, Mapping):
+            raise ValueError(f"invalid entry in {field}")
+        key = (row.get("sku"), row.get("region"), row.get("term"))
+        if not all(_has_text(v) and v == v.strip() for v in key):
+            raise ValueError(f"{field} require a SKU, region and term")
+        if key in indexed:
+            raise ValueError(f"duplicate entry for {key} in {field}")
+        indexed[key] = row
+    return indexed
+
+
+def _reuse_bound(value: Any) -> Decimal | None:
+    if value is None:
+        return None
+    if not _valid_amount(value) or value < ZERO:
+        raise ValueError("reuse quantities must be finite and nonnegative")
+    return Decimal(value)
+
+
+def _unverified_reuse(
+    movability: Mapping[str, Any] | None,
+    assessments: Mapping[_PoolTerm, Mapping[str, Any]],
+    commitments: Mapping[_PoolTerm, Mapping[str, Any]],
+) -> dict[_PoolTerm, Decimal | None]:
+    """Validate the assessment before adding opportunities missing from it."""
+    unknown = {}
+    for key, row in assessments.items():
+        status = row.get("status")
+        ceiling = _reuse_bound(row.get("theoretical_ceiling_qty"))
+        supported = _reuse_bound(row.get("evidence_supported_qty"))
+        if status == "unknown":
+            if supported is not None:
+                raise ValueError(f"unknown movement cannot claim supported hours for {key}")
+            unknown[key] = ceiling
+        elif status in ("evidence_supported", "nothing_to_move"):
+            if ceiling is None or supported is None or supported > ceiling:
+                raise ValueError(f"movement must be bounded by a known ceiling for {key}")
+            if status == "nothing_to_move" and ceiling != ZERO:
+                raise ValueError(f"nothing_to_move requires a zero ceiling for {key}")
+        else:
+            raise ValueError(f"invalid movement status for {key}")
+    if movability is not None and movability.get("status") != ("unknown" if unknown else "evidence_supported"):
+        raise ValueError("movement report status disagrees with its rows")
+
+    for key, row in commitments.items():
+        ceiling = _reuse_bound(row.get("overlap_ceiling_qty"))
+        if key not in assessments:
+            if ceiling != ZERO:
+                unknown[key] = ceiling
+        elif assessments[key].get("theoretical_ceiling_qty") != ceiling:
+            raise ValueError(f"movement ceiling does not match commitment for {key}")
+    return unknown
+
+
 def plan_decision(
     *,
     offer: CapacityOffer | None,
@@ -281,23 +346,10 @@ def plan_decision(
     if on_demand_cap is not None and (not _valid_amount(on_demand_cap) or on_demand_cap < 0):
         raise ValueError("on-demand capacity must be finite and nonnegative")
     qualification = qualify_offer(offer, requirement) if offer and requirement else None
-    reuse_status = (movability or {}).get("status", "not_assessed")
-    # Missing assessments and explicitly unknown ones represent the same opportunity.
-    assessments: dict[tuple[str, str, str], Mapping[str, Any]] = {}
-    unknown: dict[tuple[str, str, str], Decimal | None] = {}
-    for row in (movability or {}).get("rows", []):
-        key = (row["sku"], row["region"], row["term"])
-        if key in assessments:
-            raise ValueError(f"duplicate movement assessment for {key}")
-        assessments[key] = row
-        if row.get("status") not in ("evidence_supported", "nothing_to_move") or row.get("evidence_supported_qty") is None:
-            unknown[key] = row.get("theoretical_ceiling_qty")
-    for c in (commitment_report or {}).get("commitments", []):
-        key = (c["sku"], c["region"], c["term"])
-        if key not in assessments and c["overlap_ceiling_qty"] != ZERO:
-            unknown[key] = c["overlap_ceiling_qty"]
-        elif key in assessments and assessments[key].get("theoretical_ceiling_qty") != c["overlap_ceiling_qty"]:
-            raise ValueError(f"movement ceiling does not match commitment for {key}")
+    assessments = _index_terms(movability, "rows")
+    commitments = _index_terms(commitment_report, "commitments")
+    unknown = _unverified_reuse(movability, assessments, commitments)
+    reuse_status = movability["status"] if movability is not None else "not_assessed"
     bounds = [v for k, v in unknown.items() if offer and k[:2] == (offer.sku, offer.region)]
     reuse_unknown_qty = None if None in bounds else sum(bounds, ZERO)
 
