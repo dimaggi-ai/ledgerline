@@ -16,3 +16,6 @@ ledgerline = "ledgerline.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+ledgerline = ["schemas/*.json", "sql/billing/*.sql"]
