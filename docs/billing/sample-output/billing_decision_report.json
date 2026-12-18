@@ -1,0 +1,1726 @@
+{
+  "attribution_check": {
+    "examples": [
+      {
+        "evidence_class": "SIMULATED",
+        "explained_usd": 55.0,
+        "nodes": [
+          {
+            "cause": "vendor_delivery_slip",
+            "description": "Physical power/cooling/fabric delivery slippage forcing spot backfill or delayed ramp.",
+            "evidence_class": "SIMULATED",
+            "share_of_total": 0.25,
+            "variance_usd": 25.0
+          },
+          {
+            "cause": "chip_efficiency_shift",
+            "description": "Accelerator goodput, KV-cache pressure, or collective efficiency deviation.",
+            "evidence_class": "SIMULATED",
+            "share_of_total": 0.0,
+            "variance_usd": 0.0
+          },
+          {
+            "cause": "sandbox_cpu_bloat",
+            "description": "Nonlinear host CPU and per-session agentic sandbox growth above linear GPU scaling.",
+            "evidence_class": "SIMULATED",
+            "share_of_total": 0.15,
+            "variance_usd": 15.0
+          },
+          {
+            "cause": "unrecorded_side_trade",
+            "description": "Informal quota sharing / hoarding outside ledger causing misallocated burst spend.",
+            "evidence_class": "SIMULATED",
+            "share_of_total": 0.0,
+            "variance_usd": 0.0
+          },
+          {
+            "cause": "checkpoint_retention_expansion",
+            "description": "Tier-1 checkpoint write bursts and compounding Tier-2 durable retention expansion.",
+            "evidence_class": "SIMULATED",
+            "share_of_total": 0.0,
+            "variance_usd": 0.0
+          },
+          {
+            "cause": "roadmap_demand_shift",
+            "description": "Evidenced roadmap workload demand shift (training, inference, evals, or release pauses).",
+            "evidence_class": "SIMULATED",
+            "share_of_total": 0.15,
+            "variance_usd": 15.0
+          },
+          {
+            "cause": "unexplained_residual",
+            "description": "Variance not supported by any evidenced cause. Never relabelled as roadmap demand.",
+            "evidence_class": "SIMULATED",
+            "share_of_total": 0.45,
+            "variance_usd": 45.0
+          }
+        ],
+        "reconciliation_error_usd": 0.0,
+        "total_variance_usd": 100.0,
+        "unexplained_residual_usd": 45.0
+      },
+      {
+        "evidence_class": "SIMULATED",
+        "explained_usd": 40.0,
+        "nodes": [
+          {
+            "cause": "vendor_delivery_slip",
+            "description": "Physical power/cooling/fabric delivery slippage forcing spot backfill or delayed ramp.",
+            "evidence_class": "SIMULATED",
+            "share_of_total": 0.25,
+            "variance_usd": 25.0
+          },
+          {
+            "cause": "chip_efficiency_shift",
+            "description": "Accelerator goodput, KV-cache pressure, or collective efficiency deviation.",
+            "evidence_class": "SIMULATED",
+            "share_of_total": 0.0,
+            "variance_usd": 0.0
+          },
+          {
+            "cause": "sandbox_cpu_bloat",
+            "description": "Nonlinear host CPU and per-session agentic sandbox growth above linear GPU scaling.",
+            "evidence_class": "SIMULATED",
+            "share_of_total": 0.15,
+            "variance_usd": 15.0
+          },
+          {
+            "cause": "unrecorded_side_trade",
+            "description": "Informal quota sharing / hoarding outside ledger causing misallocated burst spend.",
+            "evidence_class": "SIMULATED",
+            "share_of_total": 0.0,
+            "variance_usd": 0.0
+          },
+          {
+            "cause": "checkpoint_retention_expansion",
+            "description": "Tier-1 checkpoint write bursts and compounding Tier-2 durable retention expansion.",
+            "evidence_class": "SIMULATED",
+            "share_of_total": 0.0,
+            "variance_usd": 0.0
+          },
+          {
+            "cause": "roadmap_demand_shift",
+            "description": "Evidenced roadmap workload demand shift (training, inference, evals, or release pauses).",
+            "evidence_class": "SIMULATED",
+            "share_of_total": 0.0,
+            "variance_usd": 0.0
+          },
+          {
+            "cause": "unexplained_residual",
+            "description": "Variance not supported by any evidenced cause. Never relabelled as roadmap demand.",
+            "evidence_class": "SIMULATED",
+            "share_of_total": 0.6,
+            "variance_usd": 60.0
+          }
+        ],
+        "reconciliation_error_usd": 0.0,
+        "total_variance_usd": 100.0,
+        "unexplained_residual_usd": 60.0
+      },
+      {
+        "evidence_class": "SIMULATED",
+        "explained_usd": 0.0,
+        "nodes": [
+          {
+            "cause": "vendor_delivery_slip",
+            "description": "Physical power/cooling/fabric delivery slippage forcing spot backfill or delayed ramp.",
+            "evidence_class": "SIMULATED",
+            "share_of_total": 0.0,
+            "variance_usd": 0.0
+          },
+          {
+            "cause": "chip_efficiency_shift",
+            "description": "Accelerator goodput, KV-cache pressure, or collective efficiency deviation.",
+            "evidence_class": "SIMULATED",
+            "share_of_total": 0.0,
+            "variance_usd": 0.0
+          },
+          {
+            "cause": "sandbox_cpu_bloat",
+            "description": "Nonlinear host CPU and per-session agentic sandbox growth above linear GPU scaling.",
+            "evidence_class": "SIMULATED",
+            "share_of_total": 0.0,
+            "variance_usd": 0.0
+          },
+          {
+            "cause": "unrecorded_side_trade",
+            "description": "Informal quota sharing / hoarding outside ledger causing misallocated burst spend.",
+            "evidence_class": "SIMULATED",
+            "share_of_total": 0.0,
+            "variance_usd": 0.0
+          },
+          {
+            "cause": "checkpoint_retention_expansion",
+            "description": "Tier-1 checkpoint write bursts and compounding Tier-2 durable retention expansion.",
+            "evidence_class": "SIMULATED",
+            "share_of_total": 0.0,
+            "variance_usd": 0.0
+          },
+          {
+            "cause": "roadmap_demand_shift",
+            "description": "Evidenced roadmap workload demand shift (training, inference, evals, or release pauses).",
+            "evidence_class": "SIMULATED",
+            "share_of_total": 0.0,
+            "variance_usd": 0.0
+          },
+          {
+            "cause": "unexplained_residual",
+            "description": "Variance not supported by any evidenced cause. Never relabelled as roadmap demand.",
+            "evidence_class": "SIMULATED",
+            "share_of_total": 1.0,
+            "variance_usd": 100.0
+          }
+        ],
+        "reconciliation_error_usd": 0.0,
+        "total_variance_usd": 100.0,
+        "unexplained_residual_usd": 100.0
+      }
+    ]
+  },
+  "case_a": {
+    "commitments": {
+      "boundary_rule": "overlap counted only within the same billing SKU and region; no hardware substitution",
+      "commitments": [
+        {
+          "break_even_utilization": 0.5,
+          "committed_cost": 20000,
+          "committed_qty": 10000,
+          "committed_rate": 2,
+          "effective_rate_per_used_unit": 2.8571,
+          "on_demand_rate": 4,
+          "overlap_ceiling_qty": 3000,
+          "overlap_ceiling_value": 12000,
+          "paid_idle_qty": 3000,
+          "paid_idle_value": 6000,
+          "region": "us-east",
+          "reliability_reserve_qty": 0,
+          "reusable_idle_qty": 3000,
+          "same_sku_region_on_demand_qty": 4000,
+          "sku": "gpu-h100-80gb",
+          "source_rows": [
+            0
+          ],
+          "term": "1y",
+          "used_qty": 7000,
+          "utilization": 0.7
+        },
+        {
+          "break_even_utilization": null,
+          "committed_cost": 10000,
+          "committed_qty": 5000,
+          "committed_rate": 2,
+          "effective_rate_per_used_unit": 5,
+          "on_demand_rate": null,
+          "overlap_ceiling_qty": 0,
+          "overlap_ceiling_value": 0,
+          "paid_idle_qty": 3000,
+          "paid_idle_value": 6000,
+          "region": "us-west",
+          "reliability_reserve_qty": 0,
+          "reusable_idle_qty": 3000,
+          "same_sku_region_on_demand_qty": 0,
+          "sku": "gpu-h100-80gb",
+          "source_rows": [
+            2
+          ],
+          "term": "1y",
+          "used_qty": 2000,
+          "utilization": 0.4
+        }
+      ],
+      "on_demand_without_commitment": [
+        {
+          "cost": 4500,
+          "qty": 3000,
+          "reason": "no commitment for this SKU in this region",
+          "region": "us-east",
+          "sku": "gpu-a100-80gb"
+        }
+      ],
+      "regions": [
+        {
+          "committed_qty": 10000,
+          "complete": true,
+          "overlap_ceiling_value": 12000,
+          "paid_idle_value": 6000,
+          "region": "us-east",
+          "used_qty": 7000,
+          "utilization": 0.7
+        },
+        {
+          "committed_qty": 5000,
+          "complete": true,
+          "overlap_ceiling_value": 0,
+          "paid_idle_value": 6000,
+          "region": "us-west",
+          "used_qty": 2000,
+          "utilization": 0.4
+        }
+      ],
+      "total_overlap_ceiling_value": 12000,
+      "total_paid_idle_value": 12000,
+      "totals_complete": true,
+      "totals_note": null
+    },
+    "non_accelerator_screen": [
+      {
+        "candidate_reduction": null,
+        "missing_inputs": [
+          "peak_utilization",
+          "headroom_margin"
+        ],
+        "naive_linear_waste": "refused",
+        "net_cost": 1000,
+        "region": "us-east",
+        "row_index": 4,
+        "service": "cpu",
+        "sku": "vcpu-general",
+        "status": "requires_inputs"
+      },
+      {
+        "candidate_reduction": null,
+        "missing_inputs": [
+          "expired_retention_qty",
+          "checkpoint_write_bw_required_ratio"
+        ],
+        "naive_linear_waste": "refused",
+        "net_cost": 2000,
+        "region": "us-east",
+        "row_index": 5,
+        "service": "storage",
+        "sku": "storage-tier2-object",
+        "status": "requires_inputs"
+      },
+      {
+        "candidate_reduction": null,
+        "missing_inputs": [
+          "avoidable_transfer_qty"
+        ],
+        "naive_linear_waste": "refused",
+        "net_cost": 2000,
+        "region": "us-east",
+        "row_index": 6,
+        "service": "egress",
+        "sku": "egress-internet",
+        "status": "requires_inputs"
+      }
+    ],
+    "planning": {
+      "matched_intervals": {
+        "central_scenario": "high",
+        "inputs_kept_separate": {
+          "delivery_delay_weeks": null,
+          "observed_consumption": null,
+          "unconstrained_demand": null
+        },
+        "qualification": {
+          "checks": [
+            {
+              "check": "shape_fit",
+              "metrics": {},
+              "reasons": [
+                "SKU, hardware profile and interconnect match; fabric qualified"
+              ],
+              "status": "pass"
+            },
+            {
+              "check": "region_compliance",
+              "metrics": {},
+              "reasons": [
+                "region and data policy compatible"
+              ],
+              "status": "pass"
+            },
+            {
+              "check": "delivery_alignment",
+              "metrics": {
+                "early_weeks": 0,
+                "late_weeks": 0
+              },
+              "reasons": [
+                "delivery aligns with the demand gap"
+              ],
+              "status": "pass"
+            },
+            {
+              "check": "supporting_envelope",
+              "metrics": {},
+              "reasons": [
+                "co-sized envelope covers requirement"
+              ],
+              "status": "pass"
+            },
+            {
+              "check": "readiness_calendar",
+              "metrics": {
+                "binding_constraint": "none",
+                "max_slip_weeks": 0
+              },
+              "reasons": [
+                "all readiness milestones meet the start week"
+              ],
+              "status": "pass"
+            }
+          ],
+          "failed_checks": [],
+          "offer_id": "OFFER-C-1000H",
+          "passed": true,
+          "unknown_checks": []
+        },
+        "reasons": [
+          "buying saves $1,200.00 in scenario 'high' and all five pre-signature checks pass"
+        ],
+        "recommendation": "buy",
+        "renewal_actions": [],
+        "reuse_status": "evidence_supported",
+        "scenarios": [
+          {
+            "existing_plan_on_demand_cost": 1200,
+            "incremental_purchase": {
+              "break_even_demand": 500,
+              "buy_minus_on_demand": 800,
+              "cost_if_buy": 2000,
+              "cost_if_on_demand": 1200,
+              "paid_idle_if_bought": 1400,
+              "remaining_eligible_demand": 300,
+              "verdict": "buy_costs_more"
+            },
+            "remaining_eligible_demand": 300,
+            "scenario": "low",
+            "unserved_if_on_demand_capped": null,
+            "verdict_flips_if_unverified_reuse_is_real": null
+          },
+          {
+            "existing_plan_on_demand_cost": 2000,
+            "incremental_purchase": {
+              "break_even_demand": 500,
+              "buy_minus_on_demand": 0,
+              "cost_if_buy": 2000,
+              "cost_if_on_demand": 2000,
+              "paid_idle_if_bought": 1000,
+              "remaining_eligible_demand": 500,
+              "verdict": "break_even"
+            },
+            "remaining_eligible_demand": 500,
+            "scenario": "central",
+            "unserved_if_on_demand_capped": null,
+            "verdict_flips_if_unverified_reuse_is_real": null
+          },
+          {
+            "existing_plan_on_demand_cost": 3200,
+            "incremental_purchase": {
+              "break_even_demand": 500,
+              "buy_minus_on_demand": -1200,
+              "cost_if_buy": 2000,
+              "cost_if_on_demand": 3200,
+              "paid_idle_if_bought": 400,
+              "remaining_eligible_demand": 800,
+              "verdict": "buy_saves"
+            },
+            "remaining_eligible_demand": 800,
+            "scenario": "high",
+            "unserved_if_on_demand_capped": null,
+            "verdict_flips_if_unverified_reuse_is_real": null
+          }
+        ],
+        "unverified_reuse_qty": 0,
+        "what_would_change_it": [
+          "buying breaks even at 500 remaining eligible gpu-h100-80gb hours in us-east; above that it saves money, below it costs more"
+        ]
+      },
+      "monthly_only": {
+        "central_scenario": "high",
+        "inputs_kept_separate": {
+          "delivery_delay_weeks": null,
+          "observed_consumption": null,
+          "unconstrained_demand": null
+        },
+        "qualification": {
+          "checks": [
+            {
+              "check": "shape_fit",
+              "metrics": {},
+              "reasons": [
+                "SKU, hardware profile and interconnect match; fabric qualified"
+              ],
+              "status": "pass"
+            },
+            {
+              "check": "region_compliance",
+              "metrics": {},
+              "reasons": [
+                "region and data policy compatible"
+              ],
+              "status": "pass"
+            },
+            {
+              "check": "delivery_alignment",
+              "metrics": {
+                "early_weeks": 0,
+                "late_weeks": 0
+              },
+              "reasons": [
+                "delivery aligns with the demand gap"
+              ],
+              "status": "pass"
+            },
+            {
+              "check": "supporting_envelope",
+              "metrics": {},
+              "reasons": [
+                "co-sized envelope covers requirement"
+              ],
+              "status": "pass"
+            },
+            {
+              "check": "readiness_calendar",
+              "metrics": {
+                "binding_constraint": "none",
+                "max_slip_weeks": 0
+              },
+              "reasons": [
+                "all readiness milestones meet the start week"
+              ],
+              "status": "pass"
+            }
+          ],
+          "failed_checks": [],
+          "offer_id": "OFFER-C-1000H",
+          "passed": true,
+          "unknown_checks": []
+        },
+        "reasons": [
+          "up to 3000 on-demand hours might move onto idle commitments but the evidence is missing; if they can, the purchase verdict changes"
+        ],
+        "recommendation": "defer_pending_evidence",
+        "renewal_actions": [],
+        "reuse_status": "unknown",
+        "scenarios": [
+          {
+            "existing_plan_on_demand_cost": 1200,
+            "incremental_purchase": {
+              "break_even_demand": 500,
+              "buy_minus_on_demand": 800,
+              "cost_if_buy": 2000,
+              "cost_if_on_demand": 1200,
+              "paid_idle_if_bought": 1400,
+              "remaining_eligible_demand": 300,
+              "verdict": "buy_costs_more"
+            },
+            "remaining_eligible_demand": 300,
+            "scenario": "low",
+            "unserved_if_on_demand_capped": null,
+            "verdict_flips_if_unverified_reuse_is_real": false
+          },
+          {
+            "existing_plan_on_demand_cost": 2000,
+            "incremental_purchase": {
+              "break_even_demand": 500,
+              "buy_minus_on_demand": 0,
+              "cost_if_buy": 2000,
+              "cost_if_on_demand": 2000,
+              "paid_idle_if_bought": 1000,
+              "remaining_eligible_demand": 500,
+              "verdict": "break_even"
+            },
+            "remaining_eligible_demand": 500,
+            "scenario": "central",
+            "unserved_if_on_demand_capped": null,
+            "verdict_flips_if_unverified_reuse_is_real": true
+          },
+          {
+            "existing_plan_on_demand_cost": 3200,
+            "incremental_purchase": {
+              "break_even_demand": 500,
+              "buy_minus_on_demand": -1200,
+              "cost_if_buy": 2000,
+              "cost_if_on_demand": 3200,
+              "paid_idle_if_bought": 400,
+              "remaining_eligible_demand": 800,
+              "verdict": "buy_saves"
+            },
+            "remaining_eligible_demand": 800,
+            "scenario": "high",
+            "unserved_if_on_demand_capped": null,
+            "verdict_flips_if_unverified_reuse_is_real": true
+          }
+        ],
+        "unverified_reuse_qty": 3000,
+        "what_would_change_it": [
+          "buying breaks even at 500 remaining eligible gpu-h100-80gb hours in us-east; above that it saves money, below it costs more",
+          "interval telemetry and placement evidence for the unverified reuse"
+        ]
+      }
+    },
+    "reconciliation": {
+      "adjustments": 0,
+      "ambiguous_duplicates": [],
+      "billing_period": [
+        "2026-11-01",
+        "2026-11-30"
+      ],
+      "currency": "USD",
+      "evidence_class": "SIMULATED",
+      "excluded_lines": [],
+      "gross_charges": 55500,
+      "inline_credits": 0,
+      "invoice_id": "INV-A-2026-11",
+      "line_identity_gap": 0,
+      "net_billed": 55500,
+      "one_off_adjustments_removed": 0,
+      "partial": false,
+      "printed_total": 55500,
+      "reconciled": true,
+      "recurring_comparison_spend": 55500,
+      "recurring_discounts_retained": 0,
+      "residual_if_ambiguous_duplicates_excluded": 0,
+      "unclassified_credits_retained": 0,
+      "unreconciled_residual": 0,
+      "unsupported_sku_lines": [],
+      "window_flags": []
+    },
+    "unit_ladder": [
+      {
+        "billed": 3000,
+        "consumed": 3000,
+        "productive": null,
+        "productive_status": "unknown_no_scheduling_evidence",
+        "purchased": null,
+        "queued_or_unmet": null,
+        "queued_status": "not_observable_from_invoice",
+        "region": "us-east",
+        "service": "accelerator",
+        "sku": "gpu-a100-80gb",
+        "unit": "gpu_hour"
+      },
+      {
+        "billed": 14000,
+        "consumed": 11000,
+        "productive": null,
+        "productive_status": "unknown_no_scheduling_evidence",
+        "purchased": 10000,
+        "queued_or_unmet": null,
+        "queued_status": "not_observable_from_invoice",
+        "region": "us-east",
+        "service": "accelerator",
+        "sku": "gpu-h100-80gb",
+        "unit": "gpu_hour"
+      },
+      {
+        "billed": 5000,
+        "consumed": 2000,
+        "productive": null,
+        "productive_status": "unknown_no_scheduling_evidence",
+        "purchased": 5000,
+        "queued_or_unmet": null,
+        "queued_status": "not_observable_from_invoice",
+        "region": "us-west",
+        "service": "accelerator",
+        "sku": "gpu-h100-80gb",
+        "unit": "gpu_hour"
+      },
+      {
+        "billed": 25000,
+        "consumed": 25000,
+        "productive": null,
+        "productive_status": "unknown_no_scheduling_evidence",
+        "purchased": null,
+        "queued_or_unmet": null,
+        "queued_status": "not_observable_from_invoice",
+        "region": "us-east",
+        "service": "cpu",
+        "sku": "vcpu-general",
+        "unit": "vcpu_hour"
+      },
+      {
+        "billed": 40,
+        "consumed": 40,
+        "productive": null,
+        "productive_status": "unknown_no_scheduling_evidence",
+        "purchased": null,
+        "queued_or_unmet": null,
+        "queued_status": "not_observable_from_invoice",
+        "region": "us-east",
+        "service": "egress",
+        "sku": "egress-internet",
+        "unit": "tb"
+      },
+      {
+        "billed": 100000,
+        "consumed": 100000,
+        "productive": null,
+        "productive_status": "unknown_no_scheduling_evidence",
+        "purchased": null,
+        "queued_or_unmet": null,
+        "queued_status": "not_observable_from_invoice",
+        "region": "us-east",
+        "service": "storage",
+        "sku": "storage-tier2-object",
+        "unit": "gb_month"
+      }
+    ],
+    "variants": {
+      "matched_intervals": {
+        "billed_total": 55500,
+        "modeled_bill_after_moves": 43500,
+        "rows": [
+          {
+            "allocations": [],
+            "avoided_on_demand_charges": 12000,
+            "ceiling_label": "interval_tested",
+            "checks": {
+              "commitment_kind": "physical_reservation",
+              "contract_eligible": true,
+              "hardware_available": true,
+              "placement_compatible": true,
+              "timing": true,
+              "workload_constraints_ok": true
+            },
+            "evidence_refs": [
+              "synthetic:placement-check-A",
+              "synthetic:interval-telemetry-A"
+            ],
+            "evidence_supported_avoidable": 12000,
+            "evidence_supported_qty": 3000,
+            "incremental_costs": 0,
+            "interval_decomposition": {
+              "addressable_qty": 3000,
+              "committed_cap_qty": 10000,
+              "committed_used_qty": 7000,
+              "intervals": 500,
+              "on_demand_qty": 4000,
+              "peak_burst_qty": 1000
+            },
+            "paid_idle_value": 6000,
+            "reasons": [],
+            "region": "us-east",
+            "remaining_on_demand_qty": 1000,
+            "remaining_paid_idle_qty": 0,
+            "required_telemetry": [],
+            "sku": "gpu-h100-80gb",
+            "status": "evidence_supported",
+            "term": "1y",
+            "theoretical_ceiling_qty": 3000,
+            "theoretical_ceiling_value": 12000
+          },
+          {
+            "ceiling_label": "zero",
+            "checks": {},
+            "evidence_supported_avoidable": 0,
+            "evidence_supported_qty": 0,
+            "incremental_costs": 0,
+            "interval_decomposition": null,
+            "paid_idle_value": 6000,
+            "reasons": [
+              "no same-SKU same-region on-demand usage; commitments do not transfer across regions or SKUs"
+            ],
+            "region": "us-west",
+            "remaining_on_demand_qty": 0,
+            "remaining_paid_idle_qty": 3000,
+            "required_telemetry": [],
+            "sku": "gpu-h100-80gb",
+            "status": "nothing_to_move",
+            "term": "1y",
+            "theoretical_ceiling_qty": 0,
+            "theoretical_ceiling_value": 0
+          }
+        ],
+        "rule": "paid idle value is sunk and is never added to avoidable spend",
+        "status": "evidence_supported",
+        "total_evidence_supported_avoidable": 12000,
+        "total_paid_idle_value": 12000,
+        "total_theoretical_ceiling": 12000
+      },
+      "monthly_only": {
+        "billed_total": 55500,
+        "modeled_bill_after_moves": null,
+        "rows": [
+          {
+            "ceiling_label": "unverified_ceiling",
+            "checks": {
+              "commitment_kind": null,
+              "contract_eligible": null,
+              "hardware_available": null,
+              "placement_compatible": null,
+              "timing": null,
+              "workload_constraints_ok": null
+            },
+            "evidence_supported_avoidable": null,
+            "evidence_supported_qty": null,
+            "incremental_costs": null,
+            "interval_decomposition": null,
+            "paid_idle_value": 6000,
+            "reasons": [
+              "missing evidence: ['commitment_kind', 'contract_eligible', 'hardware_available', 'placement_compatible', 'timing', 'workload_constraints_ok']"
+            ],
+            "region": "us-east",
+            "required_telemetry": [
+              "interval (<=1h) committed occupancy and on-demand usage for gpu-h100-80gb in us-east",
+              "placement compatibility of the on-demand workloads with the committed gpu-h100-80gb capacity (fabric domain, image, data locality)",
+              "whether the workloads may be rescheduled into idle intervals (deadlines, priority)",
+              "switching and data-transfer cost per moved unit",
+              "whether the commitment is a physical reservation or a billing discount"
+            ],
+            "sku": "gpu-h100-80gb",
+            "status": "unknown",
+            "term": "1y",
+            "theoretical_ceiling_qty": 3000,
+            "theoretical_ceiling_value": 12000
+          },
+          {
+            "ceiling_label": "zero",
+            "checks": {},
+            "evidence_supported_avoidable": 0,
+            "evidence_supported_qty": 0,
+            "incremental_costs": 0,
+            "interval_decomposition": null,
+            "paid_idle_value": 6000,
+            "reasons": [
+              "no same-SKU same-region on-demand usage; commitments do not transfer across regions or SKUs"
+            ],
+            "region": "us-west",
+            "remaining_on_demand_qty": 0,
+            "remaining_paid_idle_qty": 3000,
+            "required_telemetry": [],
+            "sku": "gpu-h100-80gb",
+            "status": "nothing_to_move",
+            "term": "1y",
+            "theoretical_ceiling_qty": 0,
+            "theoretical_ceiling_value": 0
+          }
+        ],
+        "rule": "paid idle value is sunk and is never added to avoidable spend",
+        "status": "unknown",
+        "total_evidence_supported_avoidable": null,
+        "total_paid_idle_value": 12000,
+        "total_theoretical_ceiling": 12000
+      },
+      "zero_overlap": {
+        "billed_total": 55500,
+        "modeled_bill_after_moves": 55500,
+        "rows": [
+          {
+            "ceiling_label": "interval_tested",
+            "checks": {
+              "commitment_kind": null,
+              "contract_eligible": null,
+              "hardware_available": null,
+              "placement_compatible": null,
+              "timing": false,
+              "workload_constraints_ok": null
+            },
+            "evidence_supported_avoidable": 0,
+            "evidence_supported_qty": 0,
+            "incremental_costs": 0,
+            "interval_decomposition": {
+              "addressable_qty": 0,
+              "committed_cap_qty": 10000,
+              "committed_used_qty": 7000,
+              "intervals": 500,
+              "on_demand_qty": 4000,
+              "peak_burst_qty": 4000
+            },
+            "paid_idle_value": 6000,
+            "reasons": [
+              "blocked by evidence: ['timing']"
+            ],
+            "region": "us-east",
+            "remaining_on_demand_qty": 4000,
+            "remaining_paid_idle_qty": 3000,
+            "required_telemetry": [],
+            "sku": "gpu-h100-80gb",
+            "status": "evidence_supported",
+            "term": "1y",
+            "theoretical_ceiling_qty": 3000,
+            "theoretical_ceiling_value": 12000
+          },
+          {
+            "ceiling_label": "zero",
+            "checks": {},
+            "evidence_supported_avoidable": 0,
+            "evidence_supported_qty": 0,
+            "incremental_costs": 0,
+            "interval_decomposition": null,
+            "paid_idle_value": 6000,
+            "reasons": [
+              "no same-SKU same-region on-demand usage; commitments do not transfer across regions or SKUs"
+            ],
+            "region": "us-west",
+            "remaining_on_demand_qty": 0,
+            "remaining_paid_idle_qty": 3000,
+            "required_telemetry": [],
+            "sku": "gpu-h100-80gb",
+            "status": "nothing_to_move",
+            "term": "1y",
+            "theoretical_ceiling_qty": 0,
+            "theoretical_ceiling_value": 0
+          }
+        ],
+        "rule": "paid idle value is sunk and is never added to avoidable spend",
+        "status": "evidence_supported",
+        "total_evidence_supported_avoidable": 0,
+        "total_paid_idle_value": 12000,
+        "total_theoretical_ceiling": 12000
+      }
+    }
+  },
+  "case_b": {
+    "explanation": {
+      "accelerator_change": 88800,
+      "accelerator_cost_change_pct": 0.2355,
+      "accelerator_decomposition": [
+        {
+          "base_committed_used": 48000,
+          "base_on_demand_qty": 0,
+          "base_paid_idle_qty": 2000,
+          "change": 0,
+          "comparison_committed_used": 46000,
+          "comparison_on_demand_qty": 0,
+          "comparison_paid_idle_qty": 4000,
+          "effects": {
+            "commitment_rate": 0,
+            "commitment_volume": 0,
+            "consumption": 0,
+            "on_demand_rate": 0,
+            "purchasing_mix": 0,
+            "unexplained": 0
+          },
+          "notes": [
+            "consumption changed inside the commitment; billed cost unchanged, idle changed"
+          ],
+          "region": "us-west",
+          "sku": "gpu-a100-80gb"
+        },
+        {
+          "base_committed_used": 0,
+          "base_on_demand_qty": 5000,
+          "base_paid_idle_qty": 0,
+          "change": 8800,
+          "comparison_committed_used": 0,
+          "comparison_on_demand_qty": 7000,
+          "comparison_paid_idle_qty": 0,
+          "effects": {
+            "commitment_rate": 0,
+            "commitment_volume": 0,
+            "consumption": 8800,
+            "on_demand_rate": 0,
+            "purchasing_mix": 0,
+            "unexplained": 0
+          },
+          "notes": [],
+          "region": "eu-west",
+          "sku": "gpu-h100-80gb"
+        },
+        {
+          "base_committed_used": 92000,
+          "base_on_demand_qty": 10000,
+          "base_paid_idle_qty": 8000,
+          "change": 80000,
+          "comparison_committed_used": 76000,
+          "comparison_on_demand_qty": 30000,
+          "comparison_paid_idle_qty": 24000,
+          "effects": {
+            "commitment_rate": 0,
+            "commitment_volume": 0,
+            "consumption": 16000,
+            "on_demand_rate": 0,
+            "purchasing_mix": 64000,
+            "unexplained": 0
+          },
+          "notes": [],
+          "region": "us-east",
+          "sku": "gpu-h100-80gb"
+        }
+      ],
+      "accelerator_effect_totals": {
+        "commitment_rate": 0,
+        "commitment_volume": 0,
+        "consumption": 24800,
+        "on_demand_rate": 0,
+        "purchasing_mix": 64000,
+        "unexplained": 0
+      },
+      "base_period": "2026-01",
+      "by_region": [
+        {
+          "base": 22000,
+          "change": 8800,
+          "comparison": 30800,
+          "key": "eu-west"
+        },
+        {
+          "base": 0,
+          "change": 0,
+          "comparison": 0,
+          "key": "global"
+        },
+        {
+          "base": 318000,
+          "change": 100000,
+          "comparison": 418000,
+          "key": "us-east"
+        },
+        {
+          "base": 75000,
+          "change": 0,
+          "comparison": 75000,
+          "key": "us-west"
+        }
+      ],
+      "by_service": [
+        {
+          "base": 377000,
+          "change": 88800,
+          "comparison": 465800,
+          "key": "accelerator"
+        },
+        {
+          "base": 0,
+          "change": 0,
+          "comparison": 0,
+          "key": "adjustment"
+        },
+        {
+          "base": 18000,
+          "change": 4000,
+          "comparison": 22000,
+          "key": "cpu"
+        },
+        {
+          "base": 8000,
+          "change": 9000,
+          "comparison": 17000,
+          "key": "egress"
+        },
+        {
+          "base": 12000,
+          "change": 7000,
+          "comparison": 19000,
+          "key": "storage"
+        }
+      ],
+      "by_sku": [
+        {
+          "base": 0,
+          "change": 0,
+          "comparison": 0,
+          "key": "ADJUSTMENT"
+        },
+        {
+          "base": 8000,
+          "change": 9000,
+          "comparison": 17000,
+          "key": "egress-internet"
+        },
+        {
+          "base": 75000,
+          "change": 0,
+          "comparison": 75000,
+          "key": "gpu-a100-80gb"
+        },
+        {
+          "base": 302000,
+          "change": 88800,
+          "comparison": 390800,
+          "key": "gpu-h100-80gb"
+        },
+        {
+          "base": 12000,
+          "change": 7000,
+          "comparison": 19000,
+          "key": "storage-tier2-object"
+        },
+        {
+          "base": 18000,
+          "change": 4000,
+          "comparison": 22000,
+          "key": "vcpu-general"
+        }
+      ],
+      "comparison_period": "2026-03",
+      "partial_periods": [],
+      "periods": [
+        {
+          "accelerator_spend": 377000,
+          "net_billed": 415000,
+          "one_off_adjustments": 0,
+          "partial": false,
+          "period": "2026-01",
+          "recorded_gpu_hours": 155000,
+          "supporting_spend": 38000,
+          "underlying_spend": 415000
+        },
+        {
+          "accelerator_spend": 413400,
+          "net_billed": 459400,
+          "one_off_adjustments": 0,
+          "partial": false,
+          "period": "2026-02",
+          "recorded_gpu_hours": 159000,
+          "supporting_spend": 46000,
+          "underlying_spend": 459400
+        },
+        {
+          "accelerator_spend": 465800,
+          "net_billed": 513800,
+          "one_off_adjustments": -10000,
+          "partial": false,
+          "period": "2026-03",
+          "recorded_gpu_hours": 159000,
+          "supporting_spend": 58000,
+          "underlying_spend": 523800
+        }
+      ],
+      "recorded_gpu_hours_change_pct": 0.0258,
+      "supporting_change": 20000,
+      "supporting_cost_change_pct": 0.5263,
+      "supporting_driver_linkage": {
+        "accepted_links": [],
+        "linked_share": 0,
+        "linked_to_drivers": 0,
+        "period": "2026-03",
+        "rejected_links": [],
+        "supporting_spend": 58000,
+        "unattributed": 58000
+      },
+      "total_net_billed": 1388200,
+      "total_underlying_spend": 1398200,
+      "underlying_change": 108800,
+      "unmet_demand": "not observable from invoices; recorded usage excludes queued or refused work",
+      "why_on_demand_unknown": [
+        {
+          "evidence_needed": [
+            "interval occupancy of committed vs on-demand capacity",
+            "placement constraints of the on-demand workloads",
+            "scheduler queue and admission records"
+          ],
+          "region": "us-east",
+          "sku": "gpu-h100-80gb",
+          "statement": "24000 committed gpu-h100-80gb units in us-east sat idle while 30000 on-demand units were billed. The invoice cannot show why the work ran on demand."
+        }
+      ]
+    }
+  },
+  "case_c": {
+    "plan_readiness_failed": {
+      "central_scenario": "high",
+      "inputs_kept_separate": {
+        "delivery_delay_weeks": null,
+        "observed_consumption": null,
+        "unconstrained_demand": null
+      },
+      "qualification": {
+        "checks": [
+          {
+            "check": "shape_fit",
+            "metrics": {},
+            "reasons": [
+              "SKU, hardware profile and interconnect match; fabric qualified"
+            ],
+            "status": "pass"
+          },
+          {
+            "check": "region_compliance",
+            "metrics": {},
+            "reasons": [
+              "region and data policy compatible"
+            ],
+            "status": "pass"
+          },
+          {
+            "check": "delivery_alignment",
+            "metrics": {
+              "early_weeks": 0,
+              "late_weeks": 0
+            },
+            "reasons": [
+              "delivery aligns with the demand gap"
+            ],
+            "status": "pass"
+          },
+          {
+            "check": "supporting_envelope",
+            "metrics": {},
+            "reasons": [
+              "co-sized envelope covers requirement"
+            ],
+            "status": "pass"
+          },
+          {
+            "check": "readiness_calendar",
+            "metrics": {
+              "binding_constraint": "sla_termination_triggered",
+              "max_slip_weeks": 6
+            },
+            "reasons": [
+              "power_readiness slips 6 week(s) past contracted start_week 10.",
+              "Maximum readiness slip (6w) exceeds SLA termination grace (2w)."
+            ],
+            "status": "fail"
+          }
+        ],
+        "failed_checks": [
+          "readiness_calendar"
+        ],
+        "offer_id": "OFFER-C-1000H",
+        "passed": false,
+        "unknown_checks": []
+      },
+      "reasons": [
+        "buying would save $1,200.00 in scenario 'high', but it cannot proceed as proposed: readiness_calendar fail (power_readiness slips 6 week(s) past contracted start_week 10. Maximum readiness slip (6w) exceeds SLA termination grace (2w).)"
+      ],
+      "recommendation": "hold",
+      "renewal_actions": [],
+      "reuse_status": "not_assessed",
+      "scenarios": [
+        {
+          "existing_plan_on_demand_cost": 1200,
+          "incremental_purchase": {
+            "break_even_demand": 500,
+            "buy_minus_on_demand": 800,
+            "cost_if_buy": 2000,
+            "cost_if_on_demand": 1200,
+            "paid_idle_if_bought": 1400,
+            "remaining_eligible_demand": 300,
+            "verdict": "buy_costs_more"
+          },
+          "remaining_eligible_demand": 300,
+          "scenario": "low",
+          "unserved_if_on_demand_capped": null,
+          "verdict_flips_if_unverified_reuse_is_real": null
+        },
+        {
+          "existing_plan_on_demand_cost": 2000,
+          "incremental_purchase": {
+            "break_even_demand": 500,
+            "buy_minus_on_demand": 0,
+            "cost_if_buy": 2000,
+            "cost_if_on_demand": 2000,
+            "paid_idle_if_bought": 1000,
+            "remaining_eligible_demand": 500,
+            "verdict": "break_even"
+          },
+          "remaining_eligible_demand": 500,
+          "scenario": "central",
+          "unserved_if_on_demand_capped": null,
+          "verdict_flips_if_unverified_reuse_is_real": null
+        },
+        {
+          "existing_plan_on_demand_cost": 3200,
+          "incremental_purchase": {
+            "break_even_demand": 500,
+            "buy_minus_on_demand": -1200,
+            "cost_if_buy": 2000,
+            "cost_if_on_demand": 3200,
+            "paid_idle_if_bought": 400,
+            "remaining_eligible_demand": 800,
+            "verdict": "buy_saves"
+          },
+          "remaining_eligible_demand": 800,
+          "scenario": "high",
+          "unserved_if_on_demand_capped": null,
+          "verdict_flips_if_unverified_reuse_is_real": null
+        }
+      ],
+      "unverified_reuse_qty": 0,
+      "what_would_change_it": [
+        "buying breaks even at 500 remaining eligible gpu-h100-80gb hours in us-east; above that it saves money, below it costs more",
+        "pass readiness_calendar"
+      ]
+    },
+    "plan_ready": {
+      "central_scenario": "high",
+      "inputs_kept_separate": {
+        "delivery_delay_weeks": null,
+        "observed_consumption": null,
+        "unconstrained_demand": null
+      },
+      "qualification": {
+        "checks": [
+          {
+            "check": "shape_fit",
+            "metrics": {},
+            "reasons": [
+              "SKU, hardware profile and interconnect match; fabric qualified"
+            ],
+            "status": "pass"
+          },
+          {
+            "check": "region_compliance",
+            "metrics": {},
+            "reasons": [
+              "region and data policy compatible"
+            ],
+            "status": "pass"
+          },
+          {
+            "check": "delivery_alignment",
+            "metrics": {
+              "early_weeks": 0,
+              "late_weeks": 0
+            },
+            "reasons": [
+              "delivery aligns with the demand gap"
+            ],
+            "status": "pass"
+          },
+          {
+            "check": "supporting_envelope",
+            "metrics": {},
+            "reasons": [
+              "co-sized envelope covers requirement"
+            ],
+            "status": "pass"
+          },
+          {
+            "check": "readiness_calendar",
+            "metrics": {
+              "binding_constraint": "none",
+              "max_slip_weeks": 0
+            },
+            "reasons": [
+              "all readiness milestones meet the start week"
+            ],
+            "status": "pass"
+          }
+        ],
+        "failed_checks": [],
+        "offer_id": "OFFER-C-1000H",
+        "passed": true,
+        "unknown_checks": []
+      },
+      "reasons": [
+        "buying saves $1,200.00 in scenario 'high' and all five pre-signature checks pass"
+      ],
+      "recommendation": "buy",
+      "renewal_actions": [],
+      "reuse_status": "not_assessed",
+      "scenarios": [
+        {
+          "existing_plan_on_demand_cost": 1200,
+          "incremental_purchase": {
+            "break_even_demand": 500,
+            "buy_minus_on_demand": 800,
+            "cost_if_buy": 2000,
+            "cost_if_on_demand": 1200,
+            "paid_idle_if_bought": 1400,
+            "remaining_eligible_demand": 300,
+            "verdict": "buy_costs_more"
+          },
+          "remaining_eligible_demand": 300,
+          "scenario": "low",
+          "unserved_if_on_demand_capped": null,
+          "verdict_flips_if_unverified_reuse_is_real": null
+        },
+        {
+          "existing_plan_on_demand_cost": 2000,
+          "incremental_purchase": {
+            "break_even_demand": 500,
+            "buy_minus_on_demand": 0,
+            "cost_if_buy": 2000,
+            "cost_if_on_demand": 2000,
+            "paid_idle_if_bought": 1000,
+            "remaining_eligible_demand": 500,
+            "verdict": "break_even"
+          },
+          "remaining_eligible_demand": 500,
+          "scenario": "central",
+          "unserved_if_on_demand_capped": null,
+          "verdict_flips_if_unverified_reuse_is_real": null
+        },
+        {
+          "existing_plan_on_demand_cost": 3200,
+          "incremental_purchase": {
+            "break_even_demand": 500,
+            "buy_minus_on_demand": -1200,
+            "cost_if_buy": 2000,
+            "cost_if_on_demand": 3200,
+            "paid_idle_if_bought": 400,
+            "remaining_eligible_demand": 800,
+            "verdict": "buy_saves"
+          },
+          "remaining_eligible_demand": 800,
+          "scenario": "high",
+          "unserved_if_on_demand_capped": null,
+          "verdict_flips_if_unverified_reuse_is_real": null
+        }
+      ],
+      "unverified_reuse_qty": 0,
+      "what_would_change_it": [
+        "buying breaks even at 500 remaining eligible gpu-h100-80gb hours in us-east; above that it saves money, below it costs more"
+      ]
+    }
+  },
+  "decision_summary": [
+    {
+      "answer": "$55,500.00 billed and reconciled to the printed total. Paid idle commitments: $12,000.00 (sunk). Same-SKU same-region on-demand that idle capacity could at most absorb: $12,000.00 (us-east only; commitments are regional).",
+      "changes_if": "a commitment were transferable across regions, which this contract does not allow",
+      "question": "Which dollars can we explain? (Case A)"
+    },
+    {
+      "answer": "From monthly totals alone: unknown (ceiling $12,000.00). With matching intervals and compatible capacity: $12,000.00 avoidable, modeled bill $43,500.00. With zero overlap and no rescheduling: $0.00.",
+      "changes_if": "interval telemetry and placement evidence arrive; see required_telemetry in the report",
+      "question": "Which workloads could actually move? (Case A)"
+    },
+    {
+      "answer": "Underlying spend rose $108,800.00. Accelerators explain $88,800.00, all of it from on-demand charges (eu-west $8,800.00, us-east $80,000.00). In us-east $64,000.00 is work that left idle gpu-h100-80gb commitments for on demand and $16,000.00 is consumption growth. The invoice alone cannot explain why the work ran on demand.",
+      "changes_if": "scheduler or placement records show why the work left the commitment",
+      "question": "Why did spend rise? (Case B)"
+    },
+    {
+      "answer": "With all checks passing: buy. With a failed readiness check: hold (buying would save $1,200.00 in scenario 'high', but it cannot proceed as proposed: readiness_calendar fail (power_readiness slips 6 week(s) past contracted start_week 10. Maximum readiness slip (6w) exceeds SLA termination grace (2w).)).",
+      "changes_if": "buying breaks even at 500 remaining eligible gpu-h100-80gb hours in us-east; above that it saves money, below it costs more",
+      "question": "Should we buy the extra 1,000 hours? (Case C, high-demand scenario)"
+    },
+    {
+      "answer": "Monthly totals only: defer_pending_evidence. With interval and placement evidence: buy. East effective committed rate 2.86/used GPU-hour, break-even utilisation 50%.",
+      "changes_if": "buying breaks even at 500 remaining eligible gpu-h100-80gb hours in us-east; above that it saves money, below it costs more; interval telemetry and placement evidence for the unverified reuse",
+      "question": "Does missing evidence change the purchase? (Case A feeding Case C)"
+    }
+  ],
+  "evidence_class": "SIMULATED",
+  "fixtures": {
+    "hourly_trap": {
+      "monthly_only": {
+        "billed_total": 36000,
+        "modeled_bill_after_moves": null,
+        "rows": [
+          {
+            "ceiling_label": "unverified_ceiling",
+            "checks": {
+              "commitment_kind": null,
+              "contract_eligible": null,
+              "hardware_available": null,
+              "placement_compatible": null,
+              "timing": null,
+              "workload_constraints_ok": null
+            },
+            "evidence_supported_avoidable": null,
+            "evidence_supported_qty": null,
+            "incremental_costs": null,
+            "interval_decomposition": null,
+            "paid_idle_value": 8000,
+            "reasons": [
+              "missing evidence: ['commitment_kind', 'contract_eligible', 'hardware_available', 'placement_compatible', 'timing', 'workload_constraints_ok']"
+            ],
+            "region": "us-east",
+            "required_telemetry": [
+              "interval (<=1h) committed occupancy and on-demand usage for gpu-h100-80gb in us-east",
+              "placement compatibility of the on-demand workloads with the committed gpu-h100-80gb capacity (fabric domain, image, data locality)",
+              "whether the workloads may be rescheduled into idle intervals (deadlines, priority)",
+              "switching and data-transfer cost per moved unit",
+              "whether the commitment is a physical reservation or a billing discount"
+            ],
+            "sku": "gpu-h100-80gb",
+            "status": "unknown",
+            "term": "1y",
+            "theoretical_ceiling_qty": 4000,
+            "theoretical_ceiling_value": 16000
+          }
+        ],
+        "rule": "paid idle value is sunk and is never added to avoidable spend",
+        "status": "unknown",
+        "total_evidence_supported_avoidable": null,
+        "total_paid_idle_value": 8000,
+        "total_theoretical_ceiling": 16000
+      },
+      "with_intervals": {
+        "billed_total": 36000,
+        "modeled_bill_after_moves": 28000,
+        "rows": [
+          {
+            "allocations": [],
+            "avoided_on_demand_charges": 8000,
+            "ceiling_label": "interval_tested",
+            "checks": {
+              "commitment_kind": "physical_reservation",
+              "contract_eligible": true,
+              "hardware_available": true,
+              "placement_compatible": true,
+              "timing": true,
+              "workload_constraints_ok": true
+            },
+            "evidence_refs": [
+              "synthetic:interval-telemetry-T"
+            ],
+            "evidence_supported_avoidable": 8000,
+            "evidence_supported_qty": 2000,
+            "incremental_costs": 0,
+            "interval_decomposition": {
+              "addressable_qty": 2000,
+              "committed_cap_qty": 10000,
+              "committed_used_qty": 6000,
+              "intervals": 500,
+              "on_demand_qty": 4000,
+              "peak_burst_qty": 2000
+            },
+            "paid_idle_value": 8000,
+            "reasons": [],
+            "region": "us-east",
+            "remaining_on_demand_qty": 2000,
+            "remaining_paid_idle_qty": 2000,
+            "required_telemetry": [],
+            "sku": "gpu-h100-80gb",
+            "status": "evidence_supported",
+            "term": "1y",
+            "theoretical_ceiling_qty": 4000,
+            "theoretical_ceiling_value": 16000
+          }
+        ],
+        "rule": "paid idle value is sunk and is never added to avoidable spend",
+        "status": "evidence_supported",
+        "total_evidence_supported_avoidable": 8000,
+        "total_paid_idle_value": 8000,
+        "total_theoretical_ceiling": 16000
+      }
+    },
+    "partial_invoice": {
+      "annualization": {
+        "reason": "Naive annualisation blocked: ['partial_billing_window']. Supply a full steady window or pass allow_partial=True to get a labelled, non-decision estimate.",
+        "status": "blocked"
+      },
+      "commitments": {
+        "boundary_rule": "overlap counted only within the same billing SKU and region; no hardware substitution",
+        "commitments": [
+          {
+            "break_even_utilization": null,
+            "committed_cost": 4000,
+            "committed_qty": 2000,
+            "committed_rate": 2,
+            "effective_rate_per_used_unit": 5,
+            "on_demand_rate": null,
+            "overlap_ceiling_qty": 0,
+            "overlap_ceiling_value": 0,
+            "paid_idle_qty": 1200,
+            "paid_idle_value": 2400,
+            "region": "us-west",
+            "reliability_reserve_qty": 0,
+            "reusable_idle_qty": 1200,
+            "same_sku_region_on_demand_qty": 0,
+            "sku": "gpu-h100-80gb",
+            "source_rows": [
+              0
+            ],
+            "term": "1y",
+            "used_qty": 800,
+            "utilization": 0.4
+          }
+        ],
+        "on_demand_without_commitment": [
+          {
+            "cost": 7200,
+            "qty": 1800,
+            "reason": "no commitment for this SKU in this region",
+            "region": "us-east",
+            "sku": "gpu-h100-80gb"
+          }
+        ],
+        "regions": [
+          {
+            "committed_qty": 2000,
+            "complete": true,
+            "overlap_ceiling_value": 0,
+            "paid_idle_value": 2400,
+            "region": "us-west",
+            "used_qty": 800,
+            "utilization": 0.4
+          }
+        ],
+        "total_overlap_ceiling_value": 0,
+        "total_paid_idle_value": 2400,
+        "totals_complete": true,
+        "totals_note": null
+      },
+      "mixed_unit_sum": {
+        "reason": "Refusing to add quantities in different units: ['gb', 'tb'].",
+        "status": "blocked"
+      },
+      "reconciliation": {
+        "adjustments": 0,
+        "ambiguous_duplicates": [
+          {
+            "flags": [
+              "ambiguous_duplicate_of_row_1"
+            ],
+            "net_cost": 3600,
+            "row_index": 8,
+            "source_id": "P-08"
+          }
+        ],
+        "billing_period": [
+          "2026-12-10",
+          "2026-12-31"
+        ],
+        "currency": "USD",
+        "evidence_class": "SIMULATED",
+        "excluded_lines": [
+          {
+            "net_cost": 3600,
+            "reasons": [
+              "exact_duplicate_of_row_1"
+            ],
+            "row_index": 2,
+            "sku": "gpu-h100-80gb",
+            "source_id": "P-02"
+          },
+          {
+            "net_cost": -500,
+            "reasons": [
+              "credit_PROMO-77_already_represented_in_row_3"
+            ],
+            "row_index": 4,
+            "sku": "ADJUSTMENT",
+            "source_id": "P-04"
+          }
+        ],
+        "gross_charges": 20680,
+        "inline_credits": -500,
+        "invoice_id": "INV-P-2026-12",
+        "line_identity_gap": 0,
+        "net_billed": 20180,
+        "one_off_adjustments_removed": -500,
+        "partial": true,
+        "printed_total": 16580,
+        "reconciled": false,
+        "recurring_comparison_spend": 20680,
+        "recurring_discounts_retained": 0,
+        "residual_if_ambiguous_duplicates_excluded": 0,
+        "unclassified_credits_retained": 0,
+        "unreconciled_residual": -3600,
+        "unsupported_sku_lines": [
+          {
+            "net_cost": 90,
+            "row_index": 7,
+            "sku": "gpu-x900-unlisted"
+          }
+        ],
+        "window_flags": [
+          "partial_billing_window"
+        ]
+      }
+    },
+    "turn_up": {
+      "annualization": {
+        "reason": "Naive annualisation blocked: ['mid_window_cluster_turn_up']. Supply a full steady window or pass allow_partial=True to get a labelled, non-decision estimate.",
+        "status": "blocked"
+      },
+      "labelled_override": {
+        "annualized_charges": 373760,
+        "blockers_overridden": [
+          "mid_window_cluster_turn_up"
+        ],
+        "label": "labelled_estimate_not_for_decisions",
+        "turn_up_findings": [
+          {
+            "first_active_day": "2026-11-16",
+            "first_half_daily_mean": 0,
+            "reason": "late_start",
+            "region": "us-east",
+            "second_half_daily_mean": 512,
+            "sku": "gpu-h100-80gb"
+          }
+        ],
+        "window_days": 30
+      }
+    }
+  },
+  "label": "SYNTHETIC OFFLINE FIXTURE - not production billing data or telemetry",
+  "schema_version": "billing-decision-report/v1",
+  "trace": [
+    {
+      "figure": "Case A net billed",
+      "formula": "sum(net_cost of included lines)",
+      "sources": [
+        "INV-A-2026-11 rows A-01..A-07"
+      ],
+      "value": 55500
+    },
+    {
+      "figure": "Case A us-east utilisation",
+      "formula": "used_qty / committed_qty",
+      "sources": [
+        "A-01"
+      ],
+      "value": 0.7
+    },
+    {
+      "figure": "Case A us-east effective committed rate",
+      "formula": "committed_cost / used_qty",
+      "sources": [
+        "A-01"
+      ],
+      "value": 2.8571
+    },
+    {
+      "figure": "Case A us-east break-even utilisation",
+      "formula": "committed_rate / on_demand_rate (same SKU, same region)",
+      "sources": [
+        "A-01",
+        "A-02"
+      ],
+      "value": 0.5
+    },
+    {
+      "figure": "Case A total paid idle",
+      "formula": "sum(max(0, committed - used) x committed_rate)",
+      "sources": [
+        "A-01",
+        "A-03"
+      ],
+      "value": 12000
+    },
+    {
+      "figure": "Case A overlap ceiling",
+      "formula": "min(idle, same-SKU same-region on-demand) x on-demand rate",
+      "sources": [
+        "A-01",
+        "A-02"
+      ],
+      "value": 12000
+    },
+    {
+      "figure": "Case A modeled bill with evidence",
+      "formula": "billed - moved_qty x on_demand_rate + switching costs",
+      "sources": [
+        "A-01..A-07",
+        "synthetic:interval-telemetry-A",
+        "synthetic:placement-check-A"
+      ],
+      "value": 43500
+    },
+    {
+      "figure": "Case B Q1 underlying spend",
+      "formula": "sum(net billed - one-off adjustments) per month",
+      "sources": [
+        "INV-B-2026-01..03"
+      ],
+      "value": 1398200
+    },
+    {
+      "figure": "Case B Q1 net billed",
+      "formula": "sum(net billed) per month",
+      "sources": [
+        "INV-B-2026-01..03",
+        "INV-B-2026-03-8 credit"
+      ],
+      "value": 1388200
+    },
+    {
+      "figure": "Case B us-east purchasing-mix effect",
+      "formula": "-(change in committed use) x base on-demand rate",
+      "sources": [
+        "INV-B-*-1",
+        "INV-B-*-2"
+      ],
+      "value": 64000
+    },
+    {
+      "figure": "Case C break-even remaining demand",
+      "formula": "offer_qty x committed_rate / on_demand_rate",
+      "sources": [
+        "OFFER-C-1000H"
+      ],
+      "value": 500
+    }
+  ]
+}
