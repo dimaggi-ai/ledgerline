@@ -265,15 +265,15 @@ GROUP BY team_id;`,
     {
       id: 'node_occupancy',
       stage: '5. Occupancy',
-      label: 'Live Productive Goodput & CFE',
+      label: 'Goodput & browser error cost',
       x: 450, y: 205, w: 175, h: 80,
       upstream: ['node_forecast', 'node_allocation'],
-      formulaLang: 'Python · GoodputAndTrackingSignal',
+      formulaLang: 'Browser model · Illustrative formulas',
       formula:
 `productive_gpus[w] = min(placeable[w], demand_p50[w]) * goodput_efficiency[w]
 signed_bias = mean((p50[w] - actual[w]) / actual[w])
 tracking_signal = sum(actual[w] - p50[w]) / mad_error
-cfe_usd_m = sum(abs(actual[w] - p50[w]) * blended_useful_hr_cost * 168) / 1e6`,
+absolute_error_usd_m = sum(abs(actual[w] - p50[w]) * 3.55 * 168) / 1e6`,
       params: `Goodput excludes checkpoint stalls, stale holds, and unqualified RoCEv2 fabric`
     },
     {
@@ -555,46 +555,6 @@ assert actor == "human-reviewer"  # Agents propose; humans approve/reject`,
       return { ...tr, terminable, recoverableM };
     });
 
-    // Forecast-Error Attribution Tree ($M decomposition summing to cfeUsdM)
-    const rawWeights = {
-      demandVol: 0.24 + (s.inference_surge ? 0.28 : 0),
-      mixShift: 0.14 + (s.safety_pause ? 0.16 : 0),
-      vendorSlip: 0.20 + (s.vendor_slip ? 0.26 : 0),
-      powerFabric: 0.18 + (s.standby_power ? 0.24 : 0),
-      hoarding: 0.13 + (s.quota_hoarding ? 0.22 : 0),
-      nonAccel: 0.11 + (s.checkpoint_expansion ? 0.18 : 0)
-    };
-    const wSum = Object.values(rawWeights).reduce((a, b) => a + b, 0);
-    const errorTree = {
-      totalM: +cfeUsdM.toFixed(1),
-      branches: [
-        {
-          name: 'Demand-Side Variance',
-          usdM: +(cfeUsdM * (rawWeights.demandVol + rawWeights.mixShift) / wSum).toFixed(1),
-          leaves: [
-            { name: 'Inference & Volume Error', usdM: +(cfeUsdM * rawWeights.demandVol / wSum).toFixed(1) },
-            { name: 'Model Mix & Release Timing', usdM: +(cfeUsdM * rawWeights.mixShift / wSum).toFixed(1) }
-          ]
-        },
-        {
-          name: 'Supply & Fabric Variance',
-          usdM: +(cfeUsdM * (rawWeights.vendorSlip + rawWeights.powerFabric) / wSum).toFixed(1),
-          leaves: [
-            { name: 'Vendor Delivery Slippage', usdM: +(cfeUsdM * rawWeights.vendorSlip / wSum).toFixed(1) },
-            { name: 'Power & Fabric Stranding', usdM: +(cfeUsdM * rawWeights.powerFabric / wSum).toFixed(1) }
-          ]
-        },
-        {
-          name: 'Operations & Storage Variance',
-          usdM: +(cfeUsdM * (rawWeights.hoarding + rawWeights.nonAccel) / wSum).toFixed(1),
-          leaves: [
-            { name: 'Stale-Hold Quota Hoarding', usdM: +(cfeUsdM * rawWeights.hoarding / wSum).toFixed(1) },
-            { name: 'Checkpoint & Egress Drift', usdM: +(cfeUsdM * rawWeights.nonAccel / wSum).toFixed(1) }
-          ]
-        }
-      ]
-    };
-
     // Counterfactual Regret Replay across strategies
     function evalStrategy(label, pct) {
       const f = pct / 100;
@@ -636,7 +596,6 @@ assert actor == "human-reviewer"  # Agents propose; humans approve/reject`,
       nonAccelTotalM: +nonAccelTotalM.toFixed(1),
       teams,
       tranches,
-      errorTree,
       regretStrategies
     };
   }
@@ -881,49 +840,6 @@ assert actor == "human-reviewer"  # Agents propose; humans approve/reject`,
     });
 
     mount.innerHTML = `<svg class="chart-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Physical readiness calendar matrix">${svg}</svg>`;
-  }
-
-  function renderErrorTree(sim) {
-    const mount = document.getElementById('error-tree-mount');
-    const W = 940, H = 290;
-    const tree = sim.errorTree;
-
-    let svg = '';
-    // Root node
-    const rootX = 20, rootY = 112, rootW = 195, rootH = 66;
-    svg += `
-      <rect x="${rootX}" y="${rootY}" width="${rootW}" height="${rootH}" rx="8" fill="var(--surface-elevated)" stroke="var(--brand-teal)" stroke-width="2" />
-      <text x="${rootX + 12}" y="${rootY + 24}" fill="var(--text-muted)" font-size="11" font-weight="700">TOTAL 24-MO CFE VARIANCE</text>
-      <text x="${rootX + 12}" y="${rootY + 48}" fill="var(--text)" font-size="18" font-weight="700" font-family="var(--font-mono)">$${tree.totalM.toFixed(1)}M</text>
-    `;
-
-    const branchY = [24, 118, 212];
-    const leafY = [8, 52, 102, 146, 196, 240];
-    const branchColors = ['var(--series-demand)', 'var(--series-placeable)', 'var(--series-occupancy)'];
-
-    tree.branches.forEach((b, bi) => {
-      const bx = 295, by = branchY[bi], bw = 225, bh = 54;
-      const pct = ((b.usdM / Math.max(0.1, tree.totalM)) * 100).toFixed(0);
-      svg += `
-        <path d="M ${rootX + rootW} ${rootY + rootH / 2} C ${rootX + rootW + 40} ${rootY + rootH / 2}, ${bx - 40} ${by + bh / 2}, ${bx} ${by + bh / 2}" fill="none" stroke="${branchColors[bi]}" stroke-width="2" />
-        <rect x="${bx}" y="${by}" width="${bw}" height="${bh}" rx="8" fill="var(--surface-elevated)" stroke="${branchColors[bi]}" stroke-width="1.6" />
-        <text x="${bx + 12}" y="${by + 21}" fill="var(--text)" font-size="12" font-weight="700">${b.name}</text>
-        <text x="${bx + 12}" y="${by + 41}" fill="${branchColors[bi]}" font-size="13" font-weight="700" font-family="var(--font-mono)">$${b.usdM.toFixed(1)}M (${pct}%)</text>
-      `;
-
-      b.leaves.forEach((lf, li) => {
-        const lx = 610, ly = leafY[bi * 2 + li], lw = 310, lh = 36;
-        const lPct = ((lf.usdM / Math.max(0.1, tree.totalM)) * 100).toFixed(0);
-        svg += `
-          <path d="M ${bx + bw} ${by + bh / 2} C ${bx + bw + 35} ${by + bh / 2}, ${lx - 35} ${ly + lh / 2}, ${lx} ${ly + lh / 2}" fill="none" stroke="var(--border-strong)" stroke-width="1.5" />
-          <rect x="${lx}" y="${ly}" width="${lw}" height="${lh}" rx="6" fill="var(--surface)" stroke="var(--border-strong)" />
-          <text x="${lx + 10}" y="${ly + 22}" fill="var(--text-secondary)" font-size="11.5">${lf.name}</text>
-          <text x="${lx + lw - 10}" y="${ly + 22}" text-anchor="end" fill="var(--text)" font-size="12" font-weight="700" font-family="var(--font-mono)">$${lf.usdM.toFixed(1)}M (${lPct}%)</text>
-        `;
-      });
-    });
-
-    mount.innerHTML = `<svg class="chart-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Forecast-error attribution tree">${svg}</svg>`;
   }
 
   function renderLineageDAG() {
@@ -1185,7 +1101,7 @@ assert actor == "human-reviewer"  # Agents propose; humans approve/reject`,
       </div>
       <div class="redteam-grid">
         <div class="mini-stat">
-          <div class="mini-stat-label">CFE Variance Delta</div>
+          <div class="mini-stat-label">Browser absolute-error cost change</div>
           <div class="mini-stat-val" style="color:${r.cfeDeltaM > 0 ? 'var(--status-bad)' : 'var(--status-ok)'};">${r.cfeDeltaM >= 0 ? '+' : ''}$${r.cfeDeltaM.toFixed(1)}M</div>
         </div>
         <div class="mini-stat">
@@ -1282,7 +1198,7 @@ assert actor == "human-reviewer"  # Agents propose; humans approve/reject`,
       <div class="kpi-card">
         <span class="kpi-label">Forecast error cost</span>
         <span class="kpi-value">$${sim.kpis.cfeUsdM.toFixed(1)}M</span>
-        <span class="kpi-sub ${sim.kpis.cfeUsdM > 140 ? 'bad' : 'warn'}">24-month dollar variance</span>
+        <span class="kpi-sub ${sim.kpis.cfeUsdM > 140 ? 'bad' : 'warn'}">Browser estimate · Absolute error</span>
       </div>
       <div class="kpi-card">
         <span class="kpi-label">Other costs share</span>
@@ -1447,7 +1363,12 @@ assert actor == "human-reviewer"  # Agents propose; humans approve/reject`,
       </tr>
     `).join('');
 
-    renderErrorTree(sim);
+    const study = document.getElementById('error-tree-mount');
+    if (typeof window.renderLedgerlineAttribution === 'function') {
+      window.renderLedgerlineAttribution(study, state.shocks, window.LEDGERLINE_ATTRIBUTION, sha256Hex);
+    } else {
+      study.textContent = 'Attribution unavailable. Reload the matching engine viewer.';
+    }
 
     // --- Evidence tab: lineage and audit log ---
     renderLineageDAG();
