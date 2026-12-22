@@ -1,6 +1,6 @@
 # Ledgerline Interactive Web Product (`dimaggi.ai/ledgerline`)
 
-The scenario data is modeled. The audit-log JSON export carries the label `SIMULATED · Synthetic 24-Month Frontier AI Org Model (Not Production Telemetry)`.
+The scenario data is modeled.
 
 Ledgerline is a zero-dependency static web product for coherent-cluster AI infrastructure capacity planning, fabric qualification, governed reclamation, slippage/termination tracking, and counterfactual regret replay.
 

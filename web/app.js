@@ -4,7 +4,6 @@
 (() => {
   'use strict';
 
-  const EVIDENCE_LABEL = 'SIMULATED · Synthetic 24-Month Frontier AI Org Model (Not Production Telemetry)';
   const FABRIC_DATE = '2026-12-10';
 
   /* =========================================================================
@@ -1609,7 +1608,6 @@ assert actor == "human-reviewer"  # Agents propose; humans approve/reject`,
       const payload = {
         product: 'Ledgerline',
         organization: 'DIMAGGI AI',
-        evidence_label: EVIDENCE_LABEL,
         fabric_assumptions_date: FABRIC_DATE,
         exported_utc: new Date().toISOString(),
         chain_algorithm: 'SHA-256(prev_hash || payload)',
