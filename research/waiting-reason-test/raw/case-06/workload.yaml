@@ -1,0 +1,75 @@
+apiVersion: kueue.x-k8s.io/v1beta2
+kind: Workload
+metadata:
+  creationTimestamp: "2026-12-22T07:49:01Z"
+  finalizers:
+  - kueue.x-k8s.io/resource-in-use
+  generation: 1
+  labels:
+    kueue.x-k8s.io/job-uid: 0b1e238c-b815-4566-bbd0-b06d0a4bba22
+  name: job-train-b-02840
+  namespace: c06
+  ownerReferences:
+  - apiVersion: batch/v1
+    blockOwnerDeletion: true
+    controller: true
+    kind: Job
+    name: train-b
+    uid: 0b1e238c-b815-4566-bbd0-b06d0a4bba22
+  resourceVersion: "2640"
+  uid: e42a66f6-80f2-442d-b387-b76d1daddeab
+spec:
+  active: true
+  podSets:
+  - count: 1
+    name: main
+    template:
+      metadata:
+        annotations:
+          kueue.x-k8s.io/podset-required-topology: example.com/fabric
+        labels:
+          batch.kubernetes.io/job-name: train-b
+      spec:
+        containers:
+        - image: example.com/train:1
+          imagePullPolicy: IfNotPresent
+          name: main
+          resources:
+            limits:
+              nvidia.com/gpu: "8"
+            requests:
+              cpu: "16"
+              memory: 64Gi
+              nvidia.com/gpu: "8"
+          terminationMessagePath: /dev/termination-log
+          terminationMessagePolicy: File
+        dnsPolicy: ClusterFirst
+        restartPolicy: Never
+        schedulerName: default-scheduler
+        securityContext: {}
+        terminationGracePeriodSeconds: 30
+    topologyRequest:
+      podIndexLabel: batch.kubernetes.io/job-completion-index
+      required: example.com/fabric
+  priority: 0
+  queueName: main
+status:
+  conditions:
+  - lastTransitionTime: "2026-12-22T07:49:01Z"
+    message: ClusterQueue cq-c06 is inactive
+    observedGeneration: 1
+    reason: Suspended
+    status: "False"
+    type: QuotaReserved
+  - lastTransitionTime: "2026-12-22T07:49:01Z"
+    message: The workload has no reservation
+    observedGeneration: 1
+    reason: NoReservation
+    status: "False"
+    type: Admitted
+  - lastTransitionTime: "2026-12-22T07:49:01Z"
+    message: Not all pods are ready or succeeded
+    observedGeneration: 1
+    reason: WaitForStart
+    status: "False"
+    type: PodsReady

@@ -1,0 +1,707 @@
+{
+ "apiVersion": "v1",
+ "kind": "List",
+ "items": [
+  {
+   "apiVersion": "batch/v1",
+   "kind": "Job",
+   "metadata": {
+    "name": "train-a",
+    "namespace": "c01",
+    "labels": {
+     "kueue.x-k8s.io/queue-name": "main"
+    }
+   },
+   "spec": {
+    "suspend": true,
+    "parallelism": 1,
+    "completions": 1,
+    "backoffLimit": 0,
+    "template": {
+     "metadata": {
+      "annotations": {
+       "kueue.x-k8s.io/podset-required-topology": "example.com/fabric"
+      }
+     },
+     "spec": {
+      "restartPolicy": "Never",
+      "containers": [
+       {
+        "name": "main",
+        "image": "example.com/train:1",
+        "resources": {
+         "requests": {
+          "cpu": "16",
+          "memory": "64Gi",
+          "nvidia.com/gpu": "8"
+         },
+         "limits": {
+          "nvidia.com/gpu": "8"
+         }
+        }
+       }
+      ]
+     }
+    }
+   }
+  },
+  {
+   "apiVersion": "batch/v1",
+   "kind": "Job",
+   "metadata": {
+    "name": "train-a",
+    "namespace": "c02",
+    "labels": {
+     "kueue.x-k8s.io/queue-name": "main"
+    }
+   },
+   "spec": {
+    "suspend": true,
+    "parallelism": 1,
+    "completions": 1,
+    "backoffLimit": 0,
+    "template": {
+     "metadata": {
+      "annotations": {
+       "kueue.x-k8s.io/podset-required-topology": "example.com/fabric"
+      }
+     },
+     "spec": {
+      "restartPolicy": "Never",
+      "containers": [
+       {
+        "name": "main",
+        "image": "example.com/train:1",
+        "resources": {
+         "requests": {
+          "cpu": "16",
+          "memory": "64Gi",
+          "nvidia.com/gpu": "8"
+         },
+         "limits": {
+          "nvidia.com/gpu": "8"
+         }
+        }
+       }
+      ]
+     }
+    }
+   }
+  },
+  {
+   "apiVersion": "batch/v1",
+   "kind": "Job",
+   "metadata": {
+    "name": "train-a1",
+    "namespace": "c03",
+    "labels": {
+     "kueue.x-k8s.io/queue-name": "main"
+    }
+   },
+   "spec": {
+    "suspend": true,
+    "parallelism": 1,
+    "completions": 1,
+    "backoffLimit": 0,
+    "template": {
+     "metadata": {
+      "annotations": {
+       "kueue.x-k8s.io/podset-required-topology": "example.com/fabric"
+      }
+     },
+     "spec": {
+      "restartPolicy": "Never",
+      "containers": [
+       {
+        "name": "main",
+        "image": "example.com/train:1",
+        "resources": {
+         "requests": {
+          "cpu": "16",
+          "memory": "64Gi",
+          "nvidia.com/gpu": "5"
+         },
+         "limits": {
+          "nvidia.com/gpu": "5"
+         }
+        }
+       }
+      ]
+     }
+    }
+   }
+  },
+  {
+   "apiVersion": "batch/v1",
+   "kind": "Job",
+   "metadata": {
+    "name": "train-a2",
+    "namespace": "c03",
+    "labels": {
+     "kueue.x-k8s.io/queue-name": "main"
+    }
+   },
+   "spec": {
+    "suspend": true,
+    "parallelism": 1,
+    "completions": 1,
+    "backoffLimit": 0,
+    "template": {
+     "metadata": {
+      "annotations": {
+       "kueue.x-k8s.io/podset-required-topology": "example.com/fabric"
+      }
+     },
+     "spec": {
+      "restartPolicy": "Never",
+      "containers": [
+       {
+        "name": "main",
+        "image": "example.com/train:1",
+        "resources": {
+         "requests": {
+          "cpu": "16",
+          "memory": "64Gi",
+          "nvidia.com/gpu": "5"
+         },
+         "limits": {
+          "nvidia.com/gpu": "5"
+         }
+        }
+       }
+      ]
+     }
+    }
+   }
+  },
+  {
+   "apiVersion": "batch/v1",
+   "kind": "Job",
+   "metadata": {
+    "name": "train-a3",
+    "namespace": "c03",
+    "labels": {
+     "kueue.x-k8s.io/queue-name": "main"
+    }
+   },
+   "spec": {
+    "suspend": true,
+    "parallelism": 1,
+    "completions": 1,
+    "backoffLimit": 0,
+    "template": {
+     "metadata": {
+      "annotations": {
+       "kueue.x-k8s.io/podset-required-topology": "example.com/fabric"
+      }
+     },
+     "spec": {
+      "restartPolicy": "Never",
+      "containers": [
+       {
+        "name": "main",
+        "image": "example.com/train:1",
+        "resources": {
+         "requests": {
+          "cpu": "16",
+          "memory": "64Gi",
+          "nvidia.com/gpu": "5"
+         },
+         "limits": {
+          "nvidia.com/gpu": "5"
+         }
+        }
+       }
+      ]
+     }
+    }
+   }
+  },
+  {
+   "apiVersion": "batch/v1",
+   "kind": "Job",
+   "metadata": {
+    "name": "train-a4",
+    "namespace": "c03",
+    "labels": {
+     "kueue.x-k8s.io/queue-name": "main"
+    }
+   },
+   "spec": {
+    "suspend": true,
+    "parallelism": 1,
+    "completions": 1,
+    "backoffLimit": 0,
+    "template": {
+     "metadata": {
+      "annotations": {
+       "kueue.x-k8s.io/podset-required-topology": "example.com/fabric"
+      }
+     },
+     "spec": {
+      "restartPolicy": "Never",
+      "containers": [
+       {
+        "name": "main",
+        "image": "example.com/train:1",
+        "resources": {
+         "requests": {
+          "cpu": "16",
+          "memory": "64Gi",
+          "nvidia.com/gpu": "5"
+         },
+         "limits": {
+          "nvidia.com/gpu": "5"
+         }
+        }
+       }
+      ]
+     }
+    }
+   }
+  },
+  {
+   "apiVersion": "v1",
+   "kind": "Pod",
+   "metadata": {
+    "name": "svc-c04-1",
+    "namespace": "shared-services"
+   },
+   "spec": {
+    "nodeName": "gpu-c04-n1",
+    "containers": [
+     {
+      "name": "main",
+      "image": "example.com/svc:1",
+      "resources": {
+       "requests": {
+        "cpu": "64",
+        "memory": "16Gi"
+       },
+       "limits": {}
+      }
+     }
+    ]
+   }
+  },
+  {
+   "apiVersion": "v1",
+   "kind": "Pod",
+   "metadata": {
+    "name": "svc-c04-2",
+    "namespace": "shared-services"
+   },
+   "spec": {
+    "nodeName": "gpu-c04-n2",
+    "containers": [
+     {
+      "name": "main",
+      "image": "example.com/svc:1",
+      "resources": {
+       "requests": {
+        "cpu": "64",
+        "memory": "16Gi"
+       },
+       "limits": {}
+      }
+     }
+    ]
+   }
+  },
+  {
+   "apiVersion": "batch/v1",
+   "kind": "Job",
+   "metadata": {
+    "name": "train-a",
+    "namespace": "c05",
+    "labels": {
+     "kueue.x-k8s.io/queue-name": "main"
+    }
+   },
+   "spec": {
+    "suspend": true,
+    "parallelism": 1,
+    "completions": 1,
+    "backoffLimit": 0,
+    "template": {
+     "metadata": {
+      "annotations": {
+       "kueue.x-k8s.io/podset-required-topology": "example.com/fabric"
+      }
+     },
+     "spec": {
+      "restartPolicy": "Never",
+      "containers": [
+       {
+        "name": "main",
+        "image": "example.com/train:1",
+        "resources": {
+         "requests": {
+          "cpu": "16",
+          "memory": "64Gi",
+          "nvidia.com/gpu": "8"
+         },
+         "limits": {
+          "nvidia.com/gpu": "8"
+         }
+        }
+       }
+      ]
+     }
+    }
+   }
+  },
+  {
+   "apiVersion": "batch/v1",
+   "kind": "Job",
+   "metadata": {
+    "name": "train-a",
+    "namespace": "c08",
+    "labels": {
+     "kueue.x-k8s.io/queue-name": "main"
+    }
+   },
+   "spec": {
+    "suspend": true,
+    "parallelism": 2,
+    "completions": 2,
+    "backoffLimit": 0,
+    "template": {
+     "metadata": {
+      "annotations": {
+       "kueue.x-k8s.io/podset-required-topology": "example.com/fabric"
+      }
+     },
+     "spec": {
+      "restartPolicy": "Never",
+      "containers": [
+       {
+        "name": "main",
+        "image": "example.com/train:1",
+        "resources": {
+         "requests": {
+          "cpu": "16",
+          "memory": "64Gi",
+          "nvidia.com/gpu": "8"
+         },
+         "limits": {
+          "nvidia.com/gpu": "8"
+         }
+        }
+       }
+      ]
+     }
+    }
+   }
+  },
+  {
+   "apiVersion": "v1",
+   "kind": "Pod",
+   "metadata": {
+    "name": "svc-c10-1",
+    "namespace": "shared-services"
+   },
+   "spec": {
+    "nodeName": "gpu-c10-n1",
+    "containers": [
+     {
+      "name": "main",
+      "image": "example.com/svc:1",
+      "resources": {
+       "requests": {
+        "cpu": "8",
+        "memory": "16Gi",
+        "nvidia.com/gpu": "8"
+       },
+       "limits": {
+        "nvidia.com/gpu": "8"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "apiVersion": "v1",
+   "kind": "Pod",
+   "metadata": {
+    "name": "svc-c11-1",
+    "namespace": "shared-services"
+   },
+   "spec": {
+    "nodeName": "gpu-c11-n1",
+    "containers": [
+     {
+      "name": "main",
+      "image": "example.com/svc:1",
+      "resources": {
+       "requests": {
+        "cpu": "64",
+        "memory": "16Gi"
+       },
+       "limits": {}
+      }
+     }
+    ]
+   }
+  },
+  {
+   "apiVersion": "v1",
+   "kind": "Pod",
+   "metadata": {
+    "name": "svc-c11-2",
+    "namespace": "shared-services"
+   },
+   "spec": {
+    "nodeName": "gpu-c11-n2",
+    "containers": [
+     {
+      "name": "main",
+      "image": "example.com/svc:1",
+      "resources": {
+       "requests": {
+        "cpu": "64",
+        "memory": "16Gi"
+       },
+       "limits": {}
+      }
+     }
+    ]
+   }
+  },
+  {
+   "apiVersion": "batch/v1",
+   "kind": "Job",
+   "metadata": {
+    "name": "train-a",
+    "namespace": "c12",
+    "labels": {
+     "kueue.x-k8s.io/queue-name": "main"
+    }
+   },
+   "spec": {
+    "suspend": true,
+    "parallelism": 1,
+    "completions": 1,
+    "backoffLimit": 0,
+    "template": {
+     "metadata": {},
+     "spec": {
+      "restartPolicy": "Never",
+      "containers": [
+       {
+        "name": "main",
+        "image": "example.com/train:1",
+        "resources": {
+         "requests": {
+          "cpu": "16",
+          "memory": "64Gi",
+          "nvidia.com/gpu": "8"
+         },
+         "limits": {
+          "nvidia.com/gpu": "8"
+         }
+        }
+       }
+      ]
+     }
+    }
+   }
+  },
+  {
+   "apiVersion": "batch/v1",
+   "kind": "Job",
+   "metadata": {
+    "name": "train-a1",
+    "namespace": "c15",
+    "labels": {
+     "kueue.x-k8s.io/queue-name": "main"
+    }
+   },
+   "spec": {
+    "suspend": true,
+    "parallelism": 1,
+    "completions": 1,
+    "backoffLimit": 0,
+    "template": {
+     "metadata": {},
+     "spec": {
+      "restartPolicy": "Never",
+      "containers": [
+       {
+        "name": "main",
+        "image": "example.com/train:1",
+        "resources": {
+         "requests": {
+          "cpu": "16",
+          "memory": "64Gi",
+          "nvidia.com/gpu": "5"
+         },
+         "limits": {
+          "nvidia.com/gpu": "5"
+         }
+        }
+       }
+      ]
+     }
+    }
+   }
+  },
+  {
+   "apiVersion": "batch/v1",
+   "kind": "Job",
+   "metadata": {
+    "name": "train-a2",
+    "namespace": "c15",
+    "labels": {
+     "kueue.x-k8s.io/queue-name": "main"
+    }
+   },
+   "spec": {
+    "suspend": true,
+    "parallelism": 1,
+    "completions": 1,
+    "backoffLimit": 0,
+    "template": {
+     "metadata": {},
+     "spec": {
+      "restartPolicy": "Never",
+      "containers": [
+       {
+        "name": "main",
+        "image": "example.com/train:1",
+        "resources": {
+         "requests": {
+          "cpu": "16",
+          "memory": "64Gi",
+          "nvidia.com/gpu": "5"
+         },
+         "limits": {
+          "nvidia.com/gpu": "5"
+         }
+        }
+       }
+      ]
+     }
+    }
+   }
+  },
+  {
+   "apiVersion": "batch/v1",
+   "kind": "Job",
+   "metadata": {
+    "name": "train-a3",
+    "namespace": "c15",
+    "labels": {
+     "kueue.x-k8s.io/queue-name": "main"
+    }
+   },
+   "spec": {
+    "suspend": true,
+    "parallelism": 1,
+    "completions": 1,
+    "backoffLimit": 0,
+    "template": {
+     "metadata": {},
+     "spec": {
+      "restartPolicy": "Never",
+      "containers": [
+       {
+        "name": "main",
+        "image": "example.com/train:1",
+        "resources": {
+         "requests": {
+          "cpu": "16",
+          "memory": "64Gi",
+          "nvidia.com/gpu": "5"
+         },
+         "limits": {
+          "nvidia.com/gpu": "5"
+         }
+        }
+       }
+      ]
+     }
+    }
+   }
+  },
+  {
+   "apiVersion": "batch/v1",
+   "kind": "Job",
+   "metadata": {
+    "name": "train-a4",
+    "namespace": "c15",
+    "labels": {
+     "kueue.x-k8s.io/queue-name": "main"
+    }
+   },
+   "spec": {
+    "suspend": true,
+    "parallelism": 1,
+    "completions": 1,
+    "backoffLimit": 0,
+    "template": {
+     "metadata": {},
+     "spec": {
+      "restartPolicy": "Never",
+      "containers": [
+       {
+        "name": "main",
+        "image": "example.com/train:1",
+        "resources": {
+         "requests": {
+          "cpu": "16",
+          "memory": "64Gi",
+          "nvidia.com/gpu": "5"
+         },
+         "limits": {
+          "nvidia.com/gpu": "5"
+         }
+        }
+       }
+      ]
+     }
+    }
+   }
+  },
+  {
+   "apiVersion": "batch/v1",
+   "kind": "Job",
+   "metadata": {
+    "name": "train-a",
+    "namespace": "c16",
+    "labels": {
+     "kueue.x-k8s.io/queue-name": "main"
+    }
+   },
+   "spec": {
+    "suspend": true,
+    "parallelism": 2,
+    "completions": 2,
+    "backoffLimit": 0,
+    "template": {
+     "metadata": {},
+     "spec": {
+      "restartPolicy": "Never",
+      "containers": [
+       {
+        "name": "main",
+        "image": "example.com/train:1",
+        "resources": {
+         "requests": {
+          "cpu": "16",
+          "memory": "64Gi",
+          "nvidia.com/gpu": "8"
+         },
+         "limits": {
+          "nvidia.com/gpu": "8"
+         }
+        }
+       }
+      ]
+     }
+    }
+   }
+  }
+ ]
+}

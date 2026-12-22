@@ -92,4 +92,9 @@ dfedd88f7915de8bc88745ad3488b50b7ea2d7e80ed4062e043e260d98cf52a9  answer-key.jso
 
 ## Changes after this commit
 
-None.
+Nothing above this line has changed. All of these came after the captures were saved.
+
+1. **Confirmation step, cases 02 and 12.** The first attempt did not bring the silent node back, because KWOK does not revive a node from its annotation alone. The node was then reported ready once, and both jobs started within seconds. The first attempt had not removed the cause, so the cases were kept and not rebuilt.
+2. **Confirmation step, case 15.** With topology-aware scheduling off, the blocked job held the quota that its split-up copy needed. The blocked job was deactivated first, and the copy then started within seconds.
+3. **Confirmation record.** The first run of `confirm.sh` was cut off by a time limit after it had applied the fixes, and it was run again. Its timings are not used. `results/confirm.json` compares pod start times in the cluster with the capture time.
+4. **Extra look, case 06.** After both scores were in, the queue was put on hold again for a few seconds to read the ClusterQueue's own status. It is reported apart and does not change the score.

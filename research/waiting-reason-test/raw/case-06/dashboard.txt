@@ -1,0 +1,165 @@
+===== dashboard page /workload/c06/job-train-b-02840
+DASHBOARD
+WORKLOADS
+LOCAL QUEUES
+CLUSTER QUEUES
+COHORTS
+RESOURCE FLAVORS
+Workload Detail: c06/job-train-b-02840
+
+Queue Name:main → cq-c06
+
+Priority: N/A
+
+Priority Class Name: N/A
+
+Owner Reference:
+
+API Version: batch/v1
+
+Kind: Job
+
+Name: train-b
+
+UID: 0b1e238c-b815-4566-bbd0-b06d0a4bba22
+
+Pod Sets Count: 1
+
+Pod Count: 1
+
+Events
+Timestamp	Type	Reason	Message
+
+===== dashboard page /local-queue/c06/main
+DASHBOARD
+WORKLOADS
+LOCAL QUEUES
+CLUSTER QUEUES
+COHORTS
+RESOURCE FLAVORS
+Local Queue Detail: main
+
+Name: main
+
+Namespace: c06
+
+UID: 1bb6e85e-1b79-46d0-93af-57849227d9d5
+
+Creation Timestamp: 22/12/2026, 10:48:01
+
+Cluster Queue:cq-c06
+
+Admitted Workloads: 0
+
+Pending Workloads: 1
+
+Reserving Workloads: 0
+
+Conditions
+Type	Status	Reason	Last Transition Time
+Active	False	ClusterQueueIsInactive	22/12/2026, 10:48:06
+Flavor Usage
+Flavor Name	Resource	Total
+gpu-c06	cpu	0
+memory	0
+nvidia.com/gpu	0
+Flavors Reservation
+Flavor Name	Resource	Total
+gpu-c06	cpu	0
+memory	0
+nvidia.com/gpu	0
+Admitted Workloads
+Name	Status
+job-train-b-02840	Pending
+
+===== dashboard page /cluster-queue/cq-c06
+DASHBOARD
+WORKLOADS
+LOCAL QUEUES
+CLUSTER QUEUES
+COHORTS
+RESOURCE FLAVORS
+Cluster Queue Detail: cq-c06
+
+Name: cq-c06
+
+UID: 60f04b78-ddfc-42e9-8196-0c122d3c3cdb
+
+Creation Timestamp: 22/12/2026, 10:48:26
+
+Cohort: -
+
+Admitted Workloads: 0
+
+Reserving Workloads: 0
+
+Pending Workloads: 1
+
+Flavor Fungibility
+
+When Can Borrow: MayStopSearch
+
+When Can Preempt: TryNextFlavor
+
+Preemption Settings
+
+Reclaim Within Cohort: Never
+
+Borrow Within Cohort: Never
+
+Within ClusterQueue: Never
+
+Resource Quotas & Usage
+Show Reservation
+Flavor	Resource	Nominal Quota	Usage	Borrowed	Borrowing Limit	Lending Limit	Utilization
+gpu-c06	nvidia.com/gpu	8	0	0			
+0%
+
+cpu	2000	0	0			
+0%
+
+memory	20000Gi	0	0			
+0%
+Local Queues Using This Cluster Queue
+Queue Name	Flavor	Resource	Reservation	Usage
+c06/main	gpu-c06	cpu	0	0
+memory	0	0
+nvidia.com/gpu	0	0
+
+===== dashboard page /resource-flavor/gpu-c06
+DASHBOARD
+WORKLOADS
+LOCAL QUEUES
+CLUSTER QUEUES
+COHORTS
+RESOURCE FLAVORS
+Resource Flavor Detail: gpu-c06
+Flavor Details
+
+Node Labels
+
+nvidia.com/gpu.product: NVIDIA-H100-80GB-HBM3
+pool: c06
+
+Node Taints
+
+None
+
+Tolerations
+
+None
+
+Queues Using This Flavor 
+1
+Cluster Queue Name	Resource	Nominal Quota
+cq-c06	nvidia.com/gpu	8
+cpu	2k
+memory	20000Gi
+Nodes Matching This Flavor 
+1
+Show Labels
+Node Name	Taints
+gpu-c06-n1	
+
+—
+

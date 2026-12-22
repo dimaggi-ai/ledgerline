@@ -1,0 +1,172 @@
+===== dashboard page /workload/c10/job-train-b-97748
+DASHBOARD
+WORKLOADS
+LOCAL QUEUES
+CLUSTER QUEUES
+COHORTS
+RESOURCE FLAVORS
+Workload Detail: c10/job-train-b-97748
+
+Queue Name:main → cq-c10
+
+Priority: N/A
+
+Priority Class Name: N/A
+
+Owner Reference:
+
+API Version: batch/v1
+
+Kind: Job
+
+Name: train-b
+
+UID: ebc90c79-555d-4781-b308-d9aa73a26b83
+
+Pod Sets Count: 1
+
+Pod Count: 2
+
+Events
+Timestamp	Type	Reason	Message
+2026-12-22@07:49:01 UTC	Normal	Admitted	Admitted by ClusterQueue cq-c10, wait time since reservation was 1s
+2026-12-22@07:49:01 UTC	Normal	QuotaReserved	Quota reserved in ClusterQueue cq-c10, wait time since queued was 1s
+
+===== dashboard page /local-queue/c10/main
+DASHBOARD
+WORKLOADS
+LOCAL QUEUES
+CLUSTER QUEUES
+COHORTS
+RESOURCE FLAVORS
+Local Queue Detail: main
+
+Name: main
+
+Namespace: c10
+
+UID: 1461f025-af6a-41e6-9162-0751be090c82
+
+Creation Timestamp: 22/12/2026, 10:48:01
+
+Cluster Queue:cq-c10
+
+Admitted Workloads: 1
+
+Pending Workloads: 0
+
+Reserving Workloads: 1
+
+Conditions
+Type	Status	Reason	Last Transition Time
+Active	True	Ready	22/12/2026, 10:48:27
+Flavor Usage
+Flavor Name	Resource	Total
+gpu-c10	cpu	32
+memory	128Gi
+nvidia.com/gpu	16
+Flavors Reservation
+Flavor Name	Resource	Total
+gpu-c10	cpu	32
+memory	128Gi
+nvidia.com/gpu	16
+Admitted Workloads
+Name	Status
+job-train-b-97748	Admitted
+
+===== dashboard page /cluster-queue/cq-c10
+DASHBOARD
+WORKLOADS
+LOCAL QUEUES
+CLUSTER QUEUES
+COHORTS
+RESOURCE FLAVORS
+Cluster Queue Detail: cq-c10
+
+Name: cq-c10
+
+UID: 209f4d5a-840c-42ee-b0db-267e94f76bb7
+
+Creation Timestamp: 22/12/2026, 10:48:26
+
+Cohort: -
+
+Admitted Workloads: 1
+
+Reserving Workloads: 1
+
+Pending Workloads: 0
+
+Flavor Fungibility
+
+When Can Borrow: MayStopSearch
+
+When Can Preempt: TryNextFlavor
+
+Preemption Settings
+
+Reclaim Within Cohort: Never
+
+Borrow Within Cohort: Never
+
+Within ClusterQueue: Never
+
+Resource Quotas & Usage
+Show Reservation
+Flavor	Resource	Nominal Quota	Usage	Borrowed	Borrowing Limit	Lending Limit	Utilization
+gpu-c10	nvidia.com/gpu	16	16	0			
+100%
+
+cpu	2000	32	0			
+2%
+
+memory	20000Gi	128Gi	0			
+1%
+Local Queues Using This Cluster Queue
+Queue Name	Flavor	Resource	Reservation	Usage
+c10/main	gpu-c10	cpu	32	32
+memory	128Gi	128Gi
+nvidia.com/gpu	16	16
+
+===== dashboard page /resource-flavor/gpu-c10
+DASHBOARD
+WORKLOADS
+LOCAL QUEUES
+CLUSTER QUEUES
+COHORTS
+RESOURCE FLAVORS
+Resource Flavor Detail: gpu-c10
+Flavor Details
+
+Node Labels
+
+nvidia.com/gpu.product: NVIDIA-H100-80GB-HBM3
+pool: c10
+
+Node Taints
+
+None
+
+Tolerations
+
+None
+
+Queues Using This Flavor 
+1
+Cluster Queue Name	Resource	Nominal Quota
+cq-c10	nvidia.com/gpu	16
+cpu	2k
+memory	20000Gi
+Nodes Matching This Flavor 
+2
+Show Labels
+Node Name	Taints
+gpu-c10-n1	
+
+—
+
+
+gpu-c10-n2	
+
+—
+

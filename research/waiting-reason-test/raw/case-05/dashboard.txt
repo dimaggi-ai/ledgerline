@@ -1,0 +1,279 @@
+===== dashboard page /workload/c05/job-train-b-a419a
+DASHBOARD
+WORKLOADS
+LOCAL QUEUES
+CLUSTER QUEUES
+COHORTS
+RESOURCE FLAVORS
+Workload Detail: c05/job-train-b-a419a
+
+Queue Name:main → cq-c05
+
+Priority: N/A
+
+Priority Class Name: N/A
+
+Owner Reference:
+
+API Version: batch/v1
+
+Kind: Job
+
+Name: train-b
+
+UID: 5977b173-97a5-431f-8968-96d278fec7f0
+
+Pod Sets Count: 1
+
+Pod Count: 2
+
+Events
+Timestamp	Type	Reason	Message
+2026-12-22@07:49:01 UTC	Warning	WaitingForQuota	couldn't assign flavors to pod set main: insufficient unused quota for nvidia.com/gpu in flavor gpu-c05, 8 more needed
+
+===== dashboard page /local-queue/c05/main
+DASHBOARD
+WORKLOADS
+LOCAL QUEUES
+CLUSTER QUEUES
+COHORTS
+RESOURCE FLAVORS
+Local Queue Detail: main
+
+Name: main
+
+Namespace: c05
+
+UID: 2569efd9-5faf-4e63-8f87-9ea2469b7112
+
+Creation Timestamp: 22/12/2026, 10:48:01
+
+Cluster Queue:cq-c05
+
+Admitted Workloads: 1
+
+Pending Workloads: 1
+
+Reserving Workloads: 1
+
+Conditions
+Type	Status	Reason	Last Transition Time
+Active	True	Ready	22/12/2026, 10:48:26
+Flavor Usage
+Flavor Name	Resource	Total
+gpu-c05	cpu	16
+memory	64Gi
+nvidia.com/gpu	8
+Flavors Reservation
+Flavor Name	Resource	Total
+gpu-c05	cpu	16
+memory	64Gi
+nvidia.com/gpu	8
+Admitted Workloads
+Name	Status
+job-train-b-a419a	Pending
+job-train-a-1a40d	Admitted
+
+===== dashboard page /cluster-queue/cq-c05
+DASHBOARD
+WORKLOADS
+LOCAL QUEUES
+CLUSTER QUEUES
+COHORTS
+RESOURCE FLAVORS
+Cluster Queue Detail: cq-c05
+
+Name: cq-c05
+
+UID: 80f2261a-cf54-48c9-8b3a-397232197c44
+
+Creation Timestamp: 22/12/2026, 10:48:26
+
+Cohort: cohort-c05
+
+Admitted Workloads: 1
+
+Reserving Workloads: 1
+
+Pending Workloads: 1
+
+Flavor Fungibility
+
+When Can Borrow: MayStopSearch
+
+When Can Preempt: TryNextFlavor
+
+Preemption Settings
+
+Reclaim Within Cohort: Never
+
+Borrow Within Cohort: Never
+
+Within ClusterQueue: Never
+
+Resource Quotas & Usage
+Show Reservation
+Flavor	Resource	Nominal Quota	Usage	Borrowed	Borrowing Limit	Lending Limit	Utilization
+gpu-c05	nvidia.com/gpu	8	8	0	8		
+100%
+
+cpu	2000	16	0			
+1%
+
+memory	20000Gi	64Gi	0			
+0%
+Local Queues Using This Cluster Queue
+Queue Name	Flavor	Resource	Reservation	Usage
+c05/main	gpu-c05	cpu	16	16
+memory	64Gi	64Gi
+nvidia.com/gpu	8	8
+
+===== dashboard page /cluster-queue/cq-c05-b
+DASHBOARD
+WORKLOADS
+LOCAL QUEUES
+CLUSTER QUEUES
+COHORTS
+RESOURCE FLAVORS
+Cluster Queue Detail: cq-c05-b
+
+Name: cq-c05-b
+
+UID: d43ebccd-a456-4525-8013-4f8e710b6e93
+
+Creation Timestamp: 22/12/2026, 10:48:26
+
+Cohort: cohort-c05
+
+Admitted Workloads: 0
+
+Reserving Workloads: 0
+
+Pending Workloads: 0
+
+Flavor Fungibility
+
+When Can Borrow: MayStopSearch
+
+When Can Preempt: TryNextFlavor
+
+Preemption Settings
+
+Reclaim Within Cohort: Never
+
+Borrow Within Cohort: Never
+
+Within ClusterQueue: Never
+
+Resource Quotas & Usage
+Show Reservation
+Flavor	Resource	Nominal Quota	Usage	Borrowed	Borrowing Limit	Lending Limit	Utilization
+gpu-c05	nvidia.com/gpu	32	0	0			
+0%
+
+cpu	2000	0	0			
+0%
+
+memory	20000Gi	0	0			
+0%
+Local Queues Using This Cluster Queue
+Queue Name	Flavor	Resource	Reservation	Usage
+No local queues using this cluster queue
+
+===== dashboard page /resource-flavor/gpu-c05
+DASHBOARD
+WORKLOADS
+LOCAL QUEUES
+CLUSTER QUEUES
+COHORTS
+RESOURCE FLAVORS
+Resource Flavor Detail: gpu-c05
+Flavor Details
+
+Node Labels
+
+nvidia.com/gpu.product: NVIDIA-H100-80GB-HBM3
+pool: c05
+
+Node Taints
+
+None
+
+Tolerations
+
+None
+
+Queues Using This Flavor 
+2
+Cluster Queue Name	Resource	Nominal Quota
+cq-c05	nvidia.com/gpu	8
+cpu	2k
+memory	20000Gi
+cq-c05-b	nvidia.com/gpu	32
+cpu	2k
+memory	20000Gi
+Nodes Matching This Flavor 
+4
+Show Labels
+Node Name	Taints
+gpu-c05-n1	
+
+—
+
+
+gpu-c05-n2	
+
+—
+
+
+gpu-c05-n3	
+
+—
+
+
+gpu-c05-n4	
+
+—
+
+===== dashboard page /cohort/cohort-c05
+DASHBOARD
+WORKLOADS
+LOCAL QUEUES
+CLUSTER QUEUES
+COHORTS
+RESOURCE FLAVORS
+Cohort Detail: cohort-c05
+
+Number of Cluster Queues: 2
+
+Cohort Resource Utilization
+nvidia.com/gpu
+20%
+8 / 40
+cpu
+0%
+16 / 4000
+memory
+0%
+64Gi / 40000Gi
+Per-Queue Resource Usage
+Queue	nvidia.com/gpu	cpu	memory
+cq-c05	
+100%
+	
+1%
+	
+0%
+
+cq-c05-b	
+0%
+	
+0%
+	
+0%
+Cluster Queues in Cohort
+Queue Name	Flavor Fungibility	Preemption	Queueing Strategy
+	When Can Borrow	When Can Preempt	Borrow Within Cohort	Reclaim Within Cohort	Within Cluster Queue	
+cq-c05	MayStopSearch	TryNextFlavor	Never	Never	Never	BestEffortFIFO
+cq-c05-b	MayStopSearch	TryNextFlavor	Never	Never	Never	BestEffortFIFO
+

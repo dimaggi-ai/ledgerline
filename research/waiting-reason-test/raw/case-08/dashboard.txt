@@ -1,0 +1,172 @@
+===== dashboard page /workload/c08/job-train-b-24f0a
+DASHBOARD
+WORKLOADS
+LOCAL QUEUES
+CLUSTER QUEUES
+COHORTS
+RESOURCE FLAVORS
+Workload Detail: c08/job-train-b-24f0a
+
+Queue Name:main → cq-c08
+
+Priority: N/A
+
+Priority Class Name: N/A
+
+Owner Reference:
+
+API Version: batch/v1
+
+Kind: Job
+
+Name: train-b
+
+UID: 36cfc196-6a5d-4468-bc2e-f01080bf63b4
+
+Pod Sets Count: 1
+
+Pod Count: 1
+
+Events
+Timestamp	Type	Reason	Message
+2026-12-22@07:49:01 UTC	Warning	WaitingForQuota	couldn't assign flavors to pod set main: topology "fabric-host" doesn't allow to fit any of 1 pod(s); all pods must fit in a single "example.com/fabric" topology domain. Total nodes: 2; excluded: resource "nvidia.com/gpu": 2
+
+===== dashboard page /local-queue/c08/main
+DASHBOARD
+WORKLOADS
+LOCAL QUEUES
+CLUSTER QUEUES
+COHORTS
+RESOURCE FLAVORS
+Local Queue Detail: main
+
+Name: main
+
+Namespace: c08
+
+UID: fe9564a1-4d3d-4abc-999a-27aec2da4bca
+
+Creation Timestamp: 22/12/2026, 10:48:01
+
+Cluster Queue:cq-c08
+
+Admitted Workloads: 1
+
+Pending Workloads: 1
+
+Reserving Workloads: 1
+
+Conditions
+Type	Status	Reason	Last Transition Time
+Active	True	Ready	22/12/2026, 10:48:26
+Flavor Usage
+Flavor Name	Resource	Total
+gpu-c08	cpu	32
+memory	128Gi
+nvidia.com/gpu	16
+Flavors Reservation
+Flavor Name	Resource	Total
+gpu-c08	cpu	32
+memory	128Gi
+nvidia.com/gpu	16
+Admitted Workloads
+Name	Status
+job-train-a-759bd	Admitted
+job-train-b-24f0a	Pending
+
+===== dashboard page /cluster-queue/cq-c08
+DASHBOARD
+WORKLOADS
+LOCAL QUEUES
+CLUSTER QUEUES
+COHORTS
+RESOURCE FLAVORS
+Cluster Queue Detail: cq-c08
+
+Name: cq-c08
+
+UID: 5fea1182-2b04-4d82-806c-1ccbd799f04c
+
+Creation Timestamp: 22/12/2026, 10:48:26
+
+Cohort: -
+
+Admitted Workloads: 1
+
+Reserving Workloads: 1
+
+Pending Workloads: 1
+
+Flavor Fungibility
+
+When Can Borrow: MayStopSearch
+
+When Can Preempt: TryNextFlavor
+
+Preemption Settings
+
+Reclaim Within Cohort: Never
+
+Borrow Within Cohort: Never
+
+Within ClusterQueue: Never
+
+Resource Quotas & Usage
+Show Reservation
+Flavor	Resource	Nominal Quota	Usage	Borrowed	Borrowing Limit	Lending Limit	Utilization
+gpu-c08	nvidia.com/gpu	24	16	0			
+67%
+
+cpu	2000	32	0			
+2%
+
+memory	20000Gi	128Gi	0			
+1%
+Local Queues Using This Cluster Queue
+Queue Name	Flavor	Resource	Reservation	Usage
+c08/main	gpu-c08	cpu	32	32
+memory	128Gi	128Gi
+nvidia.com/gpu	16	16
+
+===== dashboard page /resource-flavor/gpu-c08
+DASHBOARD
+WORKLOADS
+LOCAL QUEUES
+CLUSTER QUEUES
+COHORTS
+RESOURCE FLAVORS
+Resource Flavor Detail: gpu-c08
+Flavor Details
+
+Node Labels
+
+nvidia.com/gpu.product: NVIDIA-H100-80GB-HBM3
+pool: c08
+
+Node Taints
+
+None
+
+Tolerations
+
+None
+
+Queues Using This Flavor 
+1
+Cluster Queue Name	Resource	Nominal Quota
+cq-c08	nvidia.com/gpu	24
+cpu	2k
+memory	20000Gi
+Nodes Matching This Flavor 
+2
+Show Labels
+Node Name	Taints
+gpu-c08-n1	
+
+—
+
+
+gpu-c08-n2	
+
+—
+

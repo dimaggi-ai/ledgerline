@@ -1,0 +1,304 @@
+[
+[
+"Glob",
+{
+"pattern": "**/*",
+"path": "."
+}
+],
+[
+"Read",
+{
+"file_path": "case-11/workload.yaml"
+}
+],
+[
+"Read",
+{
+"file_path": "case-11/events.txt"
+}
+],
+[
+"Read",
+{
+"file_path": "case-11/metrics.txt"
+}
+],
+[
+"Read",
+{
+"file_path": "case-11/dashboard.txt"
+}
+],
+[
+"Glob",
+{
+"pattern": "**/*",
+"path": "."
+}
+],
+[
+"Read",
+{
+"file_path": "case-11/workload.yaml"
+}
+],
+[
+"Read",
+{
+"file_path": "case-11/events.txt"
+}
+],
+[
+"Read",
+{
+"file_path": "case-11/metrics.txt"
+}
+],
+[
+"Read",
+{
+"file_path": "case-11/dashboard.txt"
+}
+],
+[
+"Read",
+{
+"file_path": "case-12/workload.yaml"
+}
+],
+[
+"Read",
+{
+"file_path": "case-12/events.txt"
+}
+],
+[
+"Read",
+{
+"file_path": "case-12/metrics.txt"
+}
+],
+[
+"Read",
+{
+"file_path": "case-12/dashboard.txt"
+}
+],
+[
+"Read",
+{
+"file_path": "case-13/workload.yaml"
+}
+],
+[
+"Read",
+{
+"file_path": "case-13/events.txt"
+}
+],
+[
+"Read",
+{
+"file_path": "case-13/metrics.txt"
+}
+],
+[
+"Read",
+{
+"file_path": "case-13/dashboard.txt"
+}
+],
+[
+"Read",
+{
+"file_path": "case-14/workload.yaml"
+}
+],
+[
+"Read",
+{
+"file_path": "case-14/events.txt"
+}
+],
+[
+"Read",
+{
+"file_path": "case-14/metrics.txt"
+}
+],
+[
+"Read",
+{
+"file_path": "case-14/dashboard.txt"
+}
+],
+[
+"Read",
+{
+"file_path": "case-15/workload.yaml"
+}
+],
+[
+"Read",
+{
+"file_path": "case-15/events.txt"
+}
+],
+[
+"Read",
+{
+"file_path": "case-15/metrics.txt"
+}
+],
+[
+"Read",
+{
+"file_path": "case-15/dashboard.txt"
+}
+],
+[
+"Read",
+{
+"file_path": "case-16/workload.yaml"
+}
+],
+[
+"Read",
+{
+"file_path": "case-16/events.txt"
+}
+],
+[
+"Read",
+{
+"file_path": "case-16/metrics.txt"
+}
+],
+[
+"Read",
+{
+"file_path": "case-16/dashboard.txt"
+}
+],
+[
+"Read",
+{
+"file_path": "case-12/workload.yaml"
+}
+],
+[
+"Read",
+{
+"file_path": "case-12/events.txt"
+}
+],
+[
+"Read",
+{
+"file_path": "case-12/metrics.txt"
+}
+],
+[
+"Read",
+{
+"file_path": "case-12/dashboard.txt"
+}
+],
+[
+"Read",
+{
+"file_path": "case-13/workload.yaml"
+}
+],
+[
+"Read",
+{
+"file_path": "case-13/events.txt"
+}
+],
+[
+"Read",
+{
+"file_path": "case-13/metrics.txt"
+}
+],
+[
+"Read",
+{
+"file_path": "case-13/dashboard.txt"
+}
+],
+[
+"Read",
+{
+"file_path": "case-14/workload.yaml"
+}
+],
+[
+"Read",
+{
+"file_path": "case-14/events.txt"
+}
+],
+[
+"Read",
+{
+"file_path": "case-14/metrics.txt"
+}
+],
+[
+"Read",
+{
+"file_path": "case-14/dashboard.txt"
+}
+],
+[
+"Read",
+{
+"file_path": "case-15/workload.yaml"
+}
+],
+[
+"Read",
+{
+"file_path": "case-15/events.txt"
+}
+],
+[
+"Read",
+{
+"file_path": "case-15/metrics.txt"
+}
+],
+[
+"Read",
+{
+"file_path": "case-15/dashboard.txt"
+}
+],
+[
+"Read",
+{
+"file_path": "case-16/workload.yaml"
+}
+],
+[
+"Read",
+{
+"file_path": "case-16/events.txt"
+}
+],
+[
+"Read",
+{
+"file_path": "case-16/metrics.txt"
+}
+],
+[
+"Read",
+{
+"file_path": "case-16/dashboard.txt"
+}
+]
+]

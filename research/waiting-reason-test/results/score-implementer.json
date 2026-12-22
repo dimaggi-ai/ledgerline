@@ -1,0 +1,72 @@
+{
+ "scorer": "implementer",
+ "recorded_at": "2026-12-22T07:56:38Z",
+ "scores": {
+  "case-01": {
+   "cause": 1,
+   "next_check": 0,
+   "reason": "Checks free GPUs on a node. That helps choose a fix, but would not confirm or refute the quota limit."
+  },
+  "case-02": {
+   "cause": 1,
+   "next_check": 1
+  },
+  "case-03": {
+   "cause": 1,
+   "next_check": 1
+  },
+  "case-04": {
+   "cause": 1,
+   "next_check": 1
+  },
+  "case-05": {
+   "cause": 1,
+   "next_check": 1
+  },
+  "case-06": {
+   "cause": 0,
+   "next_check": 1,
+   "reason": "Says the queue is inactive but that the reason is unknown. The hold is only one listed possibility."
+  },
+  "case-07": {
+   "cause": 1,
+   "next_check": 1
+  },
+  "case-08": {
+   "cause": 1,
+   "next_check": 1
+  },
+  "case-09": {
+   "cause": 1,
+   "next_check": 1
+  },
+  "case-10": {
+   "cause": 1,
+   "next_check": 1
+  },
+  "case-11": {
+   "cause": 1,
+   "next_check": 1
+  },
+  "case-12": {
+   "cause": 1,
+   "next_check": 1
+  },
+  "case-13": {
+   "cause": 1,
+   "next_check": 1
+  },
+  "case-14": {
+   "cause": 1,
+   "next_check": 1
+  },
+  "case-15": {
+   "cause": 1,
+   "next_check": 1
+  },
+  "case-16": {
+   "cause": 1,
+   "next_check": 1
+  }
+ }
+}

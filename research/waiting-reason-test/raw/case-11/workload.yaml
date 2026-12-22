@@ -1,0 +1,85 @@
+apiVersion: kueue.x-k8s.io/v1beta2
+kind: Workload
+metadata:
+  creationTimestamp: "2026-12-22T07:49:01Z"
+  finalizers:
+  - kueue.x-k8s.io/resource-in-use
+  generation: 1
+  labels:
+    kueue.x-k8s.io/job-uid: 6e2f93f6-7348-4fc0-823e-5dc446e99759
+  name: job-train-b-5196a
+  namespace: c11
+  ownerReferences:
+  - apiVersion: batch/v1
+    blockOwnerDeletion: true
+    controller: true
+    kind: Job
+    name: train-b
+    uid: 6e2f93f6-7348-4fc0-823e-5dc446e99759
+  resourceVersion: "2686"
+  uid: d2d63ba6-3585-4960-a9d1-049956ec8e19
+spec:
+  active: true
+  podSets:
+  - count: 1
+    name: main
+    template:
+      metadata:
+        labels:
+          batch.kubernetes.io/job-name: train-b
+      spec:
+        containers:
+        - image: example.com/train:1
+          imagePullPolicy: IfNotPresent
+          name: main
+          resources:
+            limits:
+              nvidia.com/gpu: "8"
+            requests:
+              cpu: "64"
+              memory: 64Gi
+              nvidia.com/gpu: "8"
+          terminationMessagePath: /dev/termination-log
+          terminationMessagePolicy: File
+        dnsPolicy: ClusterFirst
+        restartPolicy: Never
+        schedulerName: default-scheduler
+        securityContext: {}
+        terminationGracePeriodSeconds: 30
+    topologyRequest:
+      podIndexLabel: batch.kubernetes.io/job-completion-index
+  priority: 0
+  queueName: main
+status:
+  admission:
+    clusterQueue: cq-c11
+    podSetAssignments:
+    - count: 1
+      flavors:
+        cpu: gpu-c11
+        memory: gpu-c11
+        nvidia.com/gpu: gpu-c11
+      name: main
+      resourceUsage:
+        cpu: "64"
+        memory: 64Gi
+        nvidia.com/gpu: "8"
+  conditions:
+  - lastTransitionTime: "2026-12-22T07:49:01Z"
+    message: Quota reserved in ClusterQueue cq-c11
+    observedGeneration: 1
+    reason: QuotaReserved
+    status: "True"
+    type: QuotaReserved
+  - lastTransitionTime: "2026-12-22T07:49:01Z"
+    message: The workload is admitted
+    observedGeneration: 1
+    reason: Admitted
+    status: "True"
+    type: Admitted
+  - lastTransitionTime: "2026-12-22T07:49:01Z"
+    message: Not all pods are ready or succeeded
+    observedGeneration: 1
+    reason: WaitForStart
+    status: "False"
+    type: PodsReady

@@ -1,0 +1,130 @@
+[
+ {
+  "case": "c01",
+  "cause": "quota-used",
+  "topology": true,
+  "fix": "raise the queue's GPU quota from 8 to 16",
+  "job_that_must_start": "train-b",
+  "set": "primary"
+ },
+ {
+  "case": "c02",
+  "cause": "dead-node",
+  "topology": true,
+  "fix": "let the silent node report again",
+  "job_that_must_start": "train-b",
+  "set": "primary"
+ },
+ {
+  "case": "c03",
+  "cause": "fragmented",
+  "topology": true,
+  "fix": "submit the same 8 GPUs as four 2-GPU pods",
+  "job_that_must_start": "train-c",
+  "set": "primary"
+ },
+ {
+  "case": "c04",
+  "cause": "cpu-short",
+  "topology": true,
+  "fix": "submit the same job with 16 CPUs instead of 64",
+  "job_that_must_start": "train-c",
+  "set": "primary"
+ },
+ {
+  "case": "c05",
+  "cause": "borrowing-limit",
+  "topology": true,
+  "fix": "raise the borrowing limit from 8 to 16",
+  "job_that_must_start": "train-b",
+  "set": "primary"
+ },
+ {
+  "case": "c06",
+  "cause": "stopped-queue",
+  "topology": true,
+  "fix": "set the queue's stop policy to None",
+  "job_that_must_start": "train-b",
+  "set": "primary"
+ },
+ {
+  "case": "c07",
+  "cause": "taint",
+  "topology": true,
+  "fix": "remove the taint from the nodes",
+  "job_that_must_start": "train-b",
+  "set": "primary"
+ },
+ {
+  "case": "c08",
+  "cause": "no-free-gpus",
+  "topology": true,
+  "fix": "add one empty node",
+  "job_that_must_start": "train-b",
+  "set": "primary"
+ },
+ {
+  "case": "c09",
+  "cause": "wrong-label",
+  "topology": true,
+  "fix": "submit the same job with the label the nodes carry",
+  "job_that_must_start": "train-c",
+  "set": "primary"
+ },
+ {
+  "case": "c10",
+  "cause": "admitted-not-placed",
+  "topology": false,
+  "fix": "add one empty node",
+  "job_that_must_start": "train-b",
+  "set": "primary"
+ },
+ {
+  "case": "c11",
+  "cause": "cpu-short",
+  "topology": false,
+  "fix": "submit the same job with 16 CPUs instead of 64",
+  "job_that_must_start": "train-c",
+  "set": "secondary"
+ },
+ {
+  "case": "c12",
+  "cause": "dead-node",
+  "topology": false,
+  "fix": "let the silent node report again",
+  "job_that_must_start": "train-b",
+  "set": "secondary"
+ },
+ {
+  "case": "c13",
+  "cause": "taint",
+  "topology": false,
+  "fix": "remove the taint from the nodes",
+  "job_that_must_start": "train-b",
+  "set": "secondary"
+ },
+ {
+  "case": "c14",
+  "cause": "wrong-label",
+  "topology": false,
+  "fix": "submit the same job with the label the nodes carry",
+  "job_that_must_start": "train-c",
+  "set": "secondary"
+ },
+ {
+  "case": "c15",
+  "cause": "fragmented",
+  "topology": false,
+  "fix": "submit the same 8 GPUs as four 2-GPU pods",
+  "job_that_must_start": "train-c",
+  "set": "secondary"
+ },
+ {
+  "case": "c16",
+  "cause": "no-free-gpus",
+  "topology": false,
+  "fix": "add one empty node",
+  "job_that_must_start": "train-b",
+  "set": "secondary"
+ }
+]
