@@ -13,6 +13,7 @@ from ledgerline.feedback import (
     WeeklyTelemetry,
     evaluate_weekly_feedback,
     migrate_v1_telemetry,
+    missing_weeks,
 )
 from ledgerline.finance import build_error_attribution_tree, compute_forecast_error_metrics
 from ledgerline.ledger import ReclamationCreditMarket, TeamQuota
@@ -88,7 +89,7 @@ class StreakEvidence(unittest.TestCase):
         record = evaluate_weekly_feedback([week(5, None, team_ttl_weeks={"research": 4})])[0]
         alert = next(a for a in record.anomalies if a.anomaly_type == "stale_hold")
         self.assertIsNone(alert.metric_value)
-        self.assertIn("TTL expired at week 4; current utilization not observed", alert.description)
+        self.assertIn("TTL expired at week 4; current utilization not established", alert.description)
 
     def test_missing_reading_is_reported_and_leaves_the_gap_unknown(self) -> None:
         record = evaluate_weekly_feedback([week(1, None)])[0]
@@ -106,10 +107,78 @@ class StreakEvidence(unittest.TestCase):
         self.assertEqual(types(None), [])
 
 
+    def test_capacity_that_never_arrived_is_not_low_use(self) -> None:
+        none = dict(actual_installed=0, available_accels=0, placeable_accels=0)
+        records = evaluate_weekly_feedback([week(i, 0, **none) for i in (1, 2, 3)])
+        self.assertEqual(stale_weeks(records), [])
+        self.assertEqual(records[2].supply_limited, ["other", "research"])
+        # The other team fills 8, so 11 available leaves research 3 of its quota of 8.
+        for available, used, expected in ((11, 2.7, []), (11, 1.0, [3]), (10, 0.0, []), (16, 1.0, [3])):
+            with self.subTest(available=available, used=used):
+                records = evaluate_weekly_feedback([week(i, used, available_accels=available, placeable_accels=available) for i in (1, 2, 3)])
+                self.assertEqual(stale_weeks(records), expected)
+
+    def test_weeks_that_never_arrived_are_listed(self) -> None:
+        records = evaluate_weekly_feedback(
+            [week(i, 1) for i in (1, 2, 4, 5)] + [week(i, 8, family="amd_mi355x_roce") for i in range(1, 8)])
+        self.assertEqual(missing_weeks(records), {FAMILY: [3, 6, 7]})
+        self.assertEqual(missing_weeks(records, through_week=5), {FAMILY: [3]})
+        self.assertEqual(missing_weeks([]), {})
+
+    def test_a_dropped_quota_row_is_listed(self) -> None:
+        records = evaluate_weekly_feedback(
+            [week(1, 1), week(2, 1, team_planned_quotas={"other": 8.0}), week(3, 1)])
+        self.assertEqual([r.dropped_quotas for r in records], [[], ["research"], []])
+
+    def test_a_team_without_a_quota_can_also_be_unobserved(self) -> None:
+        for guest in (dict(team_observed_occupancy={"research": 6.0, "other": 8.0, "guest": None}),
+                      dict(team_observed_occupancy={"research": 6.0, "other": 8.0, "guest": 4.0},
+                           team_coverage={"guest": 0.1})):
+            record = evaluate_weekly_feedback([week(1, 6, **guest)])[0]
+            self.assertEqual((record.coverage_gaps, record.raw_occupancy_gap_hours), (["guest"], None))
+
+    def test_an_alert_is_as_strong_as_its_weakest_week(self) -> None:
+        def last(*classes: str) -> str:
+            records = evaluate_weekly_feedback(
+                [week(i, 1, evidence_class=c) for i, c in enumerate(classes, start=1)])
+            return records[-1].anomalies[0].evidence_class
+
+        self.assertEqual(last("SIMULATED", "SIMULATED", "MEASURED"), "SIMULATED")
+        self.assertEqual(last("MEASURED", "MEASURED", "MEASURED"), "MEASURED")
+        self.assertEqual(last("PRODUCTION_QUALIFIED", "MEASURED", "PRODUCTION_QUALIFIED"), "MEASURED")
+
+
 class Corrections(unittest.TestCase):
     def test_conflicting_reading_at_one_revision_is_rejected(self) -> None:
         with self.assertRaisesRegex(ConflictingTelemetryError, "higher revision"):
             evaluate_weekly_feedback([week(1, 1), week(1, 6)])
+
+    def test_two_ways_of_writing_one_reading_agree(self) -> None:
+        full = week(1, 1, team_coverage={"research": 1.0})
+        blank = week(1, None, team_observed_occupancy={"other": 8.0, "research": None})
+        self.assertEqual(len(evaluate_weekly_feedback([week(1, 1), full])), 1)
+        self.assertEqual(len(evaluate_weekly_feedback([week(1, None), blank])), 1)
+
+    def test_one_conflict_does_not_hide_the_other_weeks(self) -> None:
+        other = "amd_mi355x_roce"
+        low = [week(i, 1) for i in (1, 2, 3)]
+        for order in ([1, 2], [2, 1]):
+            with self.assertRaises(ConflictingTelemetryError) as caught:
+                evaluate_weekly_feedback(low + [week(1, x, family=other) for x in order] + [week(2, 1, family=other)])
+            self.assertEqual(caught.exception.conflicts, [(other, 1)])
+            self.assertEqual(stale_weeks(caught.exception.records), [3])
+            self.assertEqual([r.week for r in caught.exception.records if r.family == other], [2])
+
+    def test_a_correction_settles_an_earlier_conflict(self) -> None:
+        readings = [week(1, 1), week(1, 6), week(1, 7, revision=2)]
+        self.assertEqual(len(evaluate_weekly_feedback(readings)), 1)
+        self.assertEqual(len(evaluate_weekly_feedback(readings[::-1])), 1)
+
+    def test_returned_records_are_copies(self) -> None:
+        engine = FeedbackLoopEngine()
+        engine.process_week(week(1, 1)).anomalies.append("x")
+        engine.records()[0].coverage_gaps.append("x")
+        self.assertEqual((engine.records()[0].anomalies, engine.records()[0].coverage_gaps), ([], []))
 
     def test_late_correction_retracts_the_alert_and_keeps_its_history(self) -> None:
         engine = FeedbackLoopEngine()
@@ -151,21 +220,41 @@ class Corrections(unittest.TestCase):
     def test_invalid_readings_are_refused(self) -> None:
         for bad in (dict(revision=0), dict(team_coverage={"research": 1.1}),
                     dict(team_observed_occupancy={"research": float("nan")}),
-                    dict(team_coverage={"ghost": 0.5})):
+                    dict(team_coverage={"ghost": 0.5}), dict(preemption_violations=float("nan")),
+                    dict(backfill_violations=float("inf")), dict(backfill_violations=0.5),
+                    dict(team_ttl_weeks={"research": float("nan")}),
+                    dict(planned_demand_accels=1e307), dict(team_planned_quotas={"research": 1e307})):
             with self.subTest(bad=bad), self.assertRaises(ValueError):
                 week(1, 1, **bad)
 
 
 class ReclamationProposals(unittest.TestCase):
-    def proposals(self, *readings: WeeklyTelemetry, quotas=None):
+    def proposals(self, *readings: WeeklyTelemetry, quotas=None, at: int | None = None):
         if quotas is None:
             quotas = [TeamQuota(team_id="research", family=FAMILY, allocated_accels=8.0,
                                 ttl_week=52, priority_tier=1)]
         return ReclamationBrokerAgent().analyze(
-            evaluate_weekly_feedback(readings), quotas, ReclamationCreditMarket(), 9, ["n"])
+            evaluate_weekly_feedback(readings), quotas, ReclamationCreditMarket(),
+            max(r.week for r in readings) if at is None else at, ["n"])
 
     def test_genuine_low_use_still_proposes(self) -> None:
         self.assertEqual(len(self.proposals(week(1, 1), week(2, 1), week(3, 1))), 1)
+
+    def test_old_readings_propose_nothing(self) -> None:
+        low = [week(i, 1) for i in (1, 2, 3)]
+        self.assertEqual(self.proposals(*low, at=4), [])
+        self.assertEqual(self.proposals(*low, at=40), [])
+        self.assertEqual(self.proposals(*low, week(10, 8, family="amd_mi355x_roce")), [])
+
+    def test_undelivered_capacity_is_not_reclaimed(self) -> None:
+        none = dict(actual_installed=0, available_accels=0, placeable_accels=0)
+        self.assertEqual(self.proposals(*(week(i, 0, **none) for i in (1, 2, 3))), [])
+        self.assertEqual(self.proposals(week(60, 0, **none)), [])
+
+    def test_an_expired_hold_needs_enough_observation_to_act_on(self) -> None:
+        self.assertEqual(self.proposals(week(60, 0, team_coverage={"research": 0.01})), [])
+        self.assertEqual(len(self.proposals(week(60, 0))), 1)
+        self.assertEqual(len(self.proposals(week(60, 8))), 1)
 
     def test_unsupported_low_use_proposes_nothing(self) -> None:
         self.assertEqual(self.proposals(*[week(1, 1)] * 3), [])
@@ -212,6 +301,25 @@ class ZeroActualHours(unittest.TestCase):
         self.assertTrue(out["checks"]["wape_parity_ok"] and out["checks"]["signed_bias_parity_ok"])
         reported_zero = replace(zero, error_metrics=replace(zero.error_metrics, wape=0.0))
         self.assertFalse(export_to_sqlite(reported_zero)["checks"]["wape_parity_ok"])
+
+    def test_documented_upgrade_of_a_stored_database(self) -> None:
+        text = (_views_sql_path("sqlite").parents[4] / "README.md").read_text(encoding="utf-8")
+        upgrade = text.split("```sql\n", 1)[1].split("```", 1)[0]
+        new = _views_sql_path("sqlite").read_text(encoding="utf-8")
+        old = new.replace("raw_occupancy_gap_hours REAL,", "raw_occupancy_gap_hours REAL NOT NULL,").replace("ELSE NULL", "ELSE 0.0")
+        self.assertNotEqual(old, new)
+        conn = sqlite3.connect(":memory:")
+        self.addCleanup(conn.close)
+        row = "INSERT INTO weekly_plan_vs_reality VALUES (%d,'f',100,0,0,-100,%s,0,0,'SIMULATED')"
+        conn.executescript(old)
+        conn.execute(row % (1, "5"))
+        conn.executescript(new)  # IF NOT EXISTS leaves the old definitions in place
+        with self.assertRaises(sqlite3.IntegrityError):
+            conn.execute(row % (2, "NULL"))
+        conn.executescript(upgrade + new + "INSERT INTO weekly_plan_vs_reality SELECT * FROM weekly_plan_vs_reality_old;")
+        conn.execute(row % (2, "NULL"))
+        self.assertEqual(
+            conn.execute("SELECT weekly_abs_pct_error FROM v_weekly_plan_vs_reality").fetchall(), [(None,), (None,)])
 
     def test_weekly_view_is_null_when_nothing_was_observed(self) -> None:
         conn = sqlite3.connect(":memory:")

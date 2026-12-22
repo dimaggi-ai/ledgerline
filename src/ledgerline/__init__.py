@@ -59,6 +59,7 @@ from ledgerline.feedback import (
     WeeklyTelemetry,
     WeeklyVarianceRecord,
     evaluate_weekly_feedback,
+    missing_weeks,
     migrate_v1_telemetry,
 )
 from ledgerline.finance import (
@@ -170,6 +171,7 @@ __all__ = [
     "WeeklyTelemetry",
     "WeeklyVarianceRecord",
     "evaluate_weekly_feedback",
+    "missing_weeks",
     "migrate_v1_telemetry",
     # finance
     "ALPHA_OVER_DEFAULT",

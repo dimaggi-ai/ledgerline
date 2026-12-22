@@ -489,18 +489,17 @@ class ReclamationBrokerAgent:
         lineage_node_ids: Sequence[str],
     ) -> list[AgentProposal]:
         quota_lookup = {(q.team_id, q.family): q for q in quotas}
-        latest_week: dict[str, int] = {}
-        for rec in variance_records:
-            latest_week[rec.family] = max(rec.week, latest_week.get(rec.family, 0))
         stale_weeks: dict[tuple[str, str], set[int]] = {}
         current: set[tuple[str, str]] = set()
         for rec in variance_records:
+            if rec.week > week:
+                continue
             for anom in rec.anomalies:
                 if anom.anomaly_type == "stale_hold" and anom.team_id:
                     key = (anom.team_id, rec.family)
                     stale_weeks.setdefault(key, set()).add(rec.week)
-                    # Reclaim only on an alert that still stands and whose use was measured.
-                    if rec.week == latest_week[rec.family] and anom.metric_value is not None:
+                    # Reclaim only on an alert from ``week`` itself whose use was measured.
+                    if rec.week == week and anom.metric_value is not None:
                         current.add(key)
         stale_counts = {key: len(weeks) for key, weeks in stale_weeks.items() if key in current}
 
