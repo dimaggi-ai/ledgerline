@@ -59,7 +59,7 @@ Philly arrivals from 2017 were already shaped by their own cluster. The replay t
 The first commit of this file has an author date before the runs, but it was remade later (change 3). Git alone cannot prove the order.
 
 1. **Philly start week.** Made after seeing weekly Philly demand, and before looking at any Philly replay result. The registered run starts in the first week of the trace, when only 2 GPUs were asked for. The first version of the note scored test 5 from 2 October instead. In the registered run, use is short in all 15 scored weeks, and so is a planner that does nothing. Change 4 explains why that run is not a fair test.
-2. **Scoring test 1.** The protocol did not say what counts as a short run. `summarize.py` counts a run as short when at least four of its last eight weeks are underbought. This was chosen when the scoring code was written, after the runs finished and before the scores were seen.
+2. **Scoring test 1.** Until change 11, `summarize.py` counted a run as short when at least four of its last eight weeks were underbought. That was chosen when the scoring code was written, after the runs finished and before the scores were seen. An earlier version of this entry said the protocol did not define a short run. It does: three or more underbought weeks in a row.
 3. **Wording.** A company name was removed from the trace description before this file was first pushed, so the commit was remade. Nothing else in the registered text changed.
 
 The changes below were made after all results were seen, in response to an independent review.
@@ -70,3 +70,10 @@ The changes below were made after all results were seen, in response to an indep
 7. **Attempts without an end time.** The first version dropped them. They now end at the job's next attempt.
 8. **Cost of removed nodes.** A removed node is now paid for until its last job ends.
 9. **Added after the results.** The `queue_running` planner also counts the hours that unfinished jobs have run. The lead-time sweep, the equal-spend comparison and the counts of all weeks are also new. None of these was set in advance.
+
+The changes below followed a second independent review, also after all results were seen.
+
+10. **Claims at equal spend.** The second version said logged requests did no better than use at the same spend. That holds only on Philly with half of the abandoned requests logged. The controlled runs and the other unlogged shares are now shown, with the comparisons that had to be left out. Controlled runs at 30%, 35% and 40% headroom were added for this.
+11. **Test 1 as registered.** A run now counts as short after three underbought weeks in a row within the last eight. Accuracy is 84.7%, against 83.4% with the earlier count. The test fails either way.
+12. **First week counted.** Runs from the third week are shown beside the registered count from the fifth. Test 5 keeps its registered definition.
+13. **Lead times.** The sweep now includes logged requests.

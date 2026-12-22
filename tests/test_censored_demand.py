@@ -6,6 +6,8 @@ import json
 import sys
 import tempfile
 import unittest
+from datetime import datetime, timedelta
+from itertools import product
 from pathlib import Path
 
 import numpy as np
@@ -14,6 +16,7 @@ HERE = Path(__file__).resolve().parents[1] / "research/censored-demand"
 sys.path.insert(0, str(HERE))
 import philly  # noqa: E402
 from replay import NODE, PLANNERS, WEEK, Fleet, Jobs, achievable_use, measures, replay, synthetic_jobs, weekly_demand  # noqa: E402
+import run  # noqa: E402
 import summarize  # noqa: E402
 
 
@@ -56,6 +59,21 @@ class Replay(unittest.TestCase):
         self.assertIsNotNone(fleet.place(NODE))
         self.assertGreater(achievable_use(synthetic_jobs(1, 4, 0.0, "small", 600), 20, 3), 0.95)
 
+    def test_a_large_job_takes_whole_nodes(self) -> None:
+        self.assertIsNone(Fleet(1).place(NODE + 4))
+        self.assertEqual(Fleet(2).place(NODE + 4), [(0, NODE), (1, NODE)])
+
+    def test_a_node_that_comes_back_is_no_longer_draining(self) -> None:
+        fleet = Fleet(2)
+        held = [fleet.place(NODE), fleet.place(NODE)]
+        fleet.resize(1)
+        self.assertEqual((fleet.active, fleet.draining), (1, 1))
+        fleet.resize(2)
+        self.assertEqual((fleet.active, fleet.draining), (2, 0))
+        for nodes in held:
+            fleet.release(nodes)
+        self.assertEqual(fleet.draining, 0)
+
     def test_giving_up_logging_and_lead_by_hand(self) -> None:
         """One node. The fourth job gives up, because the second has then waited 29 hours."""
         jobs = jobs_from((0, 8, 100), (1, 8, 10), (20, 8, 10), (30, 8, 10))
@@ -88,7 +106,85 @@ class Replay(unittest.TestCase):
             self.assertAlmostEqual(got[key], value, msg=key)
 
 
+    def test_interval_is_p10_to_p90_of_past_ratios(self) -> None:
+        """Eleven past ratios of 0.0 to 1.0 give an interval of 0.1 to 0.9, so demand of 0.15 is inside and 0.05 is not."""
+        weeks, ratios = 14, [k / 10 for k in range(11)]
+        for actual, inside in ((0.15, 1.0), (0.05, 0.0), (0.85, 1.0), (0.95, 0.0)):
+            out = {"capacity": np.ones(weeks), "forecast": np.array([np.nan] + [1.0] * 13), "used": np.array([0.0, *ratios, 0.0, 0.0]),
+                   "unserved": np.zeros(weeks), "draining": np.zeros(weeks)}
+            demand = np.ones(weeks)
+            demand[12] = actual
+            got = measures({k: v[:13] for k, v in out.items()}, demand[:13], first=12, lead=1)
+            self.assertEqual(got["coverage"], inside, actual)
+            self.assertAlmostEqual(got["width"], 0.8 / actual)
+
+
+class Runs(unittest.TestCase):
+    def test_capacity_starts_from_the_first_week(self) -> None:
+        """Demand is 80 GPUs in week 0 and 160 after it, so a planner that does nothing is short from week 1."""
+        jobs = jobs_from(*[(w * WEEK, 8, WEEK) for w in range(6) for _ in range(10 if w == 0 else 20)])
+        got = run.score(jobs, weekly_demand(jobs, 6), 1.0, "fixed", 1.0, 0.0, 0)
+        self.assertEqual(got["longest_run_all_weeks"], 5)
+
+    def test_a_longer_lead_delivers_later_and_is_scored_from_delivery(self) -> None:
+        """Half of steady demand is bought at first. Three times observed use arrives after the lead time."""
+        jobs = jobs_from(*[(w * WEEK, 8, WEEK) for w in range(10) for _ in range(10)])
+        demand = weekly_demand(jobs, 10)
+        for name, short in (("occupancy", 2), ("occupancy_lead_6", 6)):
+            got = run.score(jobs, demand, 0.5, name, 3.0, 0.0, 0)
+            self.assertEqual((got["longest_run_all_weeks"], got["longest_run_from_first_delivery"], got["answered"]), (short, 0, 1.0))
+
+    def test_philly_weeks(self) -> None:
+        """Replays start on 25 September, 2 October and 9 October, and stop on 10 December."""
+        day = lambda week: philly.START + timedelta(weeks=week)
+        self.assertEqual([(day(a), day(b)) for a, b in run.WINDOWS[1:]], [(datetime(2017, *d), datetime(2017, 12, 11)) for d in ((9, 25), (10, 2), (10, 9))])
+
+
 class Summary(unittest.TestCase):
+    def rows(self, **change) -> list[dict]:
+        """One made-up controlled run for every setting that the summary reads. `change` maps a field to a function of the run."""
+        out = []
+        for h, s, g, m, u, p in product(summarize.HEADROOMS, (0.7, 1.3), (0.0, 0.03), ("small", "large"), (0.0, 0.25, 0.5, 0.75, 1.0), summarize.NAMES):
+            row = {**{k: 1.0 for k in summarize.SHOWN}, "seed": 1, "headroom": h, "start": s, "growth": g, "mix": m, "unlogged": u, "planner": p,
+                   "paid_per_demand": h, "short_in_last_8": 0.0, "longest_run_in_last_8": 0.0, "longest_underbought_run": 2.0}
+            out.append({**row, **{k: f(row) for k, f in change.items()}})
+        return out
+
+    def test_limits_of_tests_1_to_3(self) -> None:
+        queue = lambda r: r["planner"] == "queue"
+        cut = {0.0: (0.4, 1.05), 0.25: (0.6, 1.05), 0.5: (0.4, 1.15), 0.75: (0.5, 1.1), 1.0: (1.0, 1.0)}
+        rows = self.rows(unserved_share=lambda r: cut[r["unlogged"]][0] if queue(r) else 1.0, paid_per_served=lambda r: cut[r["unlogged"]][1] if queue(r) else 1.0,
+                         wape=lambda r: 0.10 if queue(r) else 0.15 if r["headroom"] == 1.0 else 0.11)
+        got = summarize.controlled({"runs": rows, "achievable_use": {"small": 0.95, "large": 0.95}})
+        self.assertEqual([r["passes"] for r in got["unlogged_sweep"]][:3], [True, False, False])
+        self.assertEqual([r["passes"] for r in got["wape_with_spare_capacity"]], [False, True, True, True, True])
+        # 1.1 x 0.95 = 1.045 covers one week of 3% growth but not the two weeks until delivery.
+        self.assertEqual([(r["headroom"], r["growth"]) for r in got["rule_cells"] if r["predicted_short"] and r["mix"] == "small"], [(1.0, 0.0), (1.0, 0.03), (1.1, 0.03)])
+        self.assertEqual(got["rule_accuracy"], 10 / 16)  # none of these runs is short
+        self.assertEqual({r["runs_repeated"] for r in got["use_planning_repeated"]}, {0})
+
+    def test_equal_spend_by_hand(self) -> None:
+        """Use leaves 2 - h unserved at spend h. At spend 1.2 that is 0.8, and at 1.7 there is nothing to compare with."""
+        use = [{"paid_per_demand": h, "unserved_share": 2 - h} for h in summarize.HEADROOMS]
+        self.assertAlmostEqual(summarize.same_spend(use, {"paid_per_demand": 1.2}), 0.8)
+        self.assertIsNone(summarize.same_spend(use, {"paid_per_demand": 1.7}))
+        self.assertIsNone(summarize.same_spend(use, {"paid_per_demand": 0.9}))
+
+    def test_equal_spend_compares_like_with_like(self) -> None:
+        """What use leaves unserved depends on the start and the unlogged share, so a mixed-up comparison changes the answer."""
+        base = lambda r: 2 - r["headroom"] + (0.2 if r["start"] == 0.7 else 0) + 0.1 * r["unlogged"]
+        gap = {"queue": -0.3, "queue_running": 0.1}
+        rows = self.rows(unserved_share=lambda r: base(r) + gap.get(r["planner"], 0))
+        for r in summarize.equal_spend_controlled(rows):
+            self.assertAlmostEqual(r["unserved"] - r["unserved_by_use"], gap[r["planner"]], places=3)
+            self.assertEqual((r["compared"], r["logged_better_in"]), (4, 4 if r["planner"] == "queue" else 0))
+        philly_rows = [{**r, "window": 7, "paid_per_demand": r["paid_per_demand"] + (0.1 if r["planner"] == "queue" else 0)} for r in rows if (r["growth"], r["mix"]) == (0.0, "small")]
+        for r in summarize.equal_spend(philly_rows):
+            # Paying 0.1 more would leave use with 0.1 less unserved, and puts the highest headroom out of range.
+            want = (-0.2, 6, 2) if r["planner"] == "queue" else (0.1, 8, 0)
+            self.assertEqual((r["mean_difference"], r["compared"], r["outside_the_range_run"]), want)
+            self.assertEqual((r["lowest"], r["highest"]), (want[0], want[0]))
+
     def test_trace_tests_use_the_registered_settings(self) -> None:
         """Only 25% headroom and half-unlogged runs decide test 5, and doing nothing is shown beside it."""
         rows = [{**{k: 0.0 for k in summarize.SHOWN}, "window": 7, "headroom": h, "start": s, "unlogged": u, "planner": p, "paid_per_demand": h,
@@ -98,7 +194,7 @@ class Summary(unittest.TestCase):
         got = summarize.trace({"runs": rows, "recorded_forecasts": recorded, "jobs": 1, "weeks": 1, "skipped": {}, "logged_share_by_week": {}, "weekly_demand_gpus": []})
         self.assertEqual([(r["planner"], r["repeated"], r["longest_run_by_start"]["0.7"]) for r in got["test_5"]], [("fixed", True, 3.0), ("occupancy", False, 2.0)])
         self.assertEqual(got["recorded_forecasts"], {"count": 2, "occupancy": {"wape": 0.15, "bias": -0.05}, "queue": {"wape": 0.25, "bias": 0.25}})
-        self.assertEqual({r["difference"] for r in got["equal_spend"]}, {-0.5})
+        self.assertEqual({(r["unlogged"], r["planner"], r["mean_difference"]) for r in got["equal_spend"]}, {(u, "queue", -0.5) for u in (0.0, 0.5)})
 
 
 class PhillyFormat(unittest.TestCase):

@@ -87,16 +87,16 @@ def logged_share(path: Path) -> dict[str, float]:
         parts = job["jobid"].split("_")
         if len(parts) == 3 and (at := _hours(job["submitted_time"])) is not None:
             seen.setdefault(parts[1], []).append((int(parts[2]), at))
-    out: dict[str, float] = {}
+    logged: dict[int, float] = {}
+    issued: dict[int, float] = {}
     for jobs in seen.values():
         jobs.sort()
         number, at = np.array([n for n, _ in jobs]), np.array([t for _, t in jobs])
-        for week in range(int(at[0] // WEEK) + 1, int(at[-1] // WEEK) + 1):
-            lo, hi = week * WEEK, min((week + 1) * WEEK, at[-1])
-            issued = np.interp(hi, at, number) - np.interp(lo, at, number)
-            if str(week) not in out and issued >= 1000:
-                out[str(week)] = round(float(((at >= lo) & (at < hi)).sum() / issued), 3)
-    return out
+        for week in range(int(at[0] // WEEK), int(at[-1] // WEEK) + 1):
+            lo, hi = max(week * WEEK, at[0]), min((week + 1) * WEEK, at[-1])
+            issued[week] = issued.get(week, 0) + np.interp(hi, at, number) - np.interp(lo, at, number)
+            logged[week] = logged.get(week, 0) + ((at >= lo) & (at < hi)).sum()
+    return {str(w): round(float(logged[w] / issued[w]), 3) for w in sorted(issued) if issued[w] >= 1000}
 
 
 def as_jobs(rows: list[dict], first: int = 0, last: int | None = None) -> tuple[Jobs, int]:

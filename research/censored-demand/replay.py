@@ -253,9 +253,10 @@ def measures(out: dict[str, np.ndarray], demand: np.ndarray, first: int = 4, lea
         "bias": float(err.sum() / dem[answered].sum()) if answered.any() else math.nan,
         "coverage": inside / scored if scored else math.nan, "width": wide / scored if scored else math.nan,
         "underbought_weeks": float(under.sum()), "longest_underbought_run": float(longest_run(under)),
-        "short_in_last_8": float(under[-8:].mean()),
+        "short_in_last_8": float(under[-8:].mean()), "longest_run_in_last_8": float(longest_run(under[-8:])),
         "unserved_share": float(out["unserved"][first:].sum() / dem.sum()),
-        "longest_run_all_weeks": float(longest_run(out["capacity"] < demand)), "unserved_share_all_weeks": float(out["unserved"].sum() / demand.sum()),
+        "longest_run_all_weeks": float(longest_run(out["capacity"] < demand)),
+        "longest_run_from_first_delivery": float(longest_run((out["capacity"] < demand)[lead:])), "unserved_share_all_weeks": float(out["unserved"].sum() / demand.sum()),
         "idle_share_of_paid": float(1 - out["used"][first:].sum() / paid),
         "paid_per_served": float(paid / max(1e-9, served)), "paid_per_demand": float(paid / dem.sum()),
     }

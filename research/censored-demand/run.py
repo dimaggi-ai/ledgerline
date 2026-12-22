@@ -21,6 +21,7 @@ HEADROOM, GROWTH, START, MIX = (1.0, 1.1, 1.25, 1.5), (0.0, 0.03), (0.7, 1.3), (
 UNLOGGED = (0.0, 0.25, 0.5, 0.75, 1.0)
 WINDOWS = ((0, None), (7, philly.LAST), (8, philly.LAST), (9, philly.LAST))  # first and last week of each Philly replay
 LEADS = (2, 3, 4, 6, 8)
+MORE_HEADROOM = (1.3, 1.35, 1.4)  # for the equal-spend comparison only
 _rows, _trace = None, {}
 
 
@@ -30,8 +31,9 @@ def controlled(task: tuple) -> list[dict]:
     demand = weekly_demand(jobs, WEEKS)
     cases = {(h, s, 0.5, p) for h, s, p in product(HEADROOM, START, PLANNERS)}
     cases |= {(1.25, s, u, p) for s, u, p in product(START, UNLOGGED, ("occupancy", "queue", "placement", "queue_running"))}
+    cases |= {(h, s, 0.5, "occupancy") for h, s in product(MORE_HEADROOM, START)}
     if growth:
-        cases |= {(1.25, 1.3, 0.5, f"occupancy_lead_{k}") for k in LEADS}
+        cases |= {(1.25, 1.3, 0.5, f"{p}_lead_{k}") for p, k in product(("occupancy", "queue"), LEADS)}
     return [{"seed": seed, "growth": growth, "mix": mix, "headroom": h, "start": s, "unlogged": u, "planner": p,
              **score(jobs, demand, s, p, h, u, seed)} for h, s, u, p in sorted(cases)]
 
