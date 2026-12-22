@@ -58,6 +58,14 @@ class Trace(unittest.TestCase):
         self.assertEqual(got["no_recorded_job"]["all"]["enough_close_together"], 1)
         self.assertEqual(got["and_idle_now"]["all"]["not_enough"], 1)
 
+    def test_weeks_are_reported_apart(self) -> None:
+        """The second week has one job, which waits 2 hours for 8 GPUs while machine m1 is free."""
+        log = [job("2017-10-09 03:00:00", "2017-10-09 05:00:00", "2017-10-09 06:00:00", "m1", range(8)), {"submitted_time": "2017-10-09 01:00:00", "attempts": []}]
+        rows = [f"2017-10-08 {h:02d}:00:00 PDT,m1,{','.join(['0.0'] * 8)}," for h in range(13, 24)]
+        got = idle.report(log, rows, 2 * idle.WEEK)
+        self.assertEqual([(w["week"], w["waiting_gpu_hours"], w["enough"]) for w in got["strictest_reading_by_week"]], [(0, 0, None), (1, 16, 1)])
+        self.assertEqual(got["jobs"], {"waited": 1, "share_of_waiting_held_by_longest_1_percent": 1.0, "left_out_because_no_attempt_is_recorded": 1})
+
 
 if __name__ == "__main__":
     unittest.main()

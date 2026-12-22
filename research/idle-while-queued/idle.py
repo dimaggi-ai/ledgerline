@@ -24,7 +24,8 @@ SHA256 = "2037ccf63a725a02be718b0e1aeee6142c90b7f62d0d849295120e9f6ba13d2c"
 SLOTS = 8  # most GPUs on one machine
 QUIET_HOURS = 3
 START = datetime(2017, 10, 2)  # UTC
-HOURS = 24 * 7 * 11
+WEEK = 24 * 7
+HOURS = WEEK * 10  # to 10 December; in the week after, 1,978 jobs have no attempt and little work is recorded
 
 
 def fetch(folder: Path) -> None:
@@ -156,16 +157,30 @@ def report(log: list[dict[str, Any]], samples: Iterable[str], hours: int = HOURS
     for shift in range(-3, 4):
         moved = np.roll(busy, shift, axis=0)[4:-4]
         clock[str(shift)] = round(float(np.mean(use[4:-4][online[4:-4] & ~moved] > 1)), 4) if (online[4:-4] & ~moved).any() else None
+    strict = unrecorded & quiet
+    by_week = []
+    for first in range(0, hours, WEEK):
+        this = sampled & (np.arange(hours) // WEEK == first // WEEK)
+        if this.any():
+            cases = split(waits, strict, this).get("all")
+            open_gpus = use[this][unrecorded[this]]
+            by_week.append({"week": first // WEEK, "waiting_gpu_hours": cases["waiting_gpu_hours"] if cases else 0,
+                            "enough": round(1 - cases["not_enough"], 3) if cases else None,
+                            "unrecorded_gpus_in_use": round(float(np.mean(open_gpus > 1)), 3) if open_gpus.size else None})
+    waited = np.sort([(min(b, hours) - max(a, 0)) * g for a, b, g in waits if b > 0 and a < hours])[::-1]
     per_hour = lambda mask: round(float(mask[sampled].sum(axis=(1, 2)).mean()), 1)
     return {
         "attempts_without_end": no_end,
+        "jobs": {"waited": len(waited), "share_of_waiting_held_by_longest_1_percent": round(float(waited[: max(1, len(waited) // 100)].sum() / waited.sum()), 3) if len(waited) else None,
+                 "left_out_because_no_attempt_is_recorded": sum(not j["attempts"] and 0 <= (_hour(j["submitted_time"]) or -1) < hours for j in log)},
         "gpus_per_hour": {"online": per_hour(online), "with_recorded_job": per_hour(online & busy), "without_recorded_job": per_hour(unrecorded), "without_job_and_idle": per_hour(unrecorded & quiet)},
         "share_of_unrecorded_gpus_in_use_by_clock_shift": clock,
         "waiting_split": {
             "no_recorded_job": split(waits, unrecorded, sampled),
             "and_idle_now": split(waits, unrecorded & zero, sampled),
-            f"and_idle_within_{QUIET_HOURS}_hours": split(waits, unrecorded & quiet, sampled),
+            f"and_idle_within_{QUIET_HOURS}_hours": split(waits, strict, sampled),
         },
+        "strictest_reading_by_week": by_week,
     }
 
 
