@@ -56,6 +56,17 @@ Philly arrivals from 2017 were already shaped by their own cluster. The replay t
 
 ## Changes after registration
 
-1. **Philly start week.** Made after seeing weekly Philly demand, and before looking at any Philly replay result. The trace asks for 2 GPUs in its first week and 445 in its fifth, so a starting capacity based on the first week means nothing. The replay now starts at week 8 (2 October 2017, near the start of the window used in the published Philly study), and again at week 4, where demand is still rising. Starting capacity is relative to demand in the first week of each window. Test 5 uses the window that starts at week 8. The run registered above is kept as the window that starts at week 0.
+The first commit of this file has an author date before the runs, but it was remade later (change 3). Git alone cannot prove the order.
+
+1. **Philly start week.** Made after seeing weekly Philly demand, and before looking at any Philly replay result. The registered run starts in the first week of the trace, when only 2 GPUs were asked for. The first version of the note scored test 5 from 2 October instead. In the registered run, use is short in all 15 scored weeks, and so is a planner that does nothing. Change 4 explains why that run is not a fair test.
 2. **Scoring test 1.** The protocol did not say what counts as a short run. `summarize.py` counts a run as short when at least four of its last eight weeks are underbought. This was chosen when the scoring code was written, after the runs finished and before the scores were seen.
-3. **Wording.** A company name was removed from the trace description before this file was first pushed, so the commit was remade. Its author date is the original one. Nothing else in the registered text changed.
+3. **Wording.** A company name was removed from the trace description before this file was first pushed, so the commit was remade. Nothing else in the registered text changed.
+
+The changes below were made after all results were seen, in response to an independent review.
+
+4. **Usable weeks.** The log holds at most 13% of the job numbers issued each week before 25 September 2017, so the apparent growth in September is the log filling in. The first version reported that growth as real demand. Its figures from that window are withdrawn. Replays now start on 25 September, 2 October and 9 October, and all three are reported. They end on 10 December, because the next week has little recorded work.
+5. **Test 5.** The first version called it a clear "no" from one start week. The answer depends on the start week, so it is now inconclusive. A planner that never changes capacity is shown beside it.
+6. **Test 3.** The protocol named no headroom. The first version reported only 25%, where use ties. All four are now reported, and two fail.
+7. **Attempts without an end time.** The first version dropped them. They now end at the job's next attempt.
+8. **Cost of removed nodes.** A removed node is now paid for until its last job ends.
+9. **Added after the results.** The `queue_running` planner also counts the hours that unfinished jobs have run. The lead-time sweep, the equal-spend comparison and the counts of all weeks are also new. None of these was set in advance.

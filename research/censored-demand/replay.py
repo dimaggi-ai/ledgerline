@@ -13,7 +13,7 @@ NODE = 8
 WEEK = 168.0
 LEAD = 2
 GIVE_UP_HOURS = 24.0
-PLANNERS = ("fixed", "occupancy", "queue", "placement", "gated")
+PLANNERS = ("fixed", "occupancy", "queue", "placement", "gated", "queue_running")
 
 
 @dataclass(frozen=True)
@@ -56,12 +56,15 @@ class Fleet:
         self.by_free: list[set[int]] = [set() for _ in range(NODE + 1)]
         self.by_free[NODE] = set(range(nodes))
         self.active, self.retiring = nodes, set()
+        self.draining = 0  # removed nodes that still hold a job
 
     def _move(self, node: int, change: int) -> None:
         self.by_free[self.free[node]].discard(node)
         self.free[node] += change
         if node not in self.retiring:
             self.by_free[self.free[node]].add(node)
+        elif self.free[node] == NODE:
+            self.draining -= 1
 
     def place(self, gpus: int) -> list[tuple[int, int]] | None:
         if gpus < NODE:
@@ -89,6 +92,7 @@ class Fleet:
             if self.retiring:
                 node = min(self.retiring, key=lambda n: (self.free[n], n))
                 self.retiring.discard(node)
+                self.draining -= self.free[node] < NODE
             else:
                 node = len(self.free)
                 self.free.append(NODE)
@@ -99,24 +103,26 @@ class Fleet:
             node = max(self.by_free[level])
             self.by_free[level].discard(node)
             self.retiring.add(node)
+            self.draining += self.free[node] < NODE
             self.active -= 1
 
 
 def replay(jobs: Jobs, weeks: int, start_nodes: int, planner: str, headroom: float, unlogged: float, seed: int,
-           give_up: float = GIVE_UP_HOURS) -> dict[str, np.ndarray]:
+           give_up: float = GIVE_UP_HOURS, lead: int = LEAD) -> dict[str, np.ndarray]:
     rng = np.random.default_rng([seed, 77])
     hidden = rng.random(len(jobs.submit)) < unlogged  # same jobs hidden for every planner
     submit, size, hours = jobs.submit.tolist(), jobs.gpus.tolist(), jobs.hours.tolist()
     classes = sorted(set(size))
     waiting: dict[int, deque[int]] = {c: deque() for c in classes}
     fleet = Fleet(start_nodes)
-    plan = np.full(weeks + LEAD + 1, start_nodes)
-    forecast = np.full(weeks + LEAD + 1, np.nan)
-    used, held_nodes, unserved, long_wait, queued = (np.zeros(weeks) for _ in range(5))
+    plan = np.full(weeks + lead + 1, start_nodes)
+    forecast = np.full(weeks + lead + 1, np.nan)
+    used, draining, unserved, long_wait, queued = (np.zeros(weeks) for _ in range(5))
     seen = defaultdict(float)  # (week, size) -> logged requests
     done_hours, done_count = defaultdict(float), defaultdict(int)
     ends: list[tuple[float, int]] = []
     held: dict[int, list[tuple[int, int]]] = {}
+    began: dict[int, float] = {}
     busy, now, i, n = 0, 0.0, 0, len(submit)
     packing = 1.0
 
@@ -125,6 +131,7 @@ def replay(jobs: Jobs, weeks: int, start_nodes: int, planner: str, headroom: flo
         span = to - now
         if span > 0:
             used[week] += busy * span
+            draining[week] += fleet.draining * NODE * span
             if any(waiting.values()):
                 queued[week] += span
         now = to
@@ -142,7 +149,7 @@ def replay(jobs: Jobs, weeks: int, start_nodes: int, planner: str, headroom: flo
                 blocked = c  # nothing this size or larger fits now
                 continue
             waiting[c].popleft()
-            held[job] = spots
+            held[job], began[job] = spots, now
             busy += c
             heapq.heappush(ends, (now + hours[job], job))
             long_wait[week] += now - submit[job] > 4.0
@@ -162,6 +169,7 @@ def replay(jobs: Jobs, weeks: int, start_nodes: int, planner: str, headroom: flo
                 _, job = heapq.heappop(ends)
                 fleet.release(held.pop(job))
                 busy -= size[job]
+                del began[job]
                 done_hours[size[job]] += hours[job]
                 done_count[size[job]] += 1
             else:
@@ -182,11 +190,15 @@ def replay(jobs: Jobs, weeks: int, start_nodes: int, planner: str, headroom: flo
             packing = min(1.0, used[week] / WEEK / capacity)
         recent = [w for w in (week - 1, week) if w >= 0]
         occupancy = float(np.mean([used[w] for w in recent])) / WEEK
-        overall = sum(done_hours.values()) / max(1, sum(done_count.values()))
-        logged = sum(seen[w, c] * c * (done_hours[c] / done_count[c] if done_count[c] else overall)
+        known = dict(done_hours)
+        if planner == "queue_running":  # also count the hours that unfinished jobs have run so far
+            for job, start in began.items():
+                known[size[job]] = known.get(size[job], 0.0) + now - start
+        overall = sum(known.values()) / max(1, sum(done_count.values()))
+        logged = sum(seen[w, c] * c * (known[c] / done_count[c] if done_count[c] else overall)
                      for w in recent for c in classes) / len(recent) / WEEK
-        target = week + LEAD
-        value = {"fixed": math.nan, "occupancy": occupancy, "queue": logged, "placement": logged / packing,
+        target = week + lead
+        value = {"fixed": math.nan, "occupancy": occupancy, "queue": logged, "queue_running": logged, "placement": logged / packing,
                  "gated": math.nan if any(long_wait[w] for w in recent) else occupancy}[planner]
         forecast[target] = value
         plan[target] = plan[target - 1] if math.isnan(value) else max(1, math.ceil(headroom * value / NODE))
@@ -195,6 +207,7 @@ def replay(jobs: Jobs, weeks: int, start_nodes: int, planner: str, headroom: flo
         for j in q:
             left[int(submit[j] // WEEK)] += c * hours[j]
     return {"capacity": plan[:weeks] * float(NODE), "forecast": forecast[:weeks], "used": used / WEEK,
+            "draining": draining / WEEK,
             "unserved": (unserved + left) / WEEK, "queued": queued / WEEK, "long_wait": long_wait}
 
 
@@ -217,7 +230,7 @@ def longest_run(flags: np.ndarray) -> int:
     return best
 
 
-def measures(out: dict[str, np.ndarray], demand: np.ndarray, first: int = 4, gated: bool = False) -> dict[str, float]:
+def measures(out: dict[str, np.ndarray], demand: np.ndarray, first: int = 4, lead: int = LEAD) -> dict[str, float]:
     """Compare forecasts and capacity with demand the planner never saw. Forecasts are for the week they target."""
     cap, dem, fc = out["capacity"][first:], demand[first:], out["forecast"][first:]
     answered = ~np.isnan(fc)
@@ -225,13 +238,15 @@ def measures(out: dict[str, np.ndarray], demand: np.ndarray, first: int = 4, gat
     # Intervals use only what the planner could observe: past ratios of served work to its own forecast.
     for w in range(first, len(demand)):
         f = out["forecast"][w]
-        past = [out["used"][v] / out["forecast"][v] for v in range(LEAD, w - LEAD + 1) if out["forecast"][v] > 0]
+        past = [out["used"][v] / out["forecast"][v] for v in range(lead, w - lead + 1) if out["forecast"][v] > 0]
         if f > 0 and len(past) >= 6:
             lo, hi = np.quantile(past, [0.1, 0.9]) * f
             scored += 1
             inside += lo <= demand[w] <= hi
             wide += (hi - lo) / demand[w]
     under = cap < dem
+    # Removed nodes are paid for until their last job ends.
+    paid, served = cap.sum() + out["draining"][first:].sum(), dem.sum() - out["unserved"][first:].sum()
     return {
         "answered": float(answered.mean()), "mae": float(np.abs(err).mean()) if answered.any() else math.nan,
         "wape": float(np.abs(err).sum() / dem[answered].sum()) if answered.any() else math.nan,
@@ -240,6 +255,7 @@ def measures(out: dict[str, np.ndarray], demand: np.ndarray, first: int = 4, gat
         "underbought_weeks": float(under.sum()), "longest_underbought_run": float(longest_run(under)),
         "short_in_last_8": float(under[-8:].mean()),
         "unserved_share": float(out["unserved"][first:].sum() / dem.sum()),
-        "idle_share_of_paid": float(1 - out["used"][first:].sum() / cap.sum()),
-        "paid_per_served": float(cap.sum() / max(1e-9, (dem - out["unserved"][first:]).sum())),
+        "longest_run_all_weeks": float(longest_run(out["capacity"] < demand)), "unserved_share_all_weeks": float(out["unserved"].sum() / demand.sum()),
+        "idle_share_of_paid": float(1 - out["used"][first:].sum() / paid),
+        "paid_per_served": float(paid / max(1e-9, served)), "paid_per_demand": float(paid / dem.sum()),
     }

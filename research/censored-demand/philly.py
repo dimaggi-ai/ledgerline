@@ -18,6 +18,9 @@ from replay import LEAD, WEEK, Jobs
 URL = "https://media.githubusercontent.com/media/msr-fiddle/philly-traces/master/trace-data.tar.gz"
 SHA256 = "2037ccf63a725a02be718b0e1aeee6142c90b7f62d0d849295120e9f6ba13d2c"
 START = datetime(2017, 8, 7)
+# Weeks with complete records, 25 September to 10 December. See `logged_share` for the start.
+# In the last whole week 1,978 jobs have no attempt and little work is recorded.
+FIRST, LAST = 7, 18
 
 
 def fetch(folder: Path) -> Path:
@@ -45,14 +48,22 @@ def _hours(text: str | None) -> float | None:
 
 
 def load(path: Path) -> tuple[list[dict], dict[str, int]]:
-    """One row per job with a known size. Runtime is the sum of its attempts."""
-    rows, skipped = [], {"no_attempt": 0, "no_gpus": 0, "time_missing": 0}
+    """One row per job with a known size. Runtime is the sum of its attempts.
+
+    An attempt with no end is ended by the job's next attempt. With no next attempt it is left out and counted.
+    """
+    rows, skipped = [], {"no_attempt": 0, "no_gpus": 0, "time_missing": 0, "attempts_ended_by_next": 0, "attempts_left_out": 0}
     for job in json.loads(path.read_text(encoding="utf-8")):
         spans, gpus = [], 0
-        for a in job["attempts"]:
-            start, end = _hours(a["start_time"]), _hours(a["end_time"])
+        attempts = sorted(((_hours(a["start_time"]), _hours(a["end_time"]), a) for a in job["attempts"] if _hours(a["start_time"]) is not None), key=lambda x: x[0])
+        skipped["attempts_left_out"] += len(job["attempts"]) - len(attempts)
+        for i, (start, end, a) in enumerate(attempts):
+            if end is None and i + 1 < len(attempts):
+                end = attempts[i + 1][0]
+                skipped["attempts_ended_by_next"] += 1
             count = sum(len(d["gpus"]) for d in a["detail"])
-            if start is None or end is None or end < start:
+            if end is None or end < start:
+                skipped["attempts_left_out"] += 1
                 continue
             gpus = gpus or count
             spans.append((start, end, count))
@@ -69,14 +80,33 @@ def load(path: Path) -> tuple[list[dict], dict[str, int]]:
     return rows, skipped
 
 
-def as_jobs(rows: list[dict], first: int = 0) -> tuple[Jobs, int]:
-    """Jobs that arrived in whole weeks of the trace, from week `first`."""
-    weeks = int(rows[-1]["submit"] // WEEK)
+def logged_share(path: Path) -> dict[str, float]:
+    """Share of issued job numbers that appear in the log, by week. Numbers are sequential until the scheduler restarts."""
+    seen: dict[str, list[tuple[int, float]]] = {}
+    for job in json.loads(path.read_text(encoding="utf-8")):
+        parts = job["jobid"].split("_")
+        if len(parts) == 3 and (at := _hours(job["submitted_time"])) is not None:
+            seen.setdefault(parts[1], []).append((int(parts[2]), at))
+    out: dict[str, float] = {}
+    for jobs in seen.values():
+        jobs.sort()
+        number, at = np.array([n for n, _ in jobs]), np.array([t for _, t in jobs])
+        for week in range(int(at[0] // WEEK) + 1, int(at[-1] // WEEK) + 1):
+            lo, hi = week * WEEK, min((week + 1) * WEEK, at[-1])
+            issued = np.interp(hi, at, number) - np.interp(lo, at, number)
+            if str(week) not in out and issued >= 1000:
+                out[str(week)] = round(float(((at >= lo) & (at < hi)).sum() / issued), 3)
+    return out
+
+
+def as_jobs(rows: list[dict], first: int = 0, last: int | None = None) -> tuple[Jobs, int]:
+    """Jobs that arrived in whole weeks of the trace, from week `first` up to but not including `last`."""
+    weeks = int(rows[-1]["submit"] // WEEK) if last is None else last
     keep = [r for r in rows if first * WEEK <= r["submit"] < weeks * WEEK]
     return Jobs(np.array([r["submit"] for r in keep]) - first * WEEK, np.array([r["gpus"] for r in keep]), np.array([r["hours"] for r in keep])), weeks - first
 
 
-def recorded_forecasts(rows: list[dict], weeks: int, first: int = 4) -> list[dict]:
+def recorded_forecasts(rows: list[dict], weeks: int, first: int = FIRST + 2) -> list[dict]:
     """Forecast each virtual cluster's submitted work two weeks ahead, from recorded use and from recorded requests."""
     names = sorted({r["vc"] for r in rows})
     col = {v: k for k, v in enumerate(names)}
