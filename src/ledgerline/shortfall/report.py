@@ -23,6 +23,7 @@ FIXES = {
     "recovery_reserve_used": "recovery nodes used for waiting work",
 }
 MAX_COMBINED_ACTIONS = 3
+TOLERANCE = Fraction(1, 100)  # of accepted GPU-hours; schedulers take seconds to start a job
 
 
 def _hours(delta: timedelta) -> Fraction:
@@ -285,8 +286,9 @@ def build_report(document: Mapping[str, Any]) -> dict[str, Any]:
     subsets = [frozenset(c) for k in range(len(fixes) + 1) for c in combinations(fixes, k)]
     runs = {s: case.scenario(s) for s in subsets}
     base = runs[frozenset()]
-    matches = (base["held_gpu_hours"], base["jobs_completed"]) == (observed["held"], observed["jobs"])
-    cause = _cause(ev, observed, runs, matches)
+    near = observed["accepted"] * TOLERANCE
+    matches = abs(base["held_gpu_hours"] - observed["held"]) <= near and base["jobs_completed"] == observed["jobs"]
+    cause = _cause(ev, observed, runs, matches, near)
     decision = _decide(case, cause)
     intake = ev.intake["status"]
     # With part of the submissions, known unmet work is a floor. With no intake record it is unknown.
@@ -347,12 +349,12 @@ def build_report(document: Mapping[str, Any]) -> dict[str, Any]:
     }
 
 
-def _cause(ev: Evidence, observed: dict, runs: dict, matches: bool) -> dict[str, Any]:
+def _cause(ev: Evidence, observed: dict, runs: dict, matches: bool, near: Fraction) -> dict[str, Any]:
     if ev.quarantined:
         status, sets = "not_established", []
-    elif not observed["unmet"]:
+    elif observed["unmet"] <= near:
         status, sets = ("none_known" if ev.intake["status"] != "complete" else "no_shortfall"), []
-    elif not matches:
+    elif not matches or not runs[frozenset()]["unmet_gpu_hours"]:
         status, sets = "not_established", []
     else:
         solving = [s for s in runs if s and not runs[s]["unmet_gpu_hours"]]

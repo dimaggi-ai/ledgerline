@@ -68,6 +68,15 @@ The expected results are [two-jobs.memo.md](examples/shortfall/two-jobs.memo.md)
 - Replays place whole nodes in arrival order, without preemption. They are modeled. If a replay does not match the recorded work, the report says the cause is not established.
 - The report covers one cluster, one hardware family and one workload class. It does not estimate savings.
 
+Kueue users can turn their queue into request and attempt events:
+
+```bash
+kubectl get workloads -o json > workloads.json
+PYTHONPATH=src python3 -m ledgerline.shortfall kueue workloads.json --exported-at 2026-12-22T06:00:00Z --min-gbps 400
+```
+
+Add the delivery, cost and deadline records yourself, because Kueue does not hold them. It keeps only the latest attempt of each job, and each job needs a maximum execution time. `examples/shortfall/kueue-workloads.json` is a trimmed export from Kueue 0.21.2 running on made-up nodes.
+
 To check a prediction later, run `python3 -m ledgerline.shortfall score report.json later-events.json`. It shows the error for the recommended plan and for waiting.
 
 ## Repository Layout

@@ -16,6 +16,7 @@ from pathlib import Path
 from ledgerline.shortfall import InputError, build_report, render_memo
 from ledgerline.shortfall.__main__ import main
 from ledgerline.shortfall.events import input_json_schema
+from ledgerline.shortfall.kueue import events_from_workloads
 from ledgerline.shortfall.report import score
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -141,6 +142,11 @@ class Records(unittest.TestCase):
                 found = build_report(edit(examples.two_jobs(), event_id, **change))["evidence"]["quarantined"]
                 self.assertIn({"event_id": event_id, "reason": reason}, found)
 
+    def test_a_few_seconds_of_start_delay_is_not_a_shortfall(self) -> None:
+        doc = edit(examples.hidden_second_job("complete"), "a-1", started_at="2026-12-14T09:00:05+08:00", event_time="2026-12-14T09:00:05+08:00")
+        report = build_report(doc)
+        self.assertEqual((report["cause"]["status"], report["replay_matches_record"]), ("no_shortfall", True))
+
     def test_two_attempts_cannot_hold_one_node(self) -> None:
         doc = examples.two_jobs()
         clash = deepcopy(next(e for e in doc["events"] if e["event_id"] == "a-1"))
@@ -263,6 +269,39 @@ class Options(unittest.TestCase):
                                               node_ids=["node-3", "node-4"], started_at=at(11), ended_at=at(14), outcome="completed"))
         row = next(r for r in score(report, later)["jobs"] if r["request_id"] == "job-2")
         self.assertEqual((row["error_hours"], row["waiting_error_hours"]), (0.416667, -1))
+
+
+class Kueue(unittest.TestCase):
+    """An export from Kueue 0.21.2, taken while the second job waited with half the quota free."""
+
+    def document(self) -> dict:
+        export = json.loads((ROOT / "examples/shortfall/kueue-workloads.json").read_text(encoding="utf-8"))
+        first = min(w["metadata"]["creationTimestamp"] for w in export["items"])
+        end = "2026-12-22T06:11:37Z"
+        doc = examples.two_jobs()
+        doc["scope"].update(window_start=first, window_end=end, decision_time=end)
+        doc["events"] = [e for e in doc["events"] if e["type"] not in ("request", "attempt", "action_option")]
+        for e in doc["events"]:
+            if e["type"] == "node_delivery":
+                e["promised_at"] = first
+        doc["events"] += events_from_workloads(export, end, 400)
+        return doc
+
+    def test_report_agrees_with_what_kueue_did(self) -> None:
+        report = build_report(self.document())
+        self.assertEqual(report["evidence"]["quarantined"], [])
+        self.assertTrue(report["replay_matches_record"])
+        self.assertEqual(report["cause"]["smallest_fixes"], [["delivery_on_time", "no_fabric_limit"]])
+
+    def test_the_missing_deadline_is_asked_for(self) -> None:
+        self.assertIn("Get the deadline for", build_report(self.document())["decision"]["smallest_next_check"])
+
+    def test_a_job_without_a_time_limit_is_refused(self) -> None:
+        export = json.loads((ROOT / "examples/shortfall/kueue-workloads.json").read_text(encoding="utf-8"))
+        del export["items"][0]["spec"]["maximumExecutionTimeSeconds"]
+        for bad in (export, {}, {"items": [{}]}):
+            with self.assertRaises(InputError):
+                events_from_workloads(bad, "2026-12-22T06:00:00Z", 400)
 
 
 class Published(unittest.TestCase):

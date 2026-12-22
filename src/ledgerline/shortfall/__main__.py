@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 
 from ledgerline.shortfall.events import InputError, input_json_schema
+from ledgerline.shortfall.kueue import events_from_workloads
 from ledgerline.shortfall.report import build_report, render_memo, score
 
 
@@ -29,11 +30,17 @@ def main(argv: list[str] | None = None) -> int:
     check = commands.add_parser("score", help="compare a report's predictions with later events")
     check.add_argument("report")
     check.add_argument("later_events")
+    kueue = commands.add_parser("kueue", help="turn exported Kueue workloads into request and attempt events")
+    kueue.add_argument("workloads", help="output of: kubectl get workloads -o json")
+    kueue.add_argument("--exported-at", required=True, help="time of the export, with a UTC offset")
+    kueue.add_argument("--min-gbps", type=float, required=True, help="bandwidth each GPU needs in jobs that require one fabric")
     commands.add_parser("schema", help="print the input JSON Schema")
     args = parser.parse_args(argv)
     try:
         if args.command == "schema":
             sys.stdout.write(_dump(input_json_schema()))
+        elif args.command == "kueue":
+            sys.stdout.write(_dump(events_from_workloads(_read(args.workloads), args.exported_at, args.min_gbps)))
         elif args.command == "score":
             sys.stdout.write(_dump(score(_read(args.report), _read(args.later_events))))
         else:
