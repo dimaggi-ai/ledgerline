@@ -5,15 +5,20 @@ demand forecast error (true_demand_error_hours) so delayed vendor turn-ups
 never contaminate future demand baselines.
 
 Detects and flags:
-  - stale_hold: utilization < 35% for >= 3 consecutive weeks or TTL expired
+  - stale_hold: utilization < 35% for >= 3 consecutive calendar weeks, each observed
+    well enough that unobserved time could not lift it over the threshold, or TTL expired
   - unrecorded_side_trade: observed team occupancy > planned quota + 10% while
     another team drops symmetrically on the same fabric family
   - fragmented_slice: placeable_accels < 0.85 * available_accels
   - policy_drift: preemption or backfill policy violations
+
+Telemetry contract v2: a team with a quota but no reading is unobserved, never zero.
+Measured zero must be sent as 0.0. See ``migrate_v1_telemetry`` for older records.
 """
 
 from __future__ import annotations
 
+import copy
 import math
 from dataclasses import asdict, dataclass, field
 from typing import Any, Mapping, Sequence
@@ -41,11 +46,15 @@ class WeeklyTelemetry:
     planned_demand_accels: float
     observed_demand_accels: float
     team_planned_quotas: dict[str, float] = field(default_factory=dict)
-    team_observed_occupancy: dict[str, float] = field(default_factory=dict)
+    team_observed_occupancy: dict[str, float | None] = field(default_factory=dict)
     team_ttl_weeks: dict[str, int] = field(default_factory=dict)
     preemption_violations: int = 0
     backfill_violations: int = 0
     evidence_class: str = "SIMULATED"
+    # Mean occupancy is over the observed part of the week. Omitted coverage means 1.0 for a
+    # team with a reading and 0.0 for a team without one.
+    team_coverage: dict[str, float] = field(default_factory=dict)
+    revision: int = 1
 
     def __post_init__(self) -> None:
         if isinstance(self.week, bool) or not isinstance(self.week, int) or self.week < 1:
@@ -64,6 +73,35 @@ class WeeklyTelemetry:
                 raise ValueError(f"{name} must be finite and >= 0 (got {val}).")
         if self.preemption_violations < 0 or self.backfill_violations < 0:
             raise ValueError("Violation counts must be >= 0.")
+        if isinstance(self.revision, bool) or not isinstance(self.revision, int) or self.revision < 1:
+            raise ValueError(f"revision must be an integer >= 1 (got {self.revision}).")
+        for team_id, occ in self.team_observed_occupancy.items():
+            if occ is not None and (not math.isfinite(occ) or occ < 0.0):
+                raise ValueError(f"Occupancy for '{team_id}' must be None or finite and >= 0 (got {occ}).")
+        for team_id, quota in self.team_planned_quotas.items():
+            if not math.isfinite(quota) or quota < 0.0:
+                raise ValueError(f"Quota for '{team_id}' must be finite and >= 0 (got {quota}).")
+        for team_id, cov in self.team_coverage.items():
+            if not math.isfinite(cov) or not 0.0 <= cov <= 1.0:
+                raise ValueError(f"Coverage for '{team_id}' must be between 0 and 1 (got {cov}).")
+            if cov > 0.0 and self.team_observed_occupancy.get(team_id) is None:
+                raise ValueError(f"Coverage for '{team_id}' is {cov} but no occupancy was sent.")
+
+    def coverage(self, team_id: str) -> float:
+        """Fraction of the week observed for this team."""
+        if self.team_observed_occupancy.get(team_id) is None:
+            return 0.0
+        return self.team_coverage.get(team_id, 1.0)
+
+    def occupancy_bounds(self, team_id: str) -> tuple[float, float]:
+        """Lowest and highest full-week mean occupancy consistent with the reading.
+
+        Unobserved time counts as idle for the lower bound and as full quota for the upper.
+        Use above quota during unobserved time is possible and not covered by the upper bound.
+        """
+        cov = self.coverage(team_id)
+        seen = (self.team_observed_occupancy.get(team_id) or 0.0) * cov
+        return seen, seen + (1.0 - cov) * self.team_planned_quotas.get(team_id, 0.0)
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -79,7 +117,7 @@ class AnomalyFinding:
     severity: str  # LOW | MEDIUM | HIGH
     team_id: str | None
     counterparty_team_id: str | None
-    metric_value: float
+    metric_value: float | None  # None when the underlying use was not observed
     threshold: float
     description: str
     evidence_class: str = "SIMULATED"
@@ -98,23 +136,97 @@ class WeeklyVarianceRecord:
     observed_demand_hours: float
     vendor_slip_hours: float
     true_demand_error_hours: float
-    raw_occupancy_gap_hours: float
+    raw_occupancy_gap_hours: float | None  # None when any quota holder is not fully observed
     baseline_contaminated: bool = False
     anomalies: list[AnomalyFinding] = field(default_factory=list)
     evidence_class: str = "SIMULATED"
+    coverage_gaps: list[str] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
 
 
+@dataclass(frozen=True)
+class AlertEvent:
+    """One stale-hold alert being raised or retracted, and the reading that caused it."""
+
+    status: str  # raised | retracted
+    alert: AnomalyFinding
+    caused_by_week: int
+    caused_by_revision: int
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+
+class ConflictingTelemetryError(ValueError):
+    """Two different readings claim the same family, week and revision."""
+
+
 class FeedbackLoopEngine:
-    """Stateful weekly feedback analyzer tracking multi-week utilization streaks."""
+    """Weekly feedback analyzer whose alerts are derived from the stored weeks, not a counter.
+
+    One reading is held per (family, week). Replaying an identical reading changes nothing.
+    A higher ``revision`` replaces the reading and re-evaluates later weeks that depended on
+    it. A different reading at the same revision raises ``ConflictingTelemetryError``: the
+    engine cannot tell which one is right. ``alert_history`` keeps every stale-hold alert
+    raised or retracted, so a correction never erases what was reported earlier.
+    """
 
     def __init__(self) -> None:
-        self._low_util_streaks: dict[tuple[str, str], int] = {}
+        self._telemetry: dict[tuple[str, int], WeeklyTelemetry] = {}
+        self._records: dict[tuple[str, int], WeeklyVarianceRecord] = {}
+        self.alert_history: list[AlertEvent] = []
 
     def process_week(self, telemetry: WeeklyTelemetry) -> WeeklyVarianceRecord:
-        """Analyze one week of telemetry for a single coherent-cluster family."""
+        """Ingest one reading and return the current record for that family and week."""
+        key = (telemetry.family, telemetry.week)
+        held = self._telemetry.get(key)
+        if held is not None:
+            if telemetry == held or telemetry.revision < held.revision:
+                return self._records[key]
+            if telemetry.revision == held.revision:
+                raise ConflictingTelemetryError(
+                    f"Conflicting telemetry for {telemetry.family} week {telemetry.week} at revision "
+                    f"{telemetry.revision}. Send a correction with a higher revision."
+                )
+        # Hold a private copy: later edits to the caller's dicts must not rewrite evidence.
+        self._telemetry[key] = copy.deepcopy(telemetry)
+        week = telemetry.week
+        while (telemetry.family, week) in self._telemetry:
+            self._evaluate((telemetry.family, week), telemetry)
+            week += 1
+        return self._records[key]
+
+    def records(self) -> list[WeeklyVarianceRecord]:
+        """Current record for every ingested family and week, in week then family order."""
+        return [self._records[k] for k in sorted(self._records, key=lambda k: (k[1], k[0]))]
+
+    def _evaluate(self, key: tuple[str, int], cause: WeeklyTelemetry) -> None:
+        before = {a.team_id: a for a in self._stale(self._records.get(key))}
+        record = self._build_record(self._telemetry[key])
+        after = {a.team_id: a for a in self._stale(record)}
+        self._records[key] = record
+        for team_id in sorted(set(before) | set(after), key=str):
+            old, new = before.get(team_id), after.get(team_id)
+            if old == new:
+                continue
+            for status, alert in (("retracted", old), ("raised", new)):
+                if alert is not None:
+                    self.alert_history.append(
+                        AlertEvent(
+                            status=status,
+                            alert=alert,
+                            caused_by_week=cause.week,
+                            caused_by_revision=cause.revision,
+                        )
+                    )
+
+    @staticmethod
+    def _stale(record: WeeklyVarianceRecord | None) -> list[AnomalyFinding]:
+        return [a for a in record.anomalies if a.anomaly_type == "stale_hold"] if record else []
+
+    def _build_record(self, telemetry: WeeklyTelemetry) -> WeeklyVarianceRecord:
         planned_demand_hours = round(telemetry.planned_demand_accels * HOURS_PER_WEEK, 4)
         observed_demand_hours = round(telemetry.observed_demand_accels * HOURS_PER_WEEK, 4)
 
@@ -126,8 +238,15 @@ class FeedbackLoopEngine:
         # never conflated with unavailable/slipped vendor capacity.
         true_demand_error_hours = round(observed_demand_hours - planned_demand_hours, 4)
 
-        total_observed_occ_hours = sum(telemetry.team_observed_occupancy.values()) * HOURS_PER_WEEK
-        raw_occupancy_gap_hours = round(total_observed_occ_hours - planned_demand_hours, 4)
+        coverage_gaps = [
+            team_id
+            for team_id, quota in sorted(telemetry.team_planned_quotas.items())
+            if quota > 0.0 and telemetry.coverage(team_id) < 1.0
+        ]
+        raw_occupancy_gap_hours: float | None = None
+        if not coverage_gaps:
+            occupied = sum(v for v in telemetry.team_observed_occupancy.values() if v is not None)
+            raw_occupancy_gap_hours = round(occupied * HOURS_PER_WEEK - planned_demand_hours, 4)
 
         anomalies: list[AnomalyFinding] = []
         anomalies.extend(self._detect_stale_holds(telemetry))
@@ -145,49 +264,59 @@ class FeedbackLoopEngine:
             raw_occupancy_gap_hours=raw_occupancy_gap_hours,
             baseline_contaminated=False,
             anomalies=anomalies,
+            coverage_gaps=coverage_gaps,
             evidence_class=telemetry.evidence_class,
         )
+
+    def _low_streak(self, team_id: str, family: str, week: int) -> int:
+        """Consecutive weeks ending at ``week`` in which low use is established."""
+        streak = 0
+        while True:
+            t = self._telemetry.get((family, week - streak))
+            if t is None:
+                return streak
+            quota = t.team_planned_quotas.get(team_id, 0.0)
+            if quota <= 0.0 or t.occupancy_bounds(team_id)[1] / quota >= STALE_UTIL_THRESHOLD:
+                return streak
+            streak += 1
 
     def _detect_stale_holds(self, t: WeeklyTelemetry) -> list[AnomalyFinding]:
         findings: list[AnomalyFinding] = []
         for team_id, quota in sorted(t.team_planned_quotas.items()):
             if quota <= 0.0:
-                self._low_util_streaks[(team_id, t.family)] = 0
                 continue
-            occ = t.team_observed_occupancy.get(team_id, 0.0)
-            util = occ / quota
-            key = (team_id, t.family)
-            if util < STALE_UTIL_THRESHOLD:
-                self._low_util_streaks[key] = self._low_util_streaks.get(key, 0) + 1
-            else:
-                self._low_util_streaks[key] = 0
-
-            streak = self._low_util_streaks[key]
+            streak = self._low_streak(team_id, t.family, t.week)
             ttl_week = t.team_ttl_weeks.get(team_id)
             ttl_expired = ttl_week is not None and t.week > ttl_week
+            low_use = streak >= STALE_CONSECUTIVE_WEEKS
+            if not (low_use or ttl_expired):
+                continue
 
-            if streak >= STALE_CONSECUTIVE_WEEKS or ttl_expired:
-                reason_parts = []
-                if streak >= STALE_CONSECUTIVE_WEEKS:
-                    reason_parts.append(
-                        f"utilization {util:.1%} < {STALE_UTIL_THRESHOLD:.0%} for {streak} consecutive weeks"
-                    )
-                if ttl_expired:
-                    reason_parts.append(f"TTL expired at week {ttl_week}")
-                findings.append(
-                    AnomalyFinding(
-                        week=t.week,
-                        family=t.family,
-                        anomaly_type="stale_hold",
-                        severity="HIGH" if (ttl_expired or streak >= 5) else "MEDIUM",
-                        team_id=team_id,
-                        counterparty_team_id=None,
-                        metric_value=round(util, 4),
-                        threshold=STALE_UTIL_THRESHOLD,
-                        description=f"Team '{team_id}' stale hold on {t.family}: {'; '.join(reason_parts)}.",
-                        evidence_class=t.evidence_class,
-                    )
+            occ = t.team_observed_occupancy.get(team_id)
+            util = occ / quota if occ is not None and t.coverage(team_id) > 0.0 else None
+            reason_parts = []
+            if low_use:
+                reason_parts.append(
+                    f"utilization {util:.1%} < {STALE_UTIL_THRESHOLD:.0%} for {streak} consecutive weeks"
                 )
+            if ttl_expired:
+                reason_parts.append(f"TTL expired at week {ttl_week}")
+                if util is None:
+                    reason_parts.append("current utilization not observed")
+            findings.append(
+                AnomalyFinding(
+                    week=t.week,
+                    family=t.family,
+                    anomaly_type="stale_hold",
+                    severity="HIGH" if (ttl_expired or streak >= 5) else "MEDIUM",
+                    team_id=team_id,
+                    counterparty_team_id=None,
+                    metric_value=None if util is None else round(util, 4),
+                    threshold=STALE_UTIL_THRESHOLD,
+                    description=f"Team '{team_id}' stale hold on {t.family}: {'; '.join(reason_parts)}.",
+                    evidence_class=t.evidence_class,
+                )
+            )
         return findings
 
     def _detect_unrecorded_side_trades(self, t: WeeklyTelemetry) -> list[AnomalyFinding]:
@@ -198,12 +327,12 @@ class FeedbackLoopEngine:
         for team_id, quota in sorted(t.team_planned_quotas.items()):
             if quota <= 0.0:
                 continue
-            occ = t.team_observed_occupancy.get(team_id, 0.0)
-            delta = occ - quota
-            if delta > quota * SIDE_TRADE_EXCESS_RATIO:
-                surplus_teams.append((team_id, delta, occ / quota))
-            elif delta < -quota * SIDE_TRADE_EXCESS_RATIO:
-                deficit_teams.append((team_id, -delta))
+            # A surplus must hold at the lowest use the reading allows, a deficit at the highest.
+            lowest, highest = t.occupancy_bounds(team_id)
+            if lowest - quota > quota * SIDE_TRADE_EXCESS_RATIO:
+                surplus_teams.append((team_id, lowest - quota, lowest / quota))
+            elif highest - quota < -quota * SIDE_TRADE_EXCESS_RATIO:
+                deficit_teams.append((team_id, quota - highest))
 
         matched_deficits: set[str] = set()
         for over_team, excess, ratio in surplus_teams:
@@ -283,7 +412,32 @@ class FeedbackLoopEngine:
 def evaluate_weekly_feedback(
     telemetry_series: Sequence[WeeklyTelemetry],
 ) -> list[WeeklyVarianceRecord]:
-    """Process a chronologically ordered series of WeeklyTelemetry records."""
+    """Evaluate readings in any arrival order; return one record per family and week.
+
+    Exact duplicates collapse and higher revisions win. Conflicting readings at one
+    revision raise ``ConflictingTelemetryError``.
+    """
     engine = FeedbackLoopEngine()
-    ordered = sorted(telemetry_series, key=lambda rec: (rec.week, rec.family))
-    return [engine.process_week(rec) for rec in ordered]
+    for rec in sorted(telemetry_series, key=lambda rec: (rec.week, rec.family, rec.revision)):
+        engine.process_week(rec)
+    return engine.records()
+
+
+def migrate_v1_telemetry(record: Mapping[str, Any], *, absent_teams: str) -> WeeklyTelemetry:
+    """Read a v1 record, which could not say whether an absent team meant zero or no data.
+
+    The caller must state how the exporter behaved: ``"measured_zero"`` if it dropped zero
+    rows, ``"unobserved"`` if absence meant no reading. There is no default because the
+    record itself cannot settle it.
+    """
+    if absent_teams not in ("measured_zero", "unobserved"):
+        raise ValueError("absent_teams must be 'measured_zero' or 'unobserved'.")
+    if "revision" in record or "team_coverage" in record:
+        raise ValueError("Record already carries v2 fields; construct WeeklyTelemetry directly.")
+    data = dict(record)
+    if absent_teams == "measured_zero":
+        observed = dict(data.get("team_observed_occupancy", {}))
+        for team_id in data.get("team_planned_quotas", {}):
+            observed.setdefault(team_id, 0.0)
+        data["team_observed_occupancy"] = observed
+    return WeeklyTelemetry(**data)

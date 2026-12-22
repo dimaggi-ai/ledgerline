@@ -24,7 +24,7 @@ CREATE TABLE IF NOT EXISTS weekly_plan_vs_reality (
     observed_demand_hours REAL NOT NULL,
     vendor_slip_hours REAL NOT NULL,
     true_demand_error_hours REAL NOT NULL,
-    raw_occupancy_gap_hours REAL NOT NULL,
+    raw_occupancy_gap_hours REAL,
     baseline_contaminated INTEGER NOT NULL,
     anomaly_count INTEGER NOT NULL,
     evidence_class TEXT NOT NULL,
@@ -105,7 +105,7 @@ SELECT
     CASE
         WHEN observed_demand_hours > 0
         THEN ABS(true_demand_error_hours) / observed_demand_hours
-        ELSE 0.0
+        ELSE NULL
     END AS weekly_abs_pct_error,
     evidence_class
 FROM weekly_plan_vs_reality;
@@ -136,12 +136,12 @@ SELECT
     CASE
         WHEN SUM(actual_hours) > 0
         THEN SUM(ABS(actual_hours - forecast_hours)) / SUM(actual_hours)
-        ELSE 0.0
+        ELSE NULL
     END AS wape,
     CASE
         WHEN SUM(actual_hours) > 0
         THEN SUM(actual_hours - forecast_hours) / SUM(actual_hours)
-        ELSE 0.0
+        ELSE NULL
     END AS signed_bias,
     AVG(ABS(actual_hours - forecast_hours)) AS mad,
     CASE

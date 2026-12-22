@@ -758,6 +758,8 @@ def run_simulation(
 
         week_fc_hours = 0.0
         week_act_hours = 0.0
+        week_owned_hours = 0.0
+        week_spot_hours = 0.0
         week_fixed_cost = 0.0
         week_spot_cost = 0.0
         week_idle_waste = 0.0
@@ -871,6 +873,8 @@ def run_simulation(
 
             # Spot burst covers shortfall above owned productive capacity on a SEPARATE spot fabric
             spot_accels = max(0.0, observed_dem - productive)
+            week_owned_hours += productive * HOURS_PER_WEEK
+            week_spot_hours += spot_accels * HOURS_PER_WEEK
             peak_owned_by_family[fam] = max(peak_owned_by_family[fam], actual_inst)
             peak_spot_by_family[fam] = max(peak_spot_by_family[fam], spot_accels)
 
@@ -995,7 +999,13 @@ def run_simulation(
             occ_id = f"occ-w{w:03d}"
             var_id = f"var-w{w:03d}"
             dag.add_node(alloc_id, "allocation", w, {"week": w, "cost_usd": total_week_cost})
-            dag.add_node(occ_id, "occupancy", w, {"week": w, "actual_hours": round(week_act_hours, 2)})
+            occupancy = {
+                "week": w,
+                "observed_demand_hours": round(week_act_hours, 2),
+                "owned_occupied_hours": round(week_owned_hours, 2),
+                "spot_modeled_hours": round(week_spot_hours, 2),
+            }
+            dag.add_node(occ_id, "occupancy", w, occupancy, metadata=occupancy)
             dag.add_node(var_id, "variance_action", w, {"week": w, "fc_hours": round(week_fc_hours, 2)})
             dag.add_edge(forecast_v1.node_id, alloc_id, "feeds")
             dag.add_edge(alloc_id, occ_id, "reconciles")

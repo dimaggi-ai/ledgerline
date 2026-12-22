@@ -49,6 +49,25 @@ PYTHONPATH=src python3 -m ledgerline.cli export-web-data --out web/data/ledgerli
 open web/index.html
 ```
 
+## Weekly alert evidence
+
+A low-use alert needs three consecutive weeks in which the team's use was observed and stayed below 35% of its quota.
+
+| Input | Result |
+|---|---|
+| The same week arrives again | Counted once |
+| Different values for a week at the same `revision` | `ConflictingTelemetryError` |
+| A higher `revision` for a week | That week and the weeks after it are evaluated again. `FeedbackLoopEngine.alert_history` keeps each alert that was raised or retracted |
+| A week is missing, or a team has no reading | The streak ends. The team is listed in `coverage_gaps` and its occupancy gap is `None` |
+| `team_coverage` below 1 | The week counts as low only if use would stay below 35% with the unobserved time fully used |
+| The hold's TTL has expired | Alert, whether or not use was observed |
+
+WAPE, signed bias and weekly percentage error are `None` in Python and `NULL` in SQL when actual hours are zero. The absolute error is still reported.
+
+**Migration.** Older telemetry left out teams with no reading, and the engine treated them as zero. `migrate_v1_telemetry(record, absent_teams=...)` makes you choose `"measured_zero"` or `"unobserved"`. Code that formats WAPE, bias or an occupancy gap must handle `None`. In the lineage graph, occupancy nodes now store demand, owned occupied hours and modeled spot hours separately, so root hashes differ from earlier versions. To roll back, revert the change. Stored telemetry needs no conversion, but the earlier code does not accept the `revision` and `team_coverage` fields.
+
+**Limit.** An expired hold that is still in use raises an alert and can lead to a reclaim proposal. A person must approve it.
+
 ## Repository Layout
 
 - `src/ledgerline/` — Modular Python/NumPy/SQL core engine + JSON Schemas (`schemas/`) + ANSI SQL analytical views (`sql/views.sql`)
