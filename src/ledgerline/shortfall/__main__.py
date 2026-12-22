@@ -1,0 +1,54 @@
+"""python3 -m ledgerline.shortfall report events.json --json report.json --memo memo.md"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+from ledgerline.shortfall.events import InputError, input_json_schema
+from ledgerline.shortfall.report import build_report, render_memo, score
+
+
+def _read(path: str) -> dict:
+    return json.loads(Path(path).read_text(encoding="utf-8"))
+
+
+def _dump(value: object) -> str:
+    return json.dumps(value, indent=2, ensure_ascii=False, allow_nan=False) + "\n"
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="ledgerline.shortfall", description="Explain a capacity shortfall from exported events.")
+    commands = parser.add_subparsers(dest="command", required=True)
+    make = commands.add_parser("report", help="build the report and memo")
+    make.add_argument("events")
+    make.add_argument("--json", metavar="FILE", help="write the report here")
+    make.add_argument("--memo", metavar="FILE", help="write the memo here instead of printing it")
+    check = commands.add_parser("score", help="compare a report's predictions with later events")
+    check.add_argument("report")
+    check.add_argument("later_events")
+    commands.add_parser("schema", help="print the input JSON Schema")
+    args = parser.parse_args(argv)
+    try:
+        if args.command == "schema":
+            sys.stdout.write(_dump(input_json_schema()))
+        elif args.command == "score":
+            sys.stdout.write(_dump(score(_read(args.report), _read(args.later_events))))
+        else:
+            report = build_report(_read(args.events))
+            if args.json:
+                Path(args.json).write_text(_dump(report), encoding="utf-8")
+            if args.memo:
+                Path(args.memo).write_text(render_memo(report), encoding="utf-8")
+            else:
+                sys.stdout.write(render_memo(report))
+    except (InputError, OSError, json.JSONDecodeError) as error:
+        sys.stderr.write(_dump({"error": "input_refused", "reason": str(error)}))
+        return 2
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

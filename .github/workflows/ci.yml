@@ -22,5 +22,7 @@ jobs:
         run: PYTHONPATH=src python3 -m unittest discover -s tests -v
       - name: Verify CLI end-to-end replay and invariants
         run: PYTHONPATH=src python3 -m ledgerline.cli verify-invariants
+      - name: Reproduce the example shortfall memo
+        run: PYTHONPATH=src python3 -m ledgerline.shortfall report examples/shortfall/two-jobs.json | diff - examples/shortfall/two-jobs.memo.md
       - name: Check web JS syntax
         run: node --check web/app.js

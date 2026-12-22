@@ -1,0 +1,792 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ledgerline.dimaggi.ai/schemas/shortfall_input_v1.schema.json",
+  "title": "Capacity shortfall report input",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "evidence_class",
+    "scope",
+    "intake",
+    "events"
+  ],
+  "properties": {
+    "schema": {
+      "const": "ledgerline-shortfall-input/v1"
+    },
+    "evidence_class": {
+      "enum": [
+        "SIMULATED",
+        "MEASURED"
+      ]
+    },
+    "scope": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "cluster",
+        "region",
+        "hardware_family",
+        "workload_class",
+        "gpus_per_node",
+        "currency",
+        "window_start",
+        "window_end",
+        "decision_time"
+      ],
+      "properties": {
+        "cluster": {
+          "type": "string",
+          "minLength": 1
+        },
+        "region": {
+          "type": "string",
+          "minLength": 1
+        },
+        "hardware_family": {
+          "enum": [
+            "nvidia_h200_nvl",
+            "tpu_v6e_ici",
+            "trainium3_neuron",
+            "amd_mi355x_roce"
+          ]
+        },
+        "workload_class": {
+          "type": "string",
+          "minLength": 1
+        },
+        "gpus_per_node": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "currency": {
+          "type": "string",
+          "minLength": 1
+        },
+        "window_start": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "window_end": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "decision_time": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "fabrics": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "scale_out",
+          "gbps_per_gpu",
+          "as_of",
+          "source"
+        ],
+        "properties": {
+          "scale_out": {
+            "type": "string",
+            "minLength": 1
+          },
+          "gbps_per_gpu": {
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "as_of": {
+            "type": "string",
+            "minLength": 1
+          },
+          "source": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "intake": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "source"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            "complete",
+            "partial",
+            "unknown"
+          ]
+        },
+        "source": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "prior_period": {
+      "anyOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "requested_gpu_hours",
+            "intake"
+          ],
+          "properties": {
+            "requested_gpu_hours": {
+              "type": [
+                "number",
+                "string"
+              ]
+            },
+            "intake": {
+              "enum": [
+                "complete",
+                "partial",
+                "unknown"
+              ]
+            }
+          }
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "events": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "event_id",
+              "type",
+              "revision",
+              "event_time",
+              "known_time",
+              "source",
+              "commitment_line_id",
+              "rate_per_gpu_hour",
+              "billing_starts",
+              "early_release_allowed"
+            ],
+            "properties": {
+              "event_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "type": {
+                "const": "commitment"
+              },
+              "revision": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "event_time": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "known_time": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "source": {
+                "type": "string",
+                "minLength": 1
+              },
+              "commitment_line_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "rate_per_gpu_hour": {
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "billing_starts": {
+                "enum": [
+                  "acceptance",
+                  "promised_date"
+                ]
+              },
+              "early_release_allowed": {
+                "type": "boolean"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "event_id",
+              "type",
+              "revision",
+              "event_time",
+              "known_time",
+              "source",
+              "node_id",
+              "commitment_line_id",
+              "fabric",
+              "gpus",
+              "promised_at",
+              "delivered_at",
+              "accepted_at"
+            ],
+            "properties": {
+              "event_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "type": {
+                "const": "node_delivery"
+              },
+              "revision": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "event_time": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "known_time": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "source": {
+                "type": "string",
+                "minLength": 1
+              },
+              "node_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "commitment_line_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "fabric": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "gpus": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "promised_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "delivered_at": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "accepted_at": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "expected_at": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "reserved_for_recovery": {
+                "type": "boolean"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "event_id",
+              "type",
+              "revision",
+              "event_time",
+              "known_time",
+              "source",
+              "node_id",
+              "constraint",
+              "planned_at",
+              "ready_at"
+            ],
+            "properties": {
+              "event_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "type": {
+                "const": "readiness"
+              },
+              "revision": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "event_time": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "known_time": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "source": {
+                "type": "string",
+                "minLength": 1
+              },
+              "node_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "constraint": {
+                "enum": [
+                  "rack_space",
+                  "power",
+                  "cooling",
+                  "network_path",
+                  "storage"
+                ]
+              },
+              "planned_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "ready_at": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "event_id",
+              "type",
+              "revision",
+              "event_time",
+              "known_time",
+              "source",
+              "commitment_line_id",
+              "round",
+              "accepted"
+            ],
+            "properties": {
+              "event_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "type": {
+                "const": "plan_review"
+              },
+              "revision": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "event_time": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "known_time": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "source": {
+                "type": "string",
+                "minLength": 1
+              },
+              "commitment_line_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "round": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "accepted": {
+                "type": "boolean"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "event_id",
+              "type",
+              "revision",
+              "event_time",
+              "known_time",
+              "source",
+              "request_id",
+              "gpus",
+              "duration_hours",
+              "ready_at",
+              "deadline",
+              "min_fabric_gbps_per_gpu"
+            ],
+            "properties": {
+              "event_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "type": {
+                "const": "request"
+              },
+              "revision": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "event_time": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "known_time": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "source": {
+                "type": "string",
+                "minLength": 1
+              },
+              "request_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "gpus": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "duration_hours": {
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "ready_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "deadline": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "min_fabric_gbps_per_gpu": {
+                "type": [
+                  "number",
+                  "string"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "event_id",
+              "type",
+              "revision",
+              "event_time",
+              "known_time",
+              "source",
+              "attempt_id",
+              "request_id",
+              "node_ids",
+              "started_at",
+              "ended_at",
+              "outcome"
+            ],
+            "properties": {
+              "event_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "type": {
+                "const": "attempt"
+              },
+              "revision": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "event_time": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "known_time": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "source": {
+                "type": "string",
+                "minLength": 1
+              },
+              "attempt_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "request_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "node_ids": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "minItems": 1,
+                "uniqueItems": true
+              },
+              "started_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "ended_at": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "outcome": {
+                "enum": [
+                  "completed",
+                  "failed",
+                  "running"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "event_id",
+              "type",
+              "revision",
+              "event_time",
+              "known_time",
+              "source",
+              "adjustment_id",
+              "commitment_line_id",
+              "amount",
+              "currency",
+              "reason"
+            ],
+            "properties": {
+              "event_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "type": {
+                "const": "invoice_adjustment"
+              },
+              "revision": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "event_time": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "known_time": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "source": {
+                "type": "string",
+                "minLength": 1
+              },
+              "adjustment_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "commitment_line_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "amount": {
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "currency": {
+                "type": "string",
+                "minLength": 1
+              },
+              "reason": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "event_id",
+              "type",
+              "revision",
+              "event_time",
+              "known_time",
+              "source",
+              "action_id",
+              "kind",
+              "incremental_cost",
+              "lead_time_hours",
+              "assumptions"
+            ],
+            "properties": {
+              "event_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "type": {
+                "const": "action_option"
+              },
+              "revision": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "event_time": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "known_time": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "source": {
+                "type": "string",
+                "minLength": 1
+              },
+              "action_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "kind": {
+                "enum": [
+                  "deliver_late_node",
+                  "move_node_to_fabric",
+                  "add_capacity",
+                  "release_recovery_reserve"
+                ]
+              },
+              "node_ids": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "minItems": 1,
+                "uniqueItems": true
+              },
+              "fabric": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "node_count": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "incremental_cost": {
+                "anyOf": [
+                  {
+                    "type": [
+                      "number",
+                      "string"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "lead_time_hours": {
+                "anyOf": [
+                  {
+                    "type": [
+                      "number",
+                      "string"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "assumptions": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        ]
+      }
+    }
+  }
+}

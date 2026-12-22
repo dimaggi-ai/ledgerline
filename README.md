@@ -49,6 +49,27 @@ PYTHONPATH=src python3 -m ledgerline.cli export-web-data --out web/data/ledgerli
 open web/index.html
 ```
 
+## Capacity shortfall report
+
+This report explains why jobs waited in one cluster, and whether any action on offer is worth its cost. It reads a file of exported events. It changes nothing.
+
+```bash
+PYTHONPATH=src python3 -m ledgerline.shortfall report examples/shortfall/two-jobs.json --json report.json
+```
+
+The command prints a memo and writes the full report as JSON. The example has two 16-GPU jobs, one late node, and one node on a different fabric. The report says to wait: the second job still meets its deadline, and every repair costs money. In `tight-deadline.json` the deadline is closer, and the job needs both repairs.
+
+The expected results are [two-jobs.memo.md](examples/shortfall/two-jobs.memo.md) and [tight-deadline.memo.md](examples/shortfall/tight-deadline.memo.md). The formats are defined in `shortfall_input_v1.schema.json` and `shortfall_report_v1.schema.json`, in `src/ledgerline/schemas/`.
+
+- Records that became known after the decision time are listed but not used.
+- Records that conflict are set aside. The report then asks for a correction and recommends nothing.
+- If the submission log is incomplete, the report does not treat idle GPUs as low demand.
+- A job on more than one node needs a fabric with a dated bandwidth figure that meets the job's minimum.
+- Replays place whole nodes in arrival order, without preemption. They are modeled. If a replay does not match the recorded work, the report says the cause is not established.
+- The report covers one cluster, one hardware family and one workload class. It does not estimate savings.
+
+To check a prediction later, run `python3 -m ledgerline.shortfall score report.json later-events.json`. It shows the error for the recommended plan and for waiting.
+
 ## Repository Layout
 
 - `src/ledgerline/` — Modular Python/NumPy/SQL core engine + JSON Schemas (`schemas/`) + ANSI SQL analytical views (`sql/views.sql`)
