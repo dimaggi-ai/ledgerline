@@ -1,0 +1,98 @@
+{
+ "attempts_without_end": 6695,
+ "gpus_per_hour": {
+  "online": 2286.4,
+  "with_recorded_job": 1725.8,
+  "without_recorded_job": 560.6,
+  "without_job_and_idle": 261.9
+ },
+ "share_of_unrecorded_gpus_in_use_by_clock_shift": {
+  "-3": 0.4007,
+  "-2": 0.3846,
+  "-1": 0.3643,
+  "0": 0.3253,
+  "1": 0.3614,
+  "2": 0.383,
+  "3": 0.3993
+ },
+ "waiting_split": {
+  "no_recorded_job": {
+   "all": {
+    "waiting_gpu_hours": 265482,
+    "enough_close_together": 0.815,
+    "enough_but_spread_out": 0.033,
+    "not_enough": 0.153
+   },
+   "1": {
+    "waiting_gpu_hours": 117344,
+    "enough_close_together": 0.745,
+    "enough_but_spread_out": 0.0,
+    "not_enough": 0.255
+   },
+   "2-8": {
+    "waiting_gpu_hours": 120170,
+    "enough_close_together": 0.883,
+    "enough_but_spread_out": 0.054,
+    "not_enough": 0.062
+   },
+   "9+": {
+    "waiting_gpu_hours": 27968,
+    "enough_close_together": 0.812,
+    "enough_but_spread_out": 0.078,
+    "not_enough": 0.11
+   }
+  },
+  "and_idle_now": {
+   "all": {
+    "waiting_gpu_hours": 265482,
+    "enough_close_together": 0.602,
+    "enough_but_spread_out": 0.159,
+    "not_enough": 0.239
+   },
+   "1": {
+    "waiting_gpu_hours": 117344,
+    "enough_close_together": 0.621,
+    "enough_but_spread_out": 0.0,
+    "not_enough": 0.379
+   },
+   "2-8": {
+    "waiting_gpu_hours": 120170,
+    "enough_close_together": 0.635,
+    "enough_but_spread_out": 0.259,
+    "not_enough": 0.106
+   },
+   "9+": {
+    "waiting_gpu_hours": 27968,
+    "enough_close_together": 0.383,
+    "enough_but_spread_out": 0.397,
+    "not_enough": 0.22
+   }
+  },
+  "and_idle_within_3_hours": {
+   "all": {
+    "waiting_gpu_hours": 265482,
+    "enough_close_together": 0.459,
+    "enough_but_spread_out": 0.204,
+    "not_enough": 0.338
+   },
+   "1": {
+    "waiting_gpu_hours": 117344,
+    "enough_close_together": 0.519,
+    "enough_but_spread_out": 0.0,
+    "not_enough": 0.481
+   },
+   "2-8": {
+    "waiting_gpu_hours": 120170,
+    "enough_close_together": 0.475,
+    "enough_but_spread_out": 0.347,
+    "not_enough": 0.178
+   },
+   "9+": {
+    "waiting_gpu_hours": 27968,
+    "enough_close_together": 0.136,
+    "enough_but_spread_out": 0.442,
+    "not_enough": 0.422
+   }
+  }
+ }
+}
