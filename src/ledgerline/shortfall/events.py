@@ -5,9 +5,8 @@ Records are linked only by the identifiers they carry. Nothing is matched by tim
 
 from __future__ import annotations
 
-import json
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
 from typing import Any, Mapping
 
@@ -35,6 +34,7 @@ EVENTS: dict[str, dict[str, tuple[str, bool]]] = {
     "node_delivery": {
         "node_id": ("text", True),
         "commitment_line_id": ("text", True),
+        "site": ("text", True),
         "fabric": ("text?", True),
         "gpus": ("count", True),
         "promised_at": ("time", True),
@@ -61,6 +61,8 @@ EVENTS: dict[str, dict[str, tuple[str, bool]]] = {
         "ready_at": ("time", True),
         "deadline": ("time?", True),
         "min_fabric_gbps_per_gpu": ("amount", True),
+        "needs_one_fabric": ("flag", False),
+        "withdrawn_at": ("time?", False),
     },
     "attempt": {
         "attempt_id": ("text", True),
@@ -87,6 +89,11 @@ EVENTS: dict[str, dict[str, tuple[str, bool]]] = {
         "lead_time_hours": ("hours0?", True),
         "assumptions": ("text", True),
     },
+}
+# What an absent optional field means, so that leaving it out and writing it out are the same fact.
+DEFAULTS = {
+    "node_delivery": {"expected_at": None, "reserved_for_recovery": False},
+    "request": {"needs_one_fabric": True, "withdrawn_at": None},
 }
 ENTITY = {
     "commitment": ("commitment_line_id",),
@@ -116,12 +123,15 @@ SCOPE = {
     "decision_time": ("time", True),
 }
 FABRIC = {
+    "site": ("text", True),
     "scale_out": ("text", True),
     "gbps_per_gpu": ("amount", True),
-    "as_of": ("text", True),
+    "as_of": ("date", True),
     "source": ("text", True),
 }
 INTAKE = {"status": ("intake", True), "source": ("text", True)}
+PRIOR = {"requested_gpu_hours": ("amount", True), "hours": ("hours", True), "intake": ("intake", True)}
+MAX_HOURS = 24 * 366 * 10
 CHOICES["intake"] = ("complete", "partial", "unknown")
 CHOICES["family"] = FAMILY_NAMES
 
@@ -141,6 +151,8 @@ class Evidence:
     quarantined: list[dict[str, str]] = field(default_factory=list)
     superseded: list[str] = field(default_factory=list)
     known_later: list[str] = field(default_factory=list)
+    first_problem: dict[str, str] | None = None
+    set_aside_types: set[str] = field(default_factory=set)
 
     def all(self, kind: str) -> list[dict[str, Any]]:
         return [self.records[kind][k] for k in sorted(self.records[kind], key=str)]
@@ -152,6 +164,8 @@ def _time(value: Any) -> datetime:
     parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
     if parsed.tzinfo is None:
         raise ValueError("needs a UTC offset")
+    if not 1970 <= parsed.year <= 2200:
+        raise ValueError("must be between the years 1970 and 2200")
     return parsed.astimezone(timezone.utc)
 
 
@@ -164,6 +178,8 @@ def _number(value: Any) -> Decimal:
         raise ValueError("must be a number") from None
     if not number.is_finite():
         raise ValueError("must be finite")
+    if abs(number) >= Decimal(10) ** 12:
+        raise ValueError("is too large")
     return number
 
 
@@ -174,6 +190,11 @@ def _parse(kind: str, value: Any) -> Any:
         kind = kind[:-1]
     if kind == "time":
         return _time(value)
+    if kind == "date":
+        if not isinstance(value, str) or len(value) != 10:
+            raise ValueError("must be a date such as 2026-12-10")
+        date.fromisoformat(value)
+        return value
     if kind == "text":
         if not isinstance(value, str) or not value.strip():
             raise ValueError("must be non-empty text")
@@ -183,20 +204,22 @@ def _parse(kind: str, value: Any) -> Any:
             raise ValueError("must be true or false")
         return value
     if kind == "count":
-        if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or value != value or not 1 <= value < 10**9 or value != int(value):
             raise ValueError("must be a whole number of at least 1")
-        return value
+        return int(value)
     if kind == "ids":
         if not isinstance(value, list) or not value or len(set(map(str, value))) != len(value):
             raise ValueError("must be a list of distinct identifiers")
         return tuple(_parse("text", v) for v in value)
     if kind in CHOICES:
-        if value not in CHOICES[kind]:
+        if not isinstance(value, str) or value not in CHOICES[kind]:
             raise ValueError(f"must be one of {', '.join(CHOICES[kind])}")
         return value
     number = _number(value)
     if kind == "hours" and number <= 0:
         raise ValueError("must be above zero")
+    if kind in ("hours", "hours0") and number > MAX_HOURS:
+        raise ValueError("is longer than ten years")
     if kind in ("money", "amount", "hours0") and number < 0:
         raise ValueError("cannot be negative")
     return number
@@ -223,9 +246,9 @@ def _parse_fields(table: Mapping[str, tuple[str, bool]], raw: Any, where: str) -
 
 def _parse_event(raw: Any) -> dict[str, Any]:
     kind = raw.get("type") if isinstance(raw, Mapping) else None
-    if kind not in EVENTS:
+    if not isinstance(kind, str) or kind not in EVENTS:
         raise InputError(f"type must be one of {', '.join(EVENTS)}")
-    event = _parse_fields({**COMMON, **EVENTS[kind]}, raw, kind)
+    event = {**DEFAULTS.get(kind, {}), **_parse_fields({**COMMON, **EVENTS[kind]}, raw, kind)}
     if kind == "attempt" and (event["ended_at"] is None) != (event["outcome"] == "running"):
         raise InputError("attempt needs ended_at unless its outcome is running")
     if kind == "attempt" and event["ended_at"] is not None and event["ended_at"] <= event["started_at"]:
@@ -233,7 +256,7 @@ def _parse_event(raw: Any) -> dict[str, Any]:
     if kind == "node_delivery" and event["accepted_at"] is not None and event["delivered_at"] is None:
         raise InputError("node accepted without a delivery time")
     # A record cannot report something that had not happened when it became available.
-    for name in ("event_time", "delivered_at", "accepted_at", "ready_at", "started_at", "ended_at"):
+    for name in ("event_time", "delivered_at", "accepted_at", "ready_at", "started_at", "ended_at", "withdrawn_at"):
         if kind == "request" and name == "ready_at":
             continue
         if event.get(name) is not None and event[name] > event["known_time"]:
@@ -262,11 +285,18 @@ def load_evidence(document: Mapping[str, Any]) -> Evidence:
         raise InputError("scope.window_end must be after window_start")
     if scope["decision_time"] < scope["window_end"]:
         raise InputError("scope.decision_time cannot be before window_end")
-    fabrics = {str(k): _parse_fields(FABRIC, v, f"fabrics.{k}") for k, v in dict(document.get("fabrics") or {}).items()}
+    raw_fabrics = document.get("fabrics", {})
+    if not isinstance(raw_fabrics, Mapping):
+        raise InputError("fabrics must be an object")
+    fabrics = {str(k): _parse_fields(FABRIC, v, f"fabrics.{k}") for k, v in raw_fabrics.items()}
+    for name, fabric in fabrics.items():
+        # A date has no time zone, so allow the one that is furthest ahead.
+        if date.fromisoformat(fabric["as_of"]) > (scope["decision_time"] + timedelta(hours=14)).date():
+            raise InputError(f"fabrics.{name}.as_of is later than the decision")
     intake = _parse_fields(INTAKE, document.get("intake"), "intake")
     prior = document.get("prior_period")
     if prior is not None:
-        prior = _parse_fields({"requested_gpu_hours": ("amount", True), "intake": ("intake", True)}, prior, "prior_period")
+        prior = _parse_fields(PRIOR, prior, "prior_period")
     raw_events = document.get("events")
     if not isinstance(raw_events, list):
         raise InputError("events must be a list")
@@ -274,32 +304,36 @@ def load_evidence(document: Mapping[str, Any]) -> Evidence:
     evidence = Evidence(scope, fabrics, intake, prior, evidence_class, {k: {} for k in EVENTS})
 
     def reject(raw: Any, reason: str) -> None:
-        name = raw.get("event_id") if isinstance(raw, Mapping) else None
-        evidence.quarantined.append({"event_id": str(name or "unnamed"), "reason": reason})
+        raw = raw if isinstance(raw, Mapping) else {}
+        _set_aside(evidence, str(raw.get("event_id") or "unnamed"), str(raw.get("type")), reason)
 
-    groups: dict[tuple, list[tuple[dict, Any]]] = {}
-    ids: dict[str, tuple] = {}
+    parsed: list[tuple[dict, Any, tuple]] = []
+    owners: dict[str, set] = {}
     for raw in raw_events:
+        if _known_after(raw, scope["decision_time"]):
+            evidence.known_later.append(str(raw.get("event_id") or "unnamed"))
+            continue
         try:
             event = _parse_event(raw)
         except InputError as error:
             reject(raw, str(error))
             continue
-        if event["known_time"] > scope["decision_time"]:
-            evidence.known_later.append(event["event_id"])
-            continue
         key = (event["type"], *(event[f] for f in ENTITY[event["type"]]))
-        if ids.setdefault(event["event_id"], (key, event["revision"])) != (key, event["revision"]):
-            reject(raw, "event_id already used for a different record")
-            continue
-        groups.setdefault(key, []).append((event, raw))
+        parsed.append((event, raw, key))
+        owners.setdefault(event["event_id"], set()).add((key, event["revision"]))
+
+    groups: dict[tuple, list[tuple[dict, Any]]] = {}
+    for event, raw, key in parsed:
+        if len(owners[event["event_id"]]) > 1:
+            reject(raw, "event_id is used for more than one record")
+        else:
+            groups.setdefault(key, []).append((event, raw))
 
     for key, members in groups.items():
         top = max(e["revision"] for e, _ in members)
         latest = [(e, r) for e, r in members if e["revision"] == top]
-        facts = {json.dumps({k: v for k, v in r.items() if k not in ("event_id", "known_time", "source")},
-                            sort_keys=True) for _, r in latest}
-        if len(facts) > 1:
+        facts = [{k: v for k, v in e.items() if k not in ("event_id", "known_time", "source")} for e, _ in latest]
+        if any(f != facts[0] for f in facts):
             for _, raw in latest:
                 reject(raw, f"conflicting values at revision {top}")
             continue
@@ -307,9 +341,24 @@ def load_evidence(document: Mapping[str, Any]) -> Evidence:
         # The same fact from two sources counts once, from when it was first known.
         evidence.records[key[0]][key[1:]] = min((e for e, _ in latest), key=lambda e: (e["known_time"], e["event_id"]))
 
+    # A bad record can break the links of good ones, so the bad record is the one to correct first.
+    evidence.first_problem = min(evidence.quarantined, key=lambda q: (q["event_id"], q["reason"]), default=None)
     _check_links(evidence)
     evidence.quarantined.sort(key=lambda q: (q["event_id"], q["reason"]))
     return evidence
+
+
+def _known_after(raw: Any, decision: datetime) -> bool:
+    """A record nobody had at the decision is left out before anything else in it is read."""
+    try:
+        return _time(raw["known_time"]) > decision
+    except (TypeError, KeyError, ValueError):
+        return False
+
+
+def _set_aside(evidence: Evidence, event_id: str, kind: str, reason: str) -> None:
+    evidence.quarantined.append({"event_id": event_id, "reason": reason})
+    evidence.set_aside_types.add(kind if kind in EVENTS else "unknown")
 
 
 def _check_links(evidence: Evidence) -> None:
@@ -321,7 +370,8 @@ def _check_links(evidence: Evidence) -> None:
             reason = test(event)
             if reason:
                 del r[kind][key]
-                evidence.quarantined.append({"event_id": event["event_id"], "reason": reason})
+                _set_aside(evidence, event["event_id"], kind, reason)
+                evidence.first_problem = evidence.first_problem or evidence.quarantined[-1]
 
     def line(event):
         return None if (event["commitment_line_id"],) in r["commitment"] else "commitment line not found"
@@ -330,13 +380,24 @@ def _check_links(evidence: Evidence) -> None:
         missing = [n for n in event.get("node_ids") or () if (n,) not in r["node_delivery"]]
         return f"node not found: {', '.join(missing)}" if missing else None
 
-    drop("node_delivery", lambda e: line(e) or (None if e["gpus"] == size else f"node must have {size} GPUs"))
+    def place(event):
+        fabric = evidence.fabrics.get(event["fabric"])
+        if fabric and fabric["site"] != event["site"]:
+            return f"node is at {event['site']}, but fabric {event['fabric']} is at {fabric['site']}"
+        return None if event["gpus"] == size else f"node must have {size} GPUs"
+
+    def move(event):
+        fabric = evidence.fabrics.get(event.get("fabric"))
+        away = [n for n in event.get("node_ids") or () if fabric and r["node_delivery"][(n,)]["site"] != fabric["site"]]
+        return f"{away[0]} is not at the site of fabric {event['fabric']}" if away else None
+
+    drop("node_delivery", lambda e: line(e) or place(e))
     drop("plan_review", line)
     drop("invoice_adjustment", lambda e: line(e) or (
         None if e["currency"] == evidence.scope["currency"] else "currency differs from the scope"))
     drop("readiness", lambda e: None if (e["node_id"],) in r["node_delivery"] else "node not found")
     drop("attempt", lambda e: nodes(e) or _attempt_problem(e, r, size))
-    drop("action_option", nodes)
+    drop("action_option", lambda e: nodes(e) or move(e))
     busy: dict[str, list[dict]] = {}
     for e in r["attempt"].values():
         for n in e["node_ids"]:
@@ -371,19 +432,23 @@ def input_json_schema() -> dict[str, Any]:
         optional = kind.endswith("?")
         kind = kind.rstrip("?")
         if kind == "time":
-            out: dict[str, Any] = {"type": "string", "format": "date-time"}
+            out: dict[str, Any] = {"type": "string", "format": "date-time", "pattern": "(Z|[+-][0-9]{2}:[0-9]{2})$"}
+        elif kind == "date":
+            out = {"type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"}
         elif kind == "text":
-            out = {"type": "string", "minLength": 1}
+            out = {"type": "string", "pattern": "\\S"}
         elif kind == "flag":
             out = {"type": "boolean"}
         elif kind == "count":
             out = {"type": "integer", "minimum": 1}
         elif kind == "ids":
-            out = {"type": "array", "items": {"type": "string", "minLength": 1}, "minItems": 1, "uniqueItems": True}
+            out = {"type": "array", "items": {"type": "string", "pattern": "\\S"}, "minItems": 1, "uniqueItems": True}
         elif kind in CHOICES:
             out = {"enum": list(CHOICES[kind])}
         else:
-            out = {"type": ["number", "string"]}
+            low = {} if kind == "signed_money" else {"exclusiveMinimum": 0} if kind == "hours" else {"minimum": 0}
+            sign = "-?" if kind == "signed_money" else ""
+            out = {"anyOf": [{"type": "number", **low}, {"type": "string", "pattern": f"^{sign}[0-9]+(\\.[0-9]+)?$"}]}
         if optional:
             out = {"anyOf": [out, {"type": "null"}]}
         return out
@@ -406,7 +471,7 @@ def input_json_schema() -> dict[str, Any]:
             "scope": obj(SCOPE),
             "fabrics": {"type": "object", "additionalProperties": obj(FABRIC)},
             "intake": obj(INTAKE),
-            "prior_period": {"anyOf": [obj({"requested_gpu_hours": ("amount", True), "intake": ("intake", True)}),
+            "prior_period": {"anyOf": [obj(PRIOR),
                                        {"type": "null"}]},
             "events": {"type": "array", "items": {"oneOf": [
                 obj({**COMMON, **table}, type={"const": name}) for name, table in EVENTS.items()]}},

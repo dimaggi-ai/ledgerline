@@ -31,16 +31,22 @@ def main(argv: list[str] | None = None) -> int:
     check.add_argument("report")
     check.add_argument("later_events")
     kueue = commands.add_parser("kueue", help="turn exported Kueue workloads into request and attempt events")
-    kueue.add_argument("workloads", help="output of: kubectl get workloads -o json")
+    kueue.add_argument("workloads", help="output of: kubectl get workloads -A -o json")
     kueue.add_argument("--exported-at", required=True, help="time of the export, with a UTC offset")
     kueue.add_argument("--min-gbps", type=float, required=True, help="bandwidth each GPU needs in jobs that require one fabric")
+    kueue.add_argument("--fabric-level", action="append", default=[], metavar="LABEL",
+                       help="node label of a topology level that lies inside one fabric (repeat for more)")
+    kueue.add_argument("--wider-level", action="append", default=[], metavar="LABEL",
+                       help="node label of a topology level that can span fabrics, such as a zone (repeat for more)")
+    kueue.add_argument("--assume-hours", type=float, metavar="HOURS", help="length of jobs that set no maximum execution time")
     commands.add_parser("schema", help="print the input JSON Schema")
     args = parser.parse_args(argv)
     try:
         if args.command == "schema":
             sys.stdout.write(_dump(input_json_schema()))
         elif args.command == "kueue":
-            sys.stdout.write(_dump(events_from_workloads(_read(args.workloads), args.exported_at, args.min_gbps)))
+            sys.stdout.write(_dump(events_from_workloads(
+                _read(args.workloads), args.exported_at, args.min_gbps, args.fabric_level, args.wider_level, args.assume_hours)))
         elif args.command == "score":
             sys.stdout.write(_dump(score(_read(args.report), _read(args.later_events))))
         else:
@@ -51,7 +57,7 @@ def main(argv: list[str] | None = None) -> int:
                 Path(args.memo).write_text(render_memo(report), encoding="utf-8")
             else:
                 sys.stdout.write(render_memo(report))
-    except (InputError, OSError, json.JSONDecodeError) as error:
+    except (InputError, OSError, UnicodeDecodeError, json.JSONDecodeError, RecursionError) as error:
         sys.stderr.write(_dump({"error": "input_refused", "reason": str(error)}))
         return 2
     return 0

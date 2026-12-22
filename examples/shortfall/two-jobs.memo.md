@@ -21,7 +21,7 @@ This changes if:
 
 ## What happened
 
-Waiting work would have fitted with the late nodes arriving on time and all nodes on one fabric.
+Waiting work would have fitted with the late nodes arriving on time and all nodes at a site on one fabric.
 
 | GPU-hours in the window | |
 |---|---|
@@ -41,8 +41,8 @@ Replays place whole nodes in arrival order. They are modeled, not measured.
 |---|---|---|---|---|---|
 | as delivered | 24 | 1 | 8 | 16 | 72.00 |
 | every promised node usable on its promised date | 32 | 1 | 16 | 16 | 96.00 |
-| every node on one qualifying fabric | 24 | 1 | 8 | 16 | 72.00 |
-| every promised node usable on its promised date + every node on one qualifying fabric | 32 | 2 | 0 | 0 | 96.00 |
+| every node at a site on one qualifying fabric | 24 | 1 | 8 | 16 | 72.00 |
+| every promised node usable on its promised date + every node at a site on one qualifying fabric | 32 | 2 | 0 | 0 | 96.00 |
 
 ## Records
 

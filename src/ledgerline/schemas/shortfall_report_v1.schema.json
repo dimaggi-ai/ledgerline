@@ -14,13 +14,14 @@
     "decision": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["status", "recommended", "if_nothing_changes", "ruled_out", "options_missing_cost_or_lead_time", "would_change_if", "smallest_next_check", "prediction", "prediction_if_waiting"],
+      "required": ["status", "recommended", "if_nothing_changes", "ruled_out", "options_missing_cost_or_lead_time", "every_combination_tried", "would_change_if", "smallest_next_check", "prediction", "prediction_if_waiting"],
       "properties": {
         "status": {"enum": ["act", "wait", "no_action_needed", "no_known_work_waiting", "need_signal", "no_option_meets_deadlines"]},
         "recommended": {"anyOf": [{"$ref": "#/$defs/plan"}, {"type": "null"}]},
         "if_nothing_changes": {"$ref": "#/$defs/plan"},
         "ruled_out": {"type": "array", "items": {"$ref": "#/$defs/plan"}},
         "options_missing_cost_or_lead_time": {"type": "array", "items": {"type": "string"}},
+        "every_combination_tried": {"type": "boolean"},
         "would_change_if": {"type": "array", "items": {"type": "string"}},
         "smallest_next_check": {"type": ["string", "null"]},
         "prediction": {"$ref": "#/$defs/finish_times"},
@@ -40,7 +41,7 @@
     "window": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["accepted_gpu_hours", "held_gpu_hours", "held_but_not_requested_gpu_hours", "useful_gpu_hours", "jobs_completed", "idle_while_work_waited_gpu_hours", "idle_with_no_known_work_gpu_hours", "idle_recovery_reserve_gpu_hours", "unmet_gpu_hours", "unmet_basis", "demand_change"],
+      "required": ["accepted_gpu_hours", "held_gpu_hours", "held_but_not_requested_gpu_hours", "useful_gpu_hours", "jobs_completed", "idle_while_work_waited_gpu_hours", "idle_with_no_known_work_gpu_hours", "idle_recovery_reserve_gpu_hours", "submitted_gpu_hours", "multi_node_jobs_not_needing_one_fabric", "unmet_gpu_hours", "unmet_basis", "demand_change"],
       "properties": {
         "accepted_gpu_hours": {"type": "number"},
         "held_gpu_hours": {"type": "number"},
@@ -50,6 +51,8 @@
         "idle_while_work_waited_gpu_hours": {"type": "number"},
         "idle_with_no_known_work_gpu_hours": {"type": "number"},
         "idle_recovery_reserve_gpu_hours": {"type": "number"},
+        "submitted_gpu_hours": {"type": "number"},
+        "multi_node_jobs_not_needing_one_fabric": {"type": "array", "items": {"type": "string"}},
         "unmet_gpu_hours": {"type": ["number", "null"]},
         "unmet_basis": {"enum": ["exact", "at_least", "unknown"]},
         "demand_change": {"enum": ["fell", "rose", "unchanged", "cannot_tell", "no_earlier_period"]}
@@ -101,13 +104,14 @@
     "plan": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["action_ids", "incremental_cost", "first_waiting_job_finishes", "misses_deadline", "spare_hours_before_first_miss", "assumptions", "constraint_addressed"],
+      "required": ["action_ids", "incremental_cost", "first_waiting_job_finishes", "misses_deadline", "spare_hours_before_first_miss", "relies_on_expected_delivery", "assumptions", "constraint_addressed"],
       "properties": {
         "action_ids": {"type": "array", "items": {"type": "string"}},
         "incremental_cost": {"$ref": "#/$defs/money"},
         "first_waiting_job_finishes": {"type": ["string", "null"]},
         "misses_deadline": {"type": "array", "items": {"type": "string"}},
         "spare_hours_before_first_miss": {"type": ["number", "null"]},
+        "relies_on_expected_delivery": {"type": "object", "additionalProperties": {"type": "string"}},
         "assumptions": {"type": "array", "items": {"type": "string"}},
         "constraint_addressed": {"type": "array", "items": {"type": "string"}},
         "ruled_out_because": {"type": "string"}

@@ -38,11 +38,11 @@
       "properties": {
         "cluster": {
           "type": "string",
-          "minLength": 1
+          "pattern": "\\S"
         },
         "region": {
           "type": "string",
-          "minLength": 1
+          "pattern": "\\S"
         },
         "hardware_family": {
           "enum": [
@@ -54,7 +54,7 @@
         },
         "workload_class": {
           "type": "string",
-          "minLength": 1
+          "pattern": "\\S"
         },
         "gpus_per_node": {
           "type": "integer",
@@ -62,19 +62,22 @@
         },
         "currency": {
           "type": "string",
-          "minLength": 1
+          "pattern": "\\S"
         },
         "window_start": {
           "type": "string",
-          "format": "date-time"
+          "format": "date-time",
+          "pattern": "(Z|[+-][0-9]{2}:[0-9]{2})$"
         },
         "window_end": {
           "type": "string",
-          "format": "date-time"
+          "format": "date-time",
+          "pattern": "(Z|[+-][0-9]{2}:[0-9]{2})$"
         },
         "decision_time": {
           "type": "string",
-          "format": "date-time"
+          "format": "date-time",
+          "pattern": "(Z|[+-][0-9]{2}:[0-9]{2})$"
         }
       }
     },
@@ -84,29 +87,40 @@
         "type": "object",
         "additionalProperties": false,
         "required": [
+          "site",
           "scale_out",
           "gbps_per_gpu",
           "as_of",
           "source"
         ],
         "properties": {
+          "site": {
+            "type": "string",
+            "pattern": "\\S"
+          },
           "scale_out": {
             "type": "string",
-            "minLength": 1
+            "pattern": "\\S"
           },
           "gbps_per_gpu": {
-            "type": [
-              "number",
-              "string"
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0
+              },
+              {
+                "type": "string",
+                "pattern": "^[0-9]+(\\.[0-9]+)?$"
+              }
             ]
           },
           "as_of": {
             "type": "string",
-            "minLength": 1
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
           },
           "source": {
             "type": "string",
-            "minLength": 1
+            "pattern": "\\S"
           }
         }
       }
@@ -128,7 +142,7 @@
         },
         "source": {
           "type": "string",
-          "minLength": 1
+          "pattern": "\\S"
         }
       }
     },
@@ -139,13 +153,32 @@
           "additionalProperties": false,
           "required": [
             "requested_gpu_hours",
+            "hours",
             "intake"
           ],
           "properties": {
             "requested_gpu_hours": {
-              "type": [
-                "number",
-                "string"
+              "anyOf": [
+                {
+                  "type": "number",
+                  "minimum": 0
+                },
+                {
+                  "type": "string",
+                  "pattern": "^[0-9]+(\\.[0-9]+)?$"
+                }
+              ]
+            },
+            "hours": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                {
+                  "type": "string",
+                  "pattern": "^[0-9]+(\\.[0-9]+)?$"
+                }
               ]
             },
             "intake": {
@@ -184,7 +217,7 @@
             "properties": {
               "event_id": {
                 "type": "string",
-                "minLength": 1
+                "pattern": "\\S"
               },
               "type": {
                 "const": "commitment"
@@ -195,24 +228,32 @@
               },
               "event_time": {
                 "type": "string",
-                "format": "date-time"
+                "format": "date-time",
+                "pattern": "(Z|[+-][0-9]{2}:[0-9]{2})$"
               },
               "known_time": {
                 "type": "string",
-                "format": "date-time"
+                "format": "date-time",
+                "pattern": "(Z|[+-][0-9]{2}:[0-9]{2})$"
               },
               "source": {
                 "type": "string",
-                "minLength": 1
+                "pattern": "\\S"
               },
               "commitment_line_id": {
                 "type": "string",
-                "minLength": 1
+                "pattern": "\\S"
               },
               "rate_per_gpu_hour": {
-                "type": [
-                  "number",
-                  "string"
+                "anyOf": [
+                  {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  {
+                    "type": "string",
+                    "pattern": "^[0-9]+(\\.[0-9]+)?$"
+                  }
                 ]
               },
               "billing_starts": {
@@ -238,6 +279,7 @@
               "source",
               "node_id",
               "commitment_line_id",
+              "site",
               "fabric",
               "gpus",
               "promised_at",
@@ -247,7 +289,7 @@
             "properties": {
               "event_id": {
                 "type": "string",
-                "minLength": 1
+                "pattern": "\\S"
               },
               "type": {
                 "const": "node_delivery"
@@ -258,29 +300,35 @@
               },
               "event_time": {
                 "type": "string",
-                "format": "date-time"
+                "format": "date-time",
+                "pattern": "(Z|[+-][0-9]{2}:[0-9]{2})$"
               },
               "known_time": {
                 "type": "string",
-                "format": "date-time"
+                "format": "date-time",
+                "pattern": "(Z|[+-][0-9]{2}:[0-9]{2})$"
               },
               "source": {
                 "type": "string",
-                "minLength": 1
+                "pattern": "\\S"
               },
               "node_id": {
                 "type": "string",
-                "minLength": 1
+                "pattern": "\\S"
               },
               "commitment_line_id": {
                 "type": "string",
-                "minLength": 1
+                "pattern": "\\S"
+              },
+              "site": {
+                "type": "string",
+                "pattern": "\\S"
               },
               "fabric": {
                 "anyOf": [
                   {
                     "type": "string",
-                    "minLength": 1
+                    "pattern": "\\S"
                   },
                   {
                     "type": "null"
@@ -293,13 +341,15 @@
               },
               "promised_at": {
                 "type": "string",
-                "format": "date-time"
+                "format": "date-time",
+                "pattern": "(Z|[+-][0-9]{2}:[0-9]{2})$"
               },
               "delivered_at": {
                 "anyOf": [
                   {
                     "type": "string",
-                    "format": "date-time"
+                    "format": "date-time",
+                    "pattern": "(Z|[+-][0-9]{2}:[0-9]{2})$"
                   },
                   {
                     "type": "null"
@@ -310,7 +360,8 @@
                 "anyOf": [
                   {
                     "type": "string",
-                    "format": "date-time"
+                    "format": "date-time",
+                    "pattern": "(Z|[+-][0-9]{2}:[0-9]{2})$"
                   },
                   {
                     "type": "null"
@@ -321,7 +372,8 @@
                 "anyOf": [
                   {
                     "type": "string",
-                    "format": "date-time"
+                    "format": "date-time",
+                    "pattern": "(Z|[+-][0-9]{2}:[0-9]{2})$"
                   },
                   {
                     "type": "null"
@@ -351,7 +403,7 @@
             "properties": {
               "event_id": {
                 "type": "string",
-                "minLength": 1
+                "pattern": "\\S"
               },
               "type": {
                 "const": "readiness"
@@ -362,19 +414,21 @@
               },
               "event_time": {
                 "type": "string",
-                "format": "date-time"
+                "format": "date-time",
+                "pattern": "(Z|[+-][0-9]{2}:[0-9]{2})$"
               },
               "known_time": {
                 "type": "string",
-                "format": "date-time"
+                "format": "date-time",
+                "pattern": "(Z|[+-][0-9]{2}:[0-9]{2})$"
               },
               "source": {
                 "type": "string",
-                "minLength": 1
+                "pattern": "\\S"
               },
               "node_id": {
                 "type": "string",
-                "minLength": 1
+                "pattern": "\\S"
               },
               "constraint": {
                 "enum": [
@@ -387,13 +441,15 @@
               },
               "planned_at": {
                 "type": "string",
-                "format": "date-time"
+                "format": "date-time",
+                "pattern": "(Z|[+-][0-9]{2}:[0-9]{2})$"
               },
               "ready_at": {
                 "anyOf": [
                   {
                     "type": "string",
-                    "format": "date-time"
+                    "format": "date-time",
+                    "pattern": "(Z|[+-][0-9]{2}:[0-9]{2})$"
                   },
                   {
                     "type": "null"
@@ -419,7 +475,7 @@
             "properties": {
               "event_id": {
                 "type": "string",
-                "minLength": 1
+                "pattern": "\\S"
               },
               "type": {
                 "const": "plan_review"
@@ -430,19 +486,21 @@
               },
               "event_time": {
                 "type": "string",
-                "format": "date-time"
+                "format": "date-time",
+                "pattern": "(Z|[+-][0-9]{2}:[0-9]{2})$"
               },
               "known_time": {
                 "type": "string",
-                "format": "date-time"
+                "format": "date-time",
+                "pattern": "(Z|[+-][0-9]{2}:[0-9]{2})$"
               },
               "source": {
                 "type": "string",
-                "minLength": 1
+                "pattern": "\\S"
               },
               "commitment_line_id": {
                 "type": "string",
-                "minLength": 1
+                "pattern": "\\S"
               },
               "round": {
                 "type": "integer",
@@ -473,7 +531,7 @@
             "properties": {
               "event_id": {
                 "type": "string",
-                "minLength": 1
+                "pattern": "\\S"
               },
               "type": {
                 "const": "request"
@@ -484,39 +542,49 @@
               },
               "event_time": {
                 "type": "string",
-                "format": "date-time"
+                "format": "date-time",
+                "pattern": "(Z|[+-][0-9]{2}:[0-9]{2})$"
               },
               "known_time": {
                 "type": "string",
-                "format": "date-time"
+                "format": "date-time",
+                "pattern": "(Z|[+-][0-9]{2}:[0-9]{2})$"
               },
               "source": {
                 "type": "string",
-                "minLength": 1
+                "pattern": "\\S"
               },
               "request_id": {
                 "type": "string",
-                "minLength": 1
+                "pattern": "\\S"
               },
               "gpus": {
                 "type": "integer",
                 "minimum": 1
               },
               "duration_hours": {
-                "type": [
-                  "number",
-                  "string"
+                "anyOf": [
+                  {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  {
+                    "type": "string",
+                    "pattern": "^[0-9]+(\\.[0-9]+)?$"
+                  }
                 ]
               },
               "ready_at": {
                 "type": "string",
-                "format": "date-time"
+                "format": "date-time",
+                "pattern": "(Z|[+-][0-9]{2}:[0-9]{2})$"
               },
               "deadline": {
                 "anyOf": [
                   {
                     "type": "string",
-                    "format": "date-time"
+                    "format": "date-time",
+                    "pattern": "(Z|[+-][0-9]{2}:[0-9]{2})$"
                   },
                   {
                     "type": "null"
@@ -524,9 +592,30 @@
                 ]
               },
               "min_fabric_gbps_per_gpu": {
-                "type": [
-                  "number",
-                  "string"
+                "anyOf": [
+                  {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  {
+                    "type": "string",
+                    "pattern": "^[0-9]+(\\.[0-9]+)?$"
+                  }
+                ]
+              },
+              "needs_one_fabric": {
+                "type": "boolean"
+              },
+              "withdrawn_at": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time",
+                    "pattern": "(Z|[+-][0-9]{2}:[0-9]{2})$"
+                  },
+                  {
+                    "type": "null"
+                  }
                 ]
               }
             }
@@ -551,7 +640,7 @@
             "properties": {
               "event_id": {
                 "type": "string",
-                "minLength": 1
+                "pattern": "\\S"
               },
               "type": {
                 "const": "attempt"
@@ -562,42 +651,46 @@
               },
               "event_time": {
                 "type": "string",
-                "format": "date-time"
+                "format": "date-time",
+                "pattern": "(Z|[+-][0-9]{2}:[0-9]{2})$"
               },
               "known_time": {
                 "type": "string",
-                "format": "date-time"
+                "format": "date-time",
+                "pattern": "(Z|[+-][0-9]{2}:[0-9]{2})$"
               },
               "source": {
                 "type": "string",
-                "minLength": 1
+                "pattern": "\\S"
               },
               "attempt_id": {
                 "type": "string",
-                "minLength": 1
+                "pattern": "\\S"
               },
               "request_id": {
                 "type": "string",
-                "minLength": 1
+                "pattern": "\\S"
               },
               "node_ids": {
                 "type": "array",
                 "items": {
                   "type": "string",
-                  "minLength": 1
+                  "pattern": "\\S"
                 },
                 "minItems": 1,
                 "uniqueItems": true
               },
               "started_at": {
                 "type": "string",
-                "format": "date-time"
+                "format": "date-time",
+                "pattern": "(Z|[+-][0-9]{2}:[0-9]{2})$"
               },
               "ended_at": {
                 "anyOf": [
                   {
                     "type": "string",
-                    "format": "date-time"
+                    "format": "date-time",
+                    "pattern": "(Z|[+-][0-9]{2}:[0-9]{2})$"
                   },
                   {
                     "type": "null"
@@ -632,7 +725,7 @@
             "properties": {
               "event_id": {
                 "type": "string",
-                "minLength": 1
+                "pattern": "\\S"
               },
               "type": {
                 "const": "invoice_adjustment"
@@ -643,37 +736,44 @@
               },
               "event_time": {
                 "type": "string",
-                "format": "date-time"
+                "format": "date-time",
+                "pattern": "(Z|[+-][0-9]{2}:[0-9]{2})$"
               },
               "known_time": {
                 "type": "string",
-                "format": "date-time"
+                "format": "date-time",
+                "pattern": "(Z|[+-][0-9]{2}:[0-9]{2})$"
               },
               "source": {
                 "type": "string",
-                "minLength": 1
+                "pattern": "\\S"
               },
               "adjustment_id": {
                 "type": "string",
-                "minLength": 1
+                "pattern": "\\S"
               },
               "commitment_line_id": {
                 "type": "string",
-                "minLength": 1
+                "pattern": "\\S"
               },
               "amount": {
-                "type": [
-                  "number",
-                  "string"
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "string",
+                    "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+                  }
                 ]
               },
               "currency": {
                 "type": "string",
-                "minLength": 1
+                "pattern": "\\S"
               },
               "reason": {
                 "type": "string",
-                "minLength": 1
+                "pattern": "\\S"
               }
             }
           },
@@ -696,7 +796,7 @@
             "properties": {
               "event_id": {
                 "type": "string",
-                "minLength": 1
+                "pattern": "\\S"
               },
               "type": {
                 "const": "action_option"
@@ -707,19 +807,21 @@
               },
               "event_time": {
                 "type": "string",
-                "format": "date-time"
+                "format": "date-time",
+                "pattern": "(Z|[+-][0-9]{2}:[0-9]{2})$"
               },
               "known_time": {
                 "type": "string",
-                "format": "date-time"
+                "format": "date-time",
+                "pattern": "(Z|[+-][0-9]{2}:[0-9]{2})$"
               },
               "source": {
                 "type": "string",
-                "minLength": 1
+                "pattern": "\\S"
               },
               "action_id": {
                 "type": "string",
-                "minLength": 1
+                "pattern": "\\S"
               },
               "kind": {
                 "enum": [
@@ -733,7 +835,7 @@
                 "type": "array",
                 "items": {
                   "type": "string",
-                  "minLength": 1
+                  "pattern": "\\S"
                 },
                 "minItems": 1,
                 "uniqueItems": true
@@ -742,7 +844,7 @@
                 "anyOf": [
                   {
                     "type": "string",
-                    "minLength": 1
+                    "pattern": "\\S"
                   },
                   {
                     "type": "null"
@@ -756,9 +858,15 @@
               "incremental_cost": {
                 "anyOf": [
                   {
-                    "type": [
-                      "number",
-                      "string"
+                    "anyOf": [
+                      {
+                        "type": "number",
+                        "minimum": 0
+                      },
+                      {
+                        "type": "string",
+                        "pattern": "^[0-9]+(\\.[0-9]+)?$"
+                      }
                     ]
                   },
                   {
@@ -769,9 +877,15 @@
               "lead_time_hours": {
                 "anyOf": [
                   {
-                    "type": [
-                      "number",
-                      "string"
+                    "anyOf": [
+                      {
+                        "type": "number",
+                        "minimum": 0
+                      },
+                      {
+                        "type": "string",
+                        "pattern": "^[0-9]+(\\.[0-9]+)?$"
+                      }
                     ]
                   },
                   {
@@ -781,7 +895,7 @@
               },
               "assumptions": {
                 "type": "string",
-                "minLength": 1
+                "pattern": "\\S"
               }
             }
           }

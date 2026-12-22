@@ -14,12 +14,14 @@
  },
  "fabrics": {
   "A": {
+   "site": "sin-1",
    "scale_out": "InfiniBand NDR",
    "gbps_per_gpu": 400,
    "as_of": "2026-12-10",
    "source": "synthetic"
   },
   "B": {
+   "site": "sin-1",
    "scale_out": "InfiniBand NDR",
    "gbps_per_gpu": 400,
    "as_of": "2026-12-10",
@@ -32,6 +34,7 @@
  },
  "prior_period": {
   "requested_gpu_hours": 32,
+  "hours": 1,
   "intake": "complete"
  },
  "events": [
@@ -67,6 +70,7 @@
    "source": "synthetic export",
    "node_id": "node-1",
    "commitment_line_id": "line-1",
+   "site": "sin-1",
    "fabric": "A",
    "gpus": 8,
    "promised_at": "2026-12-14T09:00:00+08:00",
@@ -142,6 +146,7 @@
    "source": "synthetic export",
    "node_id": "node-2",
    "commitment_line_id": "line-1",
+   "site": "sin-1",
    "fabric": "A",
    "gpus": 8,
    "promised_at": "2026-12-14T09:00:00+08:00",
@@ -217,6 +222,7 @@
    "source": "synthetic export",
    "node_id": "node-3",
    "commitment_line_id": "line-1",
+   "site": "sin-1",
    "fabric": "B",
    "gpus": 8,
    "promised_at": "2026-12-14T09:00:00+08:00",
@@ -292,6 +298,7 @@
    "source": "synthetic export",
    "node_id": "node-4",
    "commitment_line_id": "line-1",
+   "site": "sin-1",
    "fabric": "A",
    "gpus": 8,
    "promised_at": "2026-12-14T09:00:00+08:00",

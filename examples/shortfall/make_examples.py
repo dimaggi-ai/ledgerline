@@ -23,7 +23,7 @@ def two_jobs() -> dict:
                     billing_starts="acceptance", early_release_allowed=False),
               event("plan_review", "p-1", at(6), commitment_line_id="line-1", round=1, accepted=True)]
     for name, fabric, late in (("node-1", "A", False), ("node-2", "A", False), ("node-3", "B", False), ("node-4", "A", True)):
-        events.append(event("node_delivery", f"d-{name}", at(8), node_id=name, commitment_line_id="line-1", fabric=fabric, gpus=8,
+        events.append(event("node_delivery", f"d-{name}", at(8), node_id=name, commitment_line_id="line-1", site="sin-1", fabric=fabric, gpus=8,
                             promised_at=at(9), delivered_at=None if late else at(7), accepted_at=None if late else at(8)))
         for constraint in ("rack_space", "power", "cooling", "network_path", "storage"):
             waiting = late and constraint == "power"
@@ -42,13 +42,13 @@ def two_jobs() -> dict:
         event("action_option", "o-3", at(9), action_id="rent-two-nodes", kind="add_capacity", node_count=2, fabric="A",
               incremental_cost="2400.00", lead_time_hours=48, assumptions="The rented nodes join fabric A."),
     ]
-    fabric = {"scale_out": "InfiniBand NDR", "gbps_per_gpu": 400, "as_of": "2026-12-10", "source": "synthetic"}
+    fabric = {"site": "sin-1", "scale_out": "InfiniBand NDR", "gbps_per_gpu": 400, "as_of": "2026-12-10", "source": "synthetic"}
     return {"schema": "ledgerline-shortfall-input/v1", "evidence_class": "SIMULATED",
             "scope": {"cluster": "example-1", "region": "Singapore", "hardware_family": "nvidia_h200_nvl", "workload_class": "training",
                       "gpus_per_node": 8, "currency": "USD", "window_start": at(9), "window_end": at(10), "decision_time": at(10)},
             "fabrics": {"A": dict(fabric), "B": dict(fabric)},
             "intake": {"status": "complete", "source": "synthetic submission log"},
-            "prior_period": {"requested_gpu_hours": 32, "intake": "complete"}, "events": events}
+            "prior_period": {"requested_gpu_hours": 32, "hours": 1, "intake": "complete"}, "events": events}
 
 
 def tight_deadline() -> dict:

@@ -1,6 +1,6 @@
 {
   "schema": "ledgerline-shortfall-report/v1",
-  "input_sha256": "87ab7354ca4871b7697e7435867fa973529b190b276889017899403061d8b7d8",
+  "input_sha256": "a4bb734ae3ec5b6b7cc2c90298835569cceaf98ccea7c2e3d89fbdd62dabf315",
   "evidence_class": "SIMULATED",
   "scope": {
     "cluster": "example-1",
@@ -15,12 +15,14 @@
   },
   "fabric_assumptions": {
     "A": {
+      "site": "sin-1",
       "scale_out": "InfiniBand NDR",
       "gbps_per_gpu": 400,
       "as_of": "2026-12-10",
       "source": "synthetic"
     },
     "B": {
+      "site": "sin-1",
       "scale_out": "InfiniBand NDR",
       "gbps_per_gpu": 400,
       "as_of": "2026-12-10",
@@ -38,6 +40,7 @@
       "first_waiting_job_finishes": "2026-12-14T05:35:00Z",
       "misses_deadline": [],
       "spare_hours_before_first_miss": 0.416667,
+      "relies_on_expected_delivery": {},
       "assumptions": [
         "An electrician is on site.",
         "Two spare ports exist on fabric A."
@@ -55,6 +58,7 @@
         "job-2"
       ],
       "spare_hours_before_first_miss": 2,
+      "relies_on_expected_delivery": {},
       "assumptions": [
         "Nothing is changed. Late nodes arrive only if an expected date is recorded."
       ],
@@ -69,6 +73,7 @@
           "job-2"
         ],
         "spare_hours_before_first_miss": 2,
+        "relies_on_expected_delivery": {},
         "assumptions": [
           "Nothing is changed. Late nodes arrive only if an expected date is recorded."
         ],
@@ -85,6 +90,7 @@
           "job-2"
         ],
         "spare_hours_before_first_miss": 2,
+        "relies_on_expected_delivery": {},
         "assumptions": [
           "Two spare ports exist on fabric A."
         ],
@@ -103,6 +109,7 @@
           "job-2"
         ],
         "spare_hours_before_first_miss": 2,
+        "relies_on_expected_delivery": {},
         "assumptions": [
           "An electrician is on site."
         ],
@@ -121,6 +128,7 @@
           "job-2"
         ],
         "spare_hours_before_first_miss": 2,
+        "relies_on_expected_delivery": {},
         "assumptions": [
           "The rented nodes join fabric A."
         ],
@@ -131,6 +139,7 @@
       }
     ],
     "options_missing_cost_or_lead_time": [],
+    "every_combination_tried": true,
     "would_change_if": [
       "The work finishes more than 0.42 hours later than modeled.",
       "A deadline moves far enough for waiting to meet it.",
@@ -168,9 +177,11 @@
     "idle_while_work_waited_gpu_hours": 0.666667,
     "idle_with_no_known_work_gpu_hours": 0,
     "idle_recovery_reserve_gpu_hours": 0,
+    "submitted_gpu_hours": 96,
+    "multi_node_jobs_not_needing_one_fabric": [],
     "unmet_gpu_hours": 1.333333,
     "unmet_basis": "exact",
-    "demand_change": "fell"
+    "demand_change": "rose"
   },
   "money": {
     "currency": "USD",
@@ -186,6 +197,7 @@
       {
         "node_id": "node-1",
         "commitment_line_id": "line-1",
+        "site": "sin-1",
         "fabric": "A",
         "fabric_qualified": true,
         "gpus": 8,
@@ -200,6 +212,7 @@
       {
         "node_id": "node-2",
         "commitment_line_id": "line-1",
+        "site": "sin-1",
         "fabric": "A",
         "fabric_qualified": true,
         "gpus": 8,
@@ -214,6 +227,7 @@
       {
         "node_id": "node-3",
         "commitment_line_id": "line-1",
+        "site": "sin-1",
         "fabric": "B",
         "fabric_qualified": true,
         "gpus": 8,
@@ -228,6 +242,7 @@
       {
         "node_id": "node-4",
         "commitment_line_id": "line-1",
+        "site": "sin-1",
         "fabric": "A",
         "fabric_qualified": true,
         "gpus": 8,

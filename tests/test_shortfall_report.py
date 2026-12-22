@@ -25,10 +25,22 @@ _spec = importlib.util.spec_from_file_location("make_examples", ROOT / "examples
 examples = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(examples)
 at = examples.at
+FABRIC = ["example.com/fabric"]
 
 
 def edit(doc: dict, event_id: str, **changes) -> dict:
     next(e for e in doc["events"] if e["event_id"] == event_id).update(changes)
+    return doc
+
+
+def without(doc: dict, *event_ids: str) -> dict:
+    doc["events"] = [e for e in doc["events"] if e["event_id"] not in event_ids]
+    return doc
+
+
+def add_job(doc: dict, number: int, ready: str, **changes) -> dict:
+    first = next(e for e in doc["events"] if e["event_id"] == "q-1")
+    doc["events"].append({**first, "event_id": f"q-{number}", "request_id": f"job-{number}", "ready_at": ready, **changes})
     return doc
 
 
@@ -176,7 +188,7 @@ class Accounting(unittest.TestCase):
         doc["events"] += [again, failed]
         report = build_report(doc)
         self.assertEqual((report["window"]["held_gpu_hours"], report["window"]["useful_gpu_hours"], report["window"]["jobs_completed"]), (48, 16, 1))
-        self.assertEqual((report["cause"]["status"], report["decision"]["status"]), ("not_established", "need_signal"))
+        self.assertEqual((report["replay_matches_record"], report["cause"]["status"]), (True, "constraint_found"))
 
     def test_accepted_hours_split_without_remainder(self) -> None:
         for seed in range(60):
@@ -271,6 +283,187 @@ class Options(unittest.TestCase):
         self.assertEqual((row["error_hours"], row["waiting_error_hours"]), (0.416667, -1))
 
 
+class ReplayAgainstRecord(unittest.TestCase):
+    def test_one_job_that_never_ran_shows_in_a_long_window(self) -> None:
+        doc = without(examples.two_jobs(), "q-2")
+        add_job(doc, 2, at(9), gpus=8, deadline=None)  # node-3 was free for it all week
+        doc["scope"].update(window_end="2026-12-21T09:00:00+08:00", decision_time="2026-12-21T09:00:00+08:00")
+        report = build_report(doc)
+        self.assertEqual((report["replay_matches_record"], report["cause"]["status"], report["decision"]["status"]), (False, "not_established", "need_signal"))
+
+    def test_work_that_was_waiting_before_the_window_still_counts(self) -> None:
+        doc = edit(examples.two_jobs(), "q-2", ready_at=at(7), event_time=at(7), known_time=at(7))
+        edit(doc, "q-1", ready_at=at(6), event_time=at(6), known_time=at(6))
+        report = build_report(doc)
+        self.assertEqual((report["window"]["unmet_gpu_hours"], report["cause"]["smallest_fixes"]), (16, [["delivery_on_time", "no_fabric_limit"]]))
+
+    def test_early_finish_and_a_job_already_running_replay_exactly(self) -> None:
+        early = edit(examples.hidden_second_job("complete"), "a-1", ended_at=at(9, 30))
+        carried = edit(examples.hidden_second_job("complete"), "a-1", started_at=at(8, 30), event_time=at(8, 30))
+        edit(carried, "q-1", ready_at=at(8, 30), duration_hours=1.5)
+        for name, doc in (("early", early), ("carried", carried)):
+            with self.subTest(name):
+                report = build_report(doc)
+                self.assertEqual((report["replay_matches_record"], report["cause"]["status"], report["window"]["unmet_gpu_hours"]), (True, "no_shortfall", 0))
+
+    def test_unmet_and_paid_idle_hours_are_never_negative(self) -> None:
+        for seed in range(80):
+            rng = random.Random(seed)
+            doc = examples.two_jobs()
+            edit(doc, "c-1", billing_starts=rng.choice(["acceptance", "promised_date"]))
+            edit(doc, "q-1", duration_hours=rng.choice([0.25, 1, 3]))
+            edit(doc, "q-2", ready_at=at(rng.randrange(6, 10), rng.randrange(60)), duration_hours=rng.choice([0.1, 1, 5]))
+            for n in (1, 2, 3, 4):
+                edit(doc, f"d-node-{n}", promised_at=at(rng.randrange(7, 11)))
+            report = build_report(doc)
+            values = [report["window"]["unmet_gpu_hours"], *(r[k] for r in report["replays"] for k in ("unmet_gpu_hours", "paid_idle_gpu_hours"))]
+            self.assertGreaterEqual(min(values), 0, seed)
+
+    def test_a_withdrawn_job_stops_waiting(self) -> None:
+        report = build_report(edit(examples.two_jobs(), "q-2", withdrawn_at=at(9, 30), known_time=at(9, 30), deadline=None))
+        self.assertEqual((report["window"]["unmet_gpu_hours"], report["decision"]["prediction"]), (8, {}))
+
+
+class RecordsThatChangeTheAnswer(unittest.TestCase):
+    def alone(self) -> dict:
+        """One waiting 16-GPU job with a deadline that only a known fabric A can meet."""
+        doc = edit(without(examples.two_jobs(), "q-1", "a-1"), "q-2", ready_at=at(10), deadline=at(13))
+        return edit(doc, "o-3", fabric="B", lead_time_hours=1)
+
+    def test_a_missing_fabric_record_does_not_cause_a_purchase(self) -> None:
+        self.assertEqual(build_report(self.alone())["decision"]["status"], "wait")
+        no_bandwidth = self.alone()
+        del no_bandwidth["fabrics"]["A"]
+        no_fabric = self.alone()
+        for n in (1, 2, 4):
+            edit(no_fabric, f"d-node-{n}", fabric=None)
+        for doc, ask in ((no_bandwidth, "bandwidth of fabric A"), (no_fabric, "which fabric node-1 is on")):
+            decision = build_report(doc)["decision"]
+            self.assertEqual((decision["status"], decision["recommended"]), ("need_signal", None))
+            self.assertIn(ask, decision["smallest_next_check"])
+
+    def test_nothing_in_a_later_record_is_read(self) -> None:
+        want = build_report(examples.two_jobs())
+        doc = examples.two_jobs()
+        doc["events"].append({"event_id": "late", "type": "request", "known_time": at(12), "gpus": "many"})
+        report = build_report(doc)
+        self.assertEqual(report["evidence"]["known_after_decision"], ["late"])
+        self.assertEqual((report["decision"], report["cause"], report["evidence"]["quarantined"]), (want["decision"], want["cause"], []))
+
+    def test_the_same_fact_written_differently_is_not_a_conflict(self) -> None:
+        for event_id, change in (("q-2", dict(ready_at="2026-12-14T01:00:00Z", withdrawn_at=None)), ("c-1", dict(rate_per_gpu_hour="3.00")),
+                                 ("d-node-1", dict(reserved_for_recovery=False, gpus=8.0))):
+            doc = examples.two_jobs()
+            doc["events"].append({**next(e for e in doc["events"] if e["event_id"] == event_id), "event_id": "copy", **change})
+            with self.subTest(event_id):
+                self.assertEqual(build_report(doc)["evidence"]["quarantined"], [])
+
+    def test_a_reused_event_id_is_set_aside_in_any_order(self) -> None:
+        doc = add_job(examples.two_jobs(), 3, at(9), event_id="q-2")
+        turned = {**doc, "events": doc["events"][::-1]}
+        for d in (doc, turned):
+            report = build_report(d)
+            self.assertEqual({q["event_id"] for q in report["evidence"]["quarantined"]}, {"q-2"})
+            self.assertEqual((report["window"]["unmet_basis"], report["window"]["demand_change"]), ("at_least", "cannot_tell"))
+
+    def test_the_first_correction_is_the_record_that_broke_the_others(self) -> None:
+        decision = build_report(edit(examples.two_jobs(), "d-node-3", gpus=4))["decision"]
+        self.assertIn("d-node-3", decision["smallest_next_check"])
+
+    def test_a_set_aside_attempt_leaves_unmet_work_unknown(self) -> None:
+        window = build_report(edit(examples.two_jobs(), "a-1", outcome="done"))["window"]
+        self.assertEqual((window["unmet_gpu_hours"], window["unmet_basis"]), (None, "unknown"))
+
+    def test_demand_compares_work_submitted_per_hour(self) -> None:
+        self.assertEqual(build_report(examples.tight_deadline())["window"]["demand_change"], "rose")
+        doc = examples.two_jobs()
+        doc["prior_period"].update(requested_gpu_hours=320, hours=10)
+        self.assertEqual(build_report(doc)["window"]["demand_change"], "unchanged")
+
+    def test_odd_values_are_set_aside_or_refused_without_a_crash(self) -> None:
+        for event_id, change in (("q-2", dict(deadline="9999-12-31T23:59:59-08:00")), ("q-2", dict(duration_hours=1e12)), ("q-2", dict(type=[])),
+                                 ("c-1", dict(rate_per_gpu_hour="1e400")), ("a-1", dict(outcome={})), ("a-1", dict(node_ids=[["node-1"]]))):
+            with self.subTest(change=change):
+                self.assertEqual(build_report(edit(examples.two_jobs(), event_id, **change))["decision"]["status"], "need_signal")
+        for fabrics in (None, [1], {"A": 1}):
+            with self.assertRaises(InputError):
+                build_report({**examples.two_jobs(), "fabrics": fabrics})
+        with self.assertRaises(InputError):
+            score({"schema": "other"}, examples.two_jobs())
+
+
+class Sites(unittest.TestCase):
+    def test_sites_are_never_joined(self) -> None:
+        doc = edit(examples.two_jobs(), "d-node-3", site="nrt-1")
+        doc["fabrics"]["B"]["site"] = "nrt-1"
+        report = build_report(without(doc, "o-2"))
+        self.assertEqual(report["cause"]["status"], "not_enough_capacity")
+
+    def test_a_node_must_be_at_the_site_of_its_fabric_and_stay_there(self) -> None:
+        quarantined = build_report(edit(examples.two_jobs(), "d-node-3", site="nrt-1"))["evidence"]["quarantined"]
+        self.assertIn({"event_id": "d-node-3", "reason": "node is at nrt-1, but fabric B is at sin-1"}, quarantined)
+        doc = edit(examples.two_jobs(), "d-node-3", site="nrt-1")
+        doc["fabrics"]["B"]["site"] = "nrt-1"
+        self.assertEqual([q["event_id"] for q in build_report(doc)["evidence"]["quarantined"]], ["o-2"])
+
+    def test_fabric_facts_need_a_real_date_no_later_than_the_decision(self) -> None:
+        for as_of in ("yesterday", "2099-01-01", "", 5):
+            doc = examples.two_jobs()
+            doc["fabrics"]["A"]["as_of"] = as_of
+            with self.subTest(as_of), self.assertRaises(InputError):
+                build_report(doc)
+
+    def test_jobs_that_may_spread_are_listed(self) -> None:
+        doc = edit(examples.tight_deadline(), "q-2", needs_one_fabric=False)
+        report = build_report(doc)
+        self.assertEqual(report["window"]["multi_node_jobs_not_needing_one_fabric"], ["job-2"])
+        self.assertEqual(report["decision"]["recommended"]["action_ids"], ["finish-power-work"])
+        self.assertIn("do not ask for one fabric", render_memo(report))
+
+
+class Limits(unittest.TestCase):
+    def test_memo_names_a_deadline_the_action_still_misses(self) -> None:
+        doc = add_job(examples.tight_deadline(), 3, at(9), deadline=at(9, 30))
+        report = build_report(doc)
+        self.assertEqual(report["decision"]["recommended"]["misses_deadline"], ["job-3"])
+        self.assertIn("Still misses its deadline: job-3", render_memo(report))
+
+    def options(self, count: int) -> dict:
+        """A 64-GPU job that needs four one-node purchases."""
+        doc = edit(without(examples.two_jobs(), "q-1", "a-1", "o-1", "o-2", "o-3"), "q-2", gpus=64, ready_at=at(10), deadline=at(13))
+        for i in range(count):
+            doc["events"].append(examples.event("action_option", f"b-{i}", at(9), action_id=f"add-{i}", kind="add_capacity", node_count=1, fabric="A",
+                                                incremental_cost="10.00", lead_time_hours=1, assumptions="none"))
+        for n in (1, 2, 4):
+            edit(doc, f"d-node-{n}", fabric="A")
+        return doc
+
+    def test_more_than_three_actions_can_be_combined_and_the_limit_is_stated(self) -> None:
+        few, many = build_report(self.options(8)), build_report(self.options(9))
+        self.assertTrue(few["decision"]["every_combination_tried"])
+        self.assertGreater(len(few["decision"]["recommended"]["action_ids"]), 3)
+        self.assertFalse(many["decision"]["every_combination_tried"])
+        self.assertEqual(many["decision"]["status"], "no_option_meets_deadlines")
+        self.assertIn("only combinations of up to three were tried", render_memo(many))
+
+    def test_an_estimated_delivery_is_used_only_with_no_open_item_and_is_named(self) -> None:
+        doc = edit(examples.tight_deadline(), "d-node-4", expected_at=at(9, 30))
+        self.assertEqual(build_report(doc)["decision"]["if_nothing_changes"]["relies_on_expected_delivery"], {})
+        edit(doc, "r-node-4-power", ready_at=at(7))
+        edit(doc, "d-node-3", fabric="A")
+        report = build_report(without(doc, "o-2"))
+        self.assertEqual((report["decision"]["status"], report["decision"]["recommended"]["relies_on_expected_delivery"]), ("wait", {"node-4": "2026-12-14T01:30:00Z"}))
+        self.assertIn("This relies on an estimate: node-4", render_memo(report))
+        self.assertIn("Confirm that node-4", report["decision"]["smallest_next_check"])
+
+    def test_score_reads_later_records_even_if_the_decision_time_was_not_moved(self) -> None:
+        later = examples.two_jobs()
+        later["events"].append(examples.event("attempt", "a-2", at(10), at(11), attempt_id="job-2-try-1", request_id="job-2",
+                                              node_ids=["node-1", "node-2"], started_at=at(10), ended_at=at(11), outcome="completed"))
+        got = score(build_report(examples.two_jobs()), later)
+        self.assertEqual((got["scored"], got["not_yet_known"], got["jobs"][0]["error_hours"]), (1, 0, 0))
+
+
 class Kueue(unittest.TestCase):
     """An export from Kueue 0.21.2, taken while the second job waited with half the quota free."""
 
@@ -284,7 +477,9 @@ class Kueue(unittest.TestCase):
         for e in doc["events"]:
             if e["type"] == "node_delivery":
                 e["promised_at"] = first
-        doc["events"] += events_from_workloads(export, end, 400)
+        found = events_from_workloads(export, end, 400, FABRIC)
+        self.assertEqual(found["skipped"], [])
+        doc["events"] += found["events"]
         return doc
 
     def test_report_agrees_with_what_kueue_did(self) -> None:
@@ -296,12 +491,70 @@ class Kueue(unittest.TestCase):
     def test_the_missing_deadline_is_asked_for(self) -> None:
         self.assertIn("Get the deadline for", build_report(self.document())["decision"]["smallest_next_check"])
 
-    def test_a_job_without_a_time_limit_is_refused(self) -> None:
+    def read(self, change=lambda first, second: None, **options) -> tuple[dict, list]:
+        """Events by id suffix, and the skipped workloads, after `change` edits the running and the waiting workload."""
         export = json.loads((ROOT / "examples/shortfall/kueue-workloads.json").read_text(encoding="utf-8"))
-        del export["items"][0]["spec"]["maximumExecutionTimeSeconds"]
-        for bad in (export, {}, {"items": [{}]}):
+        change(*export["items"])
+        found = events_from_workloads(export, "2026-12-22T06:11:37Z", 400, options.pop("fabric_levels", FABRIC), **options)
+        return {(e["request_id"].split("-")[2], e["type"]): e for e in found["events"]}, [s["reason"] for s in found["skipped"]]
+
+    def test_unreadable_exports_are_refused(self) -> None:
+        for bad in ({}, {"items": [{}]}, []):
             with self.assertRaises(InputError):
-                events_from_workloads(bad, "2026-12-22T06:00:00Z", 400)
+                events_from_workloads(bad, "2026-12-22T06:00:00Z", 400, FABRIC)
+        for when in ("garbage", "2026-12-22T06:00:00"):
+            with self.assertRaisesRegex(InputError, "exported-at"):
+                events_from_workloads({"items": []}, when, 400)
+
+    def test_an_undeclared_topology_level_is_refused(self) -> None:
+        with self.assertRaisesRegex(InputError, "example.com/fabric"):
+            self.read(fabric_levels=[])
+        self.assertFalse(self.read(fabric_levels=[], wider_levels=FABRIC)[0]["2", "request"]["needs_one_fabric"])
+        self.assertTrue(self.read()[0]["2", "request"]["needs_one_fabric"])
+
+    def test_a_finished_workload_that_never_ran_stops_waiting(self) -> None:
+        for reason in ("Failed", "OutOfSync"):
+            done = {"type": "Finished", "status": "True", "reason": reason, "lastTransitionTime": "2026-12-22T06:00:00Z"}
+            events, _ = self.read(lambda first, second: second["status"].setdefault("conditions", []).append(done))
+            self.assertEqual(events["2", "request"]["withdrawn_at"], "2026-12-22T06:00:00Z")
+
+    def test_what_cannot_be_read_is_skipped_with_a_reason(self) -> None:
+        def inactive(first, second): second["spec"]["active"] = False
+        def no_limit(first, second): del second["spec"]["maximumExecutionTimeSeconds"]
+        def no_hosts(first, second): del first["status"]["admission"]["podSetAssignments"][0]["topologyAssignment"]
+        def quantity(value):
+            def change(first, second):
+                second["spec"]["podSets"][0]["template"]["spec"]["containers"][0]["resources"] = {"requests": value}
+            return change
+        for change, reason in ((inactive, "deactivated"), (no_limit, "no maximum execution time"), (no_hosts, "does not name its nodes"),
+                               (quantity({"cpu": "4"}), "asks for no"), (quantity({"amd.com/gpu": "8"}), "asks for no"),
+                               (quantity({"nvidia.com/gpu": 8.9}), "not a whole number")):
+            with self.subTest(reason):
+                events, skipped = self.read(change)
+                self.assertEqual(len(skipped), 1)
+                self.assertIn(reason, skipped[0])
+                self.assertEqual(len({job for job, _ in events}), 1)
+        self.assertEqual(self.read(no_limit, assume_hours=2)[0]["2", "request"]["duration_hours"], 2)
+
+    def test_gpus_are_counted_from_admitted_pods_and_lasting_sidecars(self) -> None:
+        def fewer(first, second):
+            given = first["status"]["admission"]["podSetAssignments"][0]
+            given["count"] = 1
+            given["topologyAssignment"]["slices"] = [{"domainCount": 1, "podCounts": {"universal": 1}, "valuesPerLevel": [{"universal": "node-1"}]}]
+        def sidecar(first, second):
+            second["spec"]["podSets"][0]["template"]["spec"]["initContainers"] = [
+                {"name": "s", "restartPolicy": "Always", "resources": {"requests": {"nvidia.com/gpu": "1"}}}]
+        def launcher(first, second):
+            first["spec"]["podSets"].insert(0, {"name": "launcher", "count": 1, "template": {"spec": {"containers": [{"name": "l"}]}}})
+            first["status"]["admission"]["podSetAssignments"].insert(0, {"name": "launcher", "count": 1})
+        self.assertEqual(self.read(fewer)[0]["1", "request"]["gpus"], 8)
+        self.assertEqual(self.read(sidecar)[0]["2", "request"]["gpus"], 18)
+        self.assertEqual(self.read(launcher)[0]["1", "attempt"]["node_ids"], self.read()[0]["1", "attempt"]["node_ids"])
+
+    def test_an_evicted_job_is_no_longer_running(self) -> None:
+        out = {"type": "Evicted", "status": "True", "reason": "Preempted", "lastTransitionTime": "2026-12-22T06:00:00Z"}
+        attempt = self.read(lambda first, second: first["status"]["conditions"].append(out))[0]["1", "attempt"]
+        self.assertEqual((attempt["outcome"], attempt["ended_at"]), ("failed", "2026-12-22T06:00:00Z"))
 
 
 class Published(unittest.TestCase):

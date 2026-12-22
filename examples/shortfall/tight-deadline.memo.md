@@ -30,9 +30,9 @@ This changes if:
 
 ## What happened
 
-Waiting work would have fitted with the late nodes arriving on time and all nodes on one fabric.
+Waiting work would have fitted with the late nodes arriving on time and all nodes at a site on one fabric.
 
-Less work was submitted than in the earlier period.
+More work was submitted per hour than in the earlier period.
 
 | GPU-hours in the window | |
 |---|---|
@@ -52,8 +52,8 @@ Replays place whole nodes in arrival order. They are modeled, not measured.
 |---|---|---|---|---|---|
 | as delivered | 2 | 0 | 0.666667 | 1.333333 | 6.00 |
 | every promised node usable on its promised date | 2.666667 | 0 | 1.333333 | 1.333333 | 8.00 |
-| every node on one qualifying fabric | 2 | 0 | 0.666667 | 1.333333 | 6.00 |
-| every promised node usable on its promised date + every node on one qualifying fabric | 2.666667 | 0 | 0 | 0 | 8.00 |
+| every node at a site on one qualifying fabric | 2 | 0 | 0.666667 | 1.333333 | 6.00 |
+| every promised node usable on its promised date + every node at a site on one qualifying fabric | 2.666667 | 0 | 0 | 0 | 8.00 |
 
 ## Records
 
