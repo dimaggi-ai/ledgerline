@@ -1,0 +1,80 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://dimaggi.ai/schemas/ledgerline/placement_evidence_bridge.schema.json",
+  "title": "Ledgerline Placement Evidence Bridge Record",
+  "description": "Versioned, read-only mapping from scheduler placement and admission previews to billing movability evidence (SIMULATED / offline).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "evidence_class",
+    "sku",
+    "region",
+    "scope",
+    "execution_authorized",
+    "chips_per_billing_unit",
+    "compatible_qty",
+    "unplaceable_qty",
+    "total_requested_qty",
+    "unchecked_gates",
+    "payload_sha256",
+    "evidence_refs",
+    "workloads"
+  ],
+  "properties": {
+    "schema_version": { "const": "placement-evidence-bridge/v1" },
+    "evidence_class": { "enum": ["SIMULATED", "MEASURED"] },
+    "sku": { "type": "string", "minLength": 1 },
+    "region": { "type": "string", "minLength": 1 },
+    "scope": { "const": "geometry-only" },
+    "execution_authorized": { "const": false },
+    "chips_per_billing_unit": { "type": "number", "minimum": 0 },
+    "compatible_qty": { "type": "number", "minimum": 0 },
+    "unplaceable_qty": { "type": "number", "minimum": 0 },
+    "total_requested_qty": { "type": "number", "minimum": 0 },
+    "workload_constraints_ok": { "type": ["boolean", "null"] },
+    "unchecked_gates": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "payload_sha256": { "type": "string", "minLength": 64 },
+    "evidence_refs": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "workloads": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "workload_id",
+          "sku",
+          "region",
+          "chips",
+          "duration_hours",
+          "on_demand_qty",
+          "placement_compatible",
+          "constraints_ok",
+          "unchecked_gates"
+        ],
+        "properties": {
+          "workload_id": { "type": "string", "minLength": 1 },
+          "sku": { "type": "string", "minLength": 1 },
+          "region": { "type": "string", "minLength": 1 },
+          "chips": { "type": "integer", "minimum": 1 },
+          "duration_hours": { "type": "number", "minimum": 0 },
+          "on_demand_qty": { "type": "number", "minimum": 0 },
+          "placement_compatible": { "type": "boolean" },
+          "constraints_ok": { "type": ["boolean", "null"] },
+          "admission_decision": { "type": ["string", "null"] },
+          "unchecked_gates": {
+            "type": "array",
+            "items": { "type": "string", "minLength": 1 }
+          },
+          "reason": { "type": ["string", "null"] }
+        }
+      }
+    }
+  }
+}

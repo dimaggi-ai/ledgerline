@@ -65,6 +65,13 @@ The SQL views scale quantities to millionths of a unit for aggregation. For exam
 
 `load_sqlite` compares paid idle and overlap cents for each loaded term with the Python Decimal calculation. Missing rows or mismatched cents raise `ValueError` and roll back that load to a savepoint. An existing caller transaction stays open and uncommitted. Direct SQL clients, including DuckDB and BigQuery users, must run their own comparison against `commitment_metrics` before relying on those amounts.
 
+## Optional placement-evidence adapter
+
+`src/ledgerline/billing/placement_adapter.py` defines a versioned, read-only bridge (`placement-evidence-bridge/v1`, validated against `src/ledgerline/schemas/placement_evidence_bridge.schema.json`) that translates `placement_preview` and optional `admission_preview` payloads from `scheduler-vs-more-gpus` into `MoveEvidence` and `WorkloadCandidate` records with zero hard cross-repo dependencies.
+
+- Geometry-only placement previews never synthesize `workload_constraints_ok = True`; savings remain `unknown` in `assess_movability()` unless every placeable workload carries a complete passing admission preview (`passes_supplied_checks = True`, empty `not_checked`) and explicit `tenant_isolation_attested = True`.
+- Conservation is enforced on every preview (`free_chips_before - free_chips_after == sum(placeable chips)` and `compatible_qty + unplaceable_qty == total_requested_qty`), and `execution_authorized != False` is refused.
+
 ## Limits
 
 - Fixtures are synthetic. Real use needs provider exports mapped through the alias table and reviewed SKU catalog entries.

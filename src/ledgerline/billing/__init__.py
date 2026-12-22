@@ -16,6 +16,13 @@ from ledgerline.billing.invoice import (
     read_csv_text,
 )
 from ledgerline.billing.movability import IntervalRecord, MoveEvidence, WorkloadCandidate, assess_movability
+from ledgerline.billing.placement_adapter import (
+    PlacementAdapterResult,
+    PlacementBillingBinding,
+    adapt_placement_preview,
+    derive_from_scheduler_preview,
+    validate_bridge_record,
+)
 from ledgerline.billing.planning import (
     CapacityOffer,
     WorkloadRequirement,
@@ -34,16 +41,20 @@ __all__ = [
     "IntervalRecord",
     "InvoiceBatch",
     "MoveEvidence",
+    "PlacementAdapterResult",
+    "PlacementBillingBinding",
     "ReductionInputs",
     "SchedulingRecord",
     "SkuSpec",
     "WorkloadCandidate",
     "WorkloadRequirement",
+    "adapt_placement_preview",
     "annualize_run_rate",
     "assess_movability",
     "commitment_metrics",
     "contract_match",
     "demand_scenarios_from_forecast",
+    "derive_from_scheduler_preview",
     "explain_change",
     "normalize_rows",
     "offer_economics",
@@ -52,4 +63,5 @@ __all__ = [
     "read_csv_text",
     "reconcile_cash",
     "unit_ladder",
+    "validate_bridge_record",
 ]
