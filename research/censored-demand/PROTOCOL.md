@@ -53,3 +53,9 @@ Absolute error, WAPE, signed bias (negative means the forecast was too low), P10
 ## What this cannot show
 
 Philly arrivals from 2017 were already shaped by their own cluster. The replay treats them as true demand. The giving-up rule is an assumption. No result here is evidence about a current operator.
+
+## Changes after registration
+
+1. **Philly start week.** Made after seeing weekly Philly demand, and before looking at any Philly replay result. The trace asks for 2 GPUs in its first week and 445 in its fifth, so a starting capacity based on the first week means nothing. The replay now starts at week 8 (2 October 2017, near the start of the window used in the published Philly study), and again at week 4, where demand is still rising. Starting capacity is relative to demand in the first week of each window. Test 5 uses the window that starts at week 8. The run registered above is kept as the window that starts at week 0.
+2. **Scoring test 1.** The protocol did not say what counts as a short run. `summarize.py` counts a run as short when at least four of its last eight weeks are underbought. This was chosen when the scoring code was written, after the runs finished and before the scores were seen.
+3. **Wording.** A company name was removed from the trace description before this file was first pushed, so the commit was remade. Its author date is the original one. Nothing else in the registered text changed.
