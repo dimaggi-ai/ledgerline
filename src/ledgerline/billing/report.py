@@ -14,7 +14,7 @@ from ledgerline.billing import examples as E
 from ledgerline.billing.commitments import commitment_metrics, non_accelerator_reduction_screen
 from ledgerline.billing.explain import explain_change
 from ledgerline.billing.invoice import AnnualizationBlocked, UnitMismatchError, annualize_run_rate, sum_quantity
-from ledgerline.billing.money import ZERO, jsonable
+from ledgerline.billing.money import ZERO, dec, jsonable, usd
 from ledgerline.billing.movability import assess_movability
 from ledgerline.billing.planning import plan_decision
 from ledgerline.billing.reconcile import reconcile_cash, unit_ladder
@@ -251,7 +251,10 @@ def _display(value: Any, spec: str) -> str:
 def _money(v: Any) -> str:
     if v is None:
         return "unknown"
-    return f"-${-v:,.2f}" if v < 0 else f"${v:,.2f}"
+    quantized = usd(dec(v))
+    if quantized == ZERO:
+        quantized = ZERO
+    return f"-${-quantized:,.2f}" if quantized < ZERO else f"${quantized:,.2f}"
 
 
 def render_memo(r: dict[str, Any]) -> str:

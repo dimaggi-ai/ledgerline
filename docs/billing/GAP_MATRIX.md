@@ -67,4 +67,4 @@ At base `9aec1e6` the seeded 104-week baseline simulation (seed 42) reported $12
 
 1. The revised BigQuery views need a separate parity run. DuckDB tests skip when its optional package is absent.
 2. All invoice, interval and contract inputs here are synthetic. Real provider exports still need mapping and validation.
-3. Placement compatibility is supplied as an evidence record. No scheduler integration verifies that work actually moved.
+3. An optional, dependency-free versioned placement-evidence adapter (`src/ledgerline/billing/placement_adapter.py`, `placement-evidence-bridge/v1`) translates offline `placement_preview` and `admission_preview` payloads into `MoveEvidence` and `WorkloadCandidate` without claiming savings from geometry-only checks; no live scheduler actuation verifies that work actually moved.
