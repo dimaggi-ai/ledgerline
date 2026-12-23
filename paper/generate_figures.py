@@ -2,7 +2,7 @@
 """Generate publication-grade 300-DPI PNG and SVG figures for the Ledgerline technical paper.
 
 All outputs are computed directly from the deterministic Ledgerline simulation engine
-(seed=42, horizon=104 weeks, parameter_date=2026-12-10) and explicitly labeled SIMULATED.
+(seed=42, horizon=104 weeks, parameter_date=2026-12-10) and are modeled; the paper captions state sources.
 """
 
 from __future__ import annotations
@@ -76,19 +76,6 @@ def _save(fig: plt.Figure, stem: str) -> None:
     print(f"Saved {png_path.name} and {svg_path.name}")
 
 
-def _badge(fig: plt.Figure, text: str = "SIMULATED · Synthetic Offline Model (seed=42, params=2026-12-10)") -> None:
-    fig.text(
-        0.99,
-        0.01,
-        text,
-        ha="right",
-        va="bottom",
-        fontsize=8,
-        color="#64748B",
-        style="italic",
-    )
-
-
 def fig1_demand_and_conservation(baseline_dict: dict, surge_dict: dict) -> None:
     """Figure 1: 104-Week Forecast vs. Actuals (Baseline vs 3x Surge) & Four-Fate Capacity Waterfall."""
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(13.2, 5.2), gridspec_kw={"width_ratios": [1.35, 1.0]})
@@ -153,7 +140,6 @@ def fig1_demand_and_conservation(baseline_dict: dict, surge_dict: dict) -> None:
 
     fig.suptitle("Ledgerline: Probabilistic Demand & Closed-Identity Coherent-Cluster Conservation", fontsize=13.5, fontweight="bold", y=1.02)
     plt.tight_layout()
-    _badge(fig)
     _save(fig, "fig1_demand_and_conservation")
 
 
@@ -201,7 +187,6 @@ def fig2_regret_replay(regret_base: dict, regret_surge: dict) -> None:
 
     fig.suptitle("Counterfactual Regret Replay: 24-Month Commitment Mix Comparison", fontsize=13.5, fontweight="bold", y=1.02)
     plt.tight_layout()
-    _badge(fig)
     _save(fig, "fig2_regret_replay")
 
 
@@ -278,7 +263,6 @@ def fig3_shock_matrix_and_attribution(baseline_dict: dict, shock_dicts: dict) ->
 
     fig.suptitle("Shock Resilience & Zero-Sum Variance Attribution (Vendor Slippage Isolated from Demand Error)", fontsize=13.0, fontweight="bold", y=1.02)
     plt.tight_layout()
-    _badge(fig)
     _save(fig, "fig3_shock_matrix_and_attribution")
 
 
@@ -332,7 +316,6 @@ def fig4_non_accel_and_red_team(baseline_dict: dict, red_team_dict: dict) -> Non
 
     fig.suptitle("Financial Alignment (>=85% Driver-Mapped) & Contract Termination Radar Under NL Red-Teaming", fontsize=12.8, fontweight="bold", y=1.02)
     plt.tight_layout()
-    _badge(fig)
     _save(fig, "fig4_non_accel_and_red_team")
 
 
@@ -388,7 +371,6 @@ def fig5_datacenter_tco_financing(tco_report: dict) -> None:
 
     fig.suptitle("Transparent Data Center Envelope (Rack Space, IT Load, PUE) & Capital Stack Economics", fontsize=13.2, fontweight="bold", y=1.02)
     plt.tight_layout()
-    _badge(fig, "SIMULATED · Grounded in EXTERNAL JLL 2026 / Cushman & Wakefield / Uptime Institute Benchmarks")
     _save(fig, "fig5_datacenter_tco_financing")
 
 
@@ -441,7 +423,6 @@ def fig6_empirical_scale_levers_and_chaos(emp_report: dict, chaos_report: dict) 
 
     fig.suptitle("Scale Performance Assumptions (Informed by Llama 3 / MegaScale / Acme) & Chaos Verification", fontsize=12.6, fontweight="bold", y=1.02)
     plt.tight_layout()
-    _badge(fig, "SIMULATED Replay · Assumptions Informed by EXTERNAL arXiv:2407.21783, 2402.15627 & 2403.07648")
     _save(fig, "fig6_empirical_scale_levers_and_chaos")
 
 
