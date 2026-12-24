@@ -20,7 +20,7 @@ const esc = v => String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').re
 const tag = (v,c='') => '<span class="'+c+'">'+esc(v)+'</span>';
 const metric = (a,b,c,css='') => '<div>'+tag(a,'label')+'<strong class="big '+css+'">'+esc(b)+'</strong><small>'+esc(c)+'</small></div>';
 const row = (a,b) => '<div class="row"><span>'+esc(a)+'</span><strong>'+esc(b)+'</strong></div>';
-const link = m => '<button data-go="'+esc(m)+'">'+esc(m)+' ↗</button>';
+const link = m => '<button data-go="'+esc(m)+'">'+esc(m)+'</button>';
 const select=(id,options,current)=>{const el=$(id);el.replaceChildren(...options.map(([k,v])=>new Option(v,k)));el.value=String(current);};
 const nums = (a,b) => a.localeCompare(b,'en');
 const note = v => '<p class="note">'+esc(v)+'</p>';
@@ -122,7 +122,7 @@ function limits(){
  const startSite=chosen[0]?.pop_id||sites[0].pop_id;
  const opt=sites.map(x=>'<option '+(x.pop_id===startSite?'selected ':'')+'value="'+esc(x.pop_id)+'">'+esc(x.pop_id)+'</option>').join('');
  return '<section><h2>Local physical limits</h2>'+note('Each ceiling counts whole, independent blocks. A job can use one eligible fabric at one point of presence (POP). Site totals cannot be combined to qualify a single larger job.')+
- table(['POP','Metro','Initial limit','Before','After','End limit','Peak queue¹','Blocked months²'],values,[3,4,6,7],'Site limits')+
+ table(['POP','Metro','Initial limit','Before','After','End limit','Peak queue¹','Blocked block-months²'],values,[3,4,6,7],'Site limits')+
  note('¹ Peak demand assigned to the POP. Unplaced demand is attributed to the first local queue. ² Cumulative blocked block-months. Capacity is counted before the goodput adjustment.')+'</section>'+
  '<section><div class="flex space"><h2>Which constraint binds?</h2><label>Inspect POP<select id="pop">'+opt+'</select></label></div><div id="drill"></div></section>'+
  '<section><h2>Materials to reserve</h2>'+note('Component quantities roll up to one priced project. Each line inherits the bundle’s order and commissioning months. Confirm vendor-specific lead times before procurement.')+
