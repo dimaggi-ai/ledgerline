@@ -49,6 +49,40 @@ PYTHONPATH=src python3 -m ledgerline.cli export-web-data --out web/data/ledgerli
 open web/index.html
 ```
 
+## Capacity shortfall report
+
+This report explains why jobs waited in one cluster, and names the cheapest listed action that meets the deadlines. It does not weigh that cost against what the jobs are worth. It reads a file of exported events. It changes nothing.
+
+```bash
+PYTHONPATH=src python3 -m ledgerline.shortfall report examples/shortfall/two-jobs.json --json report.json
+```
+
+The command prints a memo and writes the full report as JSON. The example has two 16-GPU jobs, one late node, and one node on a different fabric. The report says to wait: the second job still meets its deadline, and every repair costs money. In `tight-deadline.json` the deadline is closer, and the job needs both repairs.
+
+The expected results are [two-jobs.memo.md](examples/shortfall/two-jobs.memo.md) and [tight-deadline.memo.md](examples/shortfall/tight-deadline.memo.md). The formats are defined in `shortfall_input_v1.schema.json` and `shortfall_report_v1.schema.json`, in `src/ledgerline/schemas/`.
+
+- Records that became known after the decision time are listed but not used.
+- Records that conflict are set aside. The report then asks for a correction and recommends nothing.
+- If the submission log is incomplete, the report does not treat idle GPUs as low demand.
+- A job on more than one node needs a fabric with a dated bandwidth figure that meets the job's minimum. If that figure is missing, the report asks for it and recommends no purchase. A job that can spread sets `needs_one_fabric` to false, and the report lists it.
+- Every node and fabric names its site. Two sites are never treated as one fabric.
+- Replays place whole nodes in arrival order, without preemption. They are modeled. Each job's wait in the replay must be within five minutes of its recorded wait, or within 1% of the window if that is shorter. Otherwise the report says the cause is not established. Small differences add up on a busy cluster, so use a short window.
+- With more than eight options, only combinations of up to three are tried, and the report says so.
+- The report covers one cluster, one hardware family and one workload class. It does not estimate savings.
+
+Kueue users can turn their queue into request and attempt events:
+
+```bash
+kubectl get workloads -A -o json > workloads.json
+PYTHONPATH=src python3 -m ledgerline.shortfall kueue workloads.json --exported-at 2026-12-22T06:00:00Z --min-gbps 400 --fabric-level example.com/fabric
+```
+
+Replace `example.com/fabric` with the node label that marks one fabric in your cluster. The output has `events` and `skipped`. Copy the events into your file. If `skipped` is not empty, set the submission log status to `partial`, because the report cannot see those jobs. It skips jobs with no NVIDIA GPUs, no recorded nodes or no time limit (`--assume-hours` fills in a time limit).
+
+Add the delivery, cost and deadline records yourself, because Kueue does not hold them. It keeps only the latest attempt of each job. `examples/shortfall/kueue-workloads.json` is a trimmed export from Kueue 0.21.2 running on made-up nodes.
+
+To check a prediction later, run `PYTHONPATH=src python3 -m ledgerline.shortfall score report.json later-events.json`. It shows the error for the recommended plan and for waiting.
+
 ## Repository Layout
 
 - `src/ledgerline/` — Modular Python/NumPy/SQL core engine + JSON Schemas (`schemas/`) + ANSI SQL analytical views (`sql/views.sql`)

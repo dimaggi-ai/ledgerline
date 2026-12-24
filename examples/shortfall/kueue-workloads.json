@@ -1,0 +1,195 @@
+{
+ "apiVersion": "v1",
+ "kind": "List",
+ "items": [
+  {
+   "apiVersion": "kueue.x-k8s.io/v1beta2",
+   "kind": "Workload",
+   "metadata": {
+    "name": "job-job-1-773e5",
+    "namespace": "default",
+    "uid": "b086c834-2841-41f1-81dd-65cd6fa2c519",
+    "creationTimestamp": "2026-12-22T05:41:37Z"
+   },
+   "spec": {
+    "active": true,
+    "maximumExecutionTimeSeconds": 3600,
+    "priority": 0,
+    "queueName": "training",
+    "podSets": [
+     {
+      "name": "main",
+      "count": 2,
+      "topologyRequest": {
+       "podIndexLabel": "batch.kubernetes.io/job-completion-index",
+       "required": "example.com/fabric"
+      },
+      "template": {
+       "spec": {
+        "containers": [
+         {
+          "name": "c",
+          "resources": {
+           "limits": {
+            "nvidia.com/gpu": "8"
+           },
+           "requests": {
+            "nvidia.com/gpu": "8"
+           }
+          }
+         }
+        ]
+       }
+      }
+     }
+    ]
+   },
+   "status": {
+    "admission": {
+     "clusterQueue": "training",
+     "podSetAssignments": [
+      {
+       "count": 2,
+       "flavors": {
+        "nvidia.com/gpu": "h200"
+       },
+       "name": "main",
+       "resourceUsage": {
+        "nvidia.com/gpu": "16"
+       },
+       "topologyAssignment": {
+        "levels": [
+         "kubernetes.io/hostname"
+        ],
+        "slices": [
+         {
+          "domainCount": 2,
+          "podCounts": {
+           "universal": 1
+          },
+          "valuesPerLevel": [
+           {
+            "individual": {
+             "prefix": "node-",
+             "roots": [
+              "1",
+              "2"
+             ]
+            }
+           }
+          ]
+         }
+        ]
+       }
+      }
+     ]
+    },
+    "conditions": [
+     {
+      "lastTransitionTime": "2026-12-22T05:41:38Z",
+      "message": "Not all pods are ready or succeeded",
+      "observedGeneration": 1,
+      "reason": "WaitForStart",
+      "status": "False",
+      "type": "PodsReady"
+     },
+     {
+      "lastTransitionTime": "2026-12-22T05:41:38Z",
+      "message": "Quota reserved in ClusterQueue training",
+      "observedGeneration": 1,
+      "reason": "QuotaReserved",
+      "status": "True",
+      "type": "QuotaReserved"
+     },
+     {
+      "lastTransitionTime": "2026-12-22T05:41:38Z",
+      "message": "The workload is admitted",
+      "observedGeneration": 1,
+      "reason": "Admitted",
+      "status": "True",
+      "type": "Admitted"
+     }
+    ]
+   }
+  },
+  {
+   "apiVersion": "kueue.x-k8s.io/v1beta2",
+   "kind": "Workload",
+   "metadata": {
+    "name": "job-job-2-9c019",
+    "namespace": "default",
+    "uid": "b9622fc4-c736-4366-98d9-5dc14aa7c897",
+    "creationTimestamp": "2026-12-22T05:41:42Z"
+   },
+   "spec": {
+    "active": true,
+    "maximumExecutionTimeSeconds": 3600,
+    "priority": 0,
+    "queueName": "training",
+    "podSets": [
+     {
+      "name": "main",
+      "count": 2,
+      "topologyRequest": {
+       "podIndexLabel": "batch.kubernetes.io/job-completion-index",
+       "required": "example.com/fabric"
+      },
+      "template": {
+       "spec": {
+        "containers": [
+         {
+          "name": "c",
+          "resources": {
+           "limits": {
+            "nvidia.com/gpu": "8"
+           },
+           "requests": {
+            "nvidia.com/gpu": "8"
+           }
+          }
+         }
+        ]
+       }
+      }
+     }
+    ]
+   },
+   "status": {
+    "conditions": [
+     {
+      "lastTransitionTime": "2026-12-22T05:41:42Z",
+      "message": "couldn't assign flavors to pod set main: topology \"fabric\" allows to fit only 1 out of 2 pod(s); all pods must fit in a single \"example.com/fabric\" topology domain. Total nodes: 3; excluded: resource \"nvidia.com/gpu\": 2",
+      "observedGeneration": 1,
+      "reason": "WaitingForQuota",
+      "status": "False",
+      "type": "QuotaReserved"
+     },
+     {
+      "lastTransitionTime": "2026-12-22T05:41:42Z",
+      "message": "The workload has no reservation",
+      "observedGeneration": 1,
+      "reason": "NoReservation",
+      "status": "False",
+      "type": "Admitted"
+     },
+     {
+      "lastTransitionTime": "2026-12-22T05:41:42Z",
+      "message": "Not all pods are ready or succeeded",
+      "observedGeneration": 1,
+      "reason": "WaitForStart",
+      "status": "False",
+      "type": "PodsReady"
+     }
+    ],
+    "resourceRequests": [
+     {
+      "name": "main",
+      "resources": {
+       "nvidia.com/gpu": "16"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}
