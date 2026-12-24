@@ -1,0 +1,362 @@
+{
+ "attempts_without_end": 6695,
+ "jobs": {
+  "waited": 99081,
+  "share_of_waiting_held_by_longest_1_percent": 0.754,
+  "started_after_the_period": 72,
+  "largest_burst": {
+   "submitted_in_hour": 719,
+   "jobs": 566,
+   "share_of_waiting": 0.23
+  },
+  "share_of_waiting_overtaken_by_a_later_job_of_the_team": {
+   "all": 0.759,
+   "started_in_period": 0.641
+  },
+  "left_out_because_no_attempt_is_recorded": 2984
+ },
+ "gpus_per_hour": {
+  "online": 2284.8,
+  "with_recorded_job": 1828.3,
+  "without_recorded_job": 456.5,
+  "without_job_and_idle": 240.5
+ },
+ "share_of_unrecorded_gpus_in_use_by_clock_shift": {
+  "-3": 0.3439,
+  "-2": 0.3234,
+  "-1": 0.2977,
+  "0": 0.2488,
+  "1": 0.294,
+  "2": 0.3214,
+  "3": 0.3422
+ },
+ "hours_without_samples": 41,
+ "waiting_split": {
+  "no_recorded_job": {
+   "all": {
+    "waiting_gpu_hours": 213540,
+    "enough_close_together": 0.769,
+    "enough_but_spread_out": 0.041,
+    "not_enough": 0.19
+   },
+   "1": {
+    "waiting_gpu_hours": 108630,
+    "enough_close_together": 0.725,
+    "enough_but_spread_out": 0.0,
+    "not_enough": 0.275
+   },
+   "2-8": {
+    "waiting_gpu_hours": 84942,
+    "enough_close_together": 0.835,
+    "enough_but_spread_out": 0.077,
+    "not_enough": 0.088
+   },
+   "9+": {
+    "waiting_gpu_hours": 19968,
+    "enough_close_together": 0.736,
+    "enough_but_spread_out": 0.11,
+    "not_enough": 0.154
+   },
+   "waited up to 24 h": {
+    "waiting_gpu_hours": 78617,
+    "enough_close_together": 0.508,
+    "enough_but_spread_out": 0.081,
+    "not_enough": 0.411
+   },
+   "waited over 24 h": {
+    "waiting_gpu_hours": 134923,
+    "enough_close_together": 0.922,
+    "enough_but_spread_out": 0.017,
+    "not_enough": 0.061
+   }
+  },
+  "and_idle_now": {
+   "all": {
+    "waiting_gpu_hours": 213540,
+    "enough_close_together": 0.526,
+    "enough_but_spread_out": 0.177,
+    "not_enough": 0.297
+   },
+   "1": {
+    "waiting_gpu_hours": 108630,
+    "enough_close_together": 0.59,
+    "enough_but_spread_out": 0.0,
+    "not_enough": 0.41
+   },
+   "2-8": {
+    "waiting_gpu_hours": 84942,
+    "enough_close_together": 0.496,
+    "enough_but_spread_out": 0.354,
+    "not_enough": 0.151
+   },
+   "9+": {
+    "waiting_gpu_hours": 19968,
+    "enough_close_together": 0.308,
+    "enough_but_spread_out": 0.384,
+    "not_enough": 0.308
+   },
+   "waited up to 24 h": {
+    "waiting_gpu_hours": 78617,
+    "enough_close_together": 0.251,
+    "enough_but_spread_out": 0.201,
+    "not_enough": 0.549
+   },
+   "waited over 24 h": {
+    "waiting_gpu_hours": 134923,
+    "enough_close_together": 0.687,
+    "enough_but_spread_out": 0.163,
+    "not_enough": 0.151
+   }
+  },
+  "and_idle_within_3_hours": {
+   "all": {
+    "waiting_gpu_hours": 213540,
+    "enough_close_together": 0.4,
+    "enough_but_spread_out": 0.195,
+    "not_enough": 0.405
+   },
+   "1": {
+    "waiting_gpu_hours": 108630,
+    "enough_close_together": 0.481,
+    "enough_but_spread_out": 0.0,
+    "not_enough": 0.519
+   },
+   "2-8": {
+    "waiting_gpu_hours": 84942,
+    "enough_close_together": 0.348,
+    "enough_but_spread_out": 0.401,
+    "not_enough": 0.251
+   },
+   "9+": {
+    "waiting_gpu_hours": 19968,
+    "enough_close_together": 0.178,
+    "enough_but_spread_out": 0.381,
+    "not_enough": 0.441
+   },
+   "waited up to 24 h": {
+    "waiting_gpu_hours": 78617,
+    "enough_close_together": 0.171,
+    "enough_but_spread_out": 0.172,
+    "not_enough": 0.657
+   },
+   "waited over 24 h": {
+    "waiting_gpu_hours": 134923,
+    "enough_close_together": 0.533,
+    "enough_but_spread_out": 0.209,
+    "not_enough": 0.259
+   }
+  }
+ },
+ "waiting_split_started_in_period": {
+  "no_recorded_job": {
+   "all": {
+    "waiting_gpu_hours": 143434,
+    "enough_close_together": 0.685,
+    "enough_but_spread_out": 0.051,
+    "not_enough": 0.264
+   },
+   "1": {
+    "waiting_gpu_hours": 90172,
+    "enough_close_together": 0.689,
+    "enough_but_spread_out": 0.0,
+    "not_enough": 0.311
+   },
+   "2-8": {
+    "waiting_gpu_hours": 33294,
+    "enough_close_together": 0.629,
+    "enough_but_spread_out": 0.168,
+    "not_enough": 0.203
+   },
+   "9+": {
+    "waiting_gpu_hours": 19968,
+    "enough_close_together": 0.759,
+    "enough_but_spread_out": 0.09,
+    "not_enough": 0.151
+   },
+   "waited up to 24 h": {
+    "waiting_gpu_hours": 78617,
+    "enough_close_together": 0.547,
+    "enough_but_spread_out": 0.064,
+    "not_enough": 0.389
+   },
+   "waited over 24 h": {
+    "waiting_gpu_hours": 64817,
+    "enough_close_together": 0.852,
+    "enough_but_spread_out": 0.036,
+    "not_enough": 0.112
+   }
+  },
+  "and_idle_now": {
+   "all": {
+    "waiting_gpu_hours": 143434,
+    "enough_close_together": 0.493,
+    "enough_but_spread_out": 0.113,
+    "not_enough": 0.394
+   },
+   "1": {
+    "waiting_gpu_hours": 90172,
+    "enough_close_together": 0.529,
+    "enough_but_spread_out": 0.0,
+    "not_enough": 0.471
+   },
+   "2-8": {
+    "waiting_gpu_hours": 33294,
+    "enough_close_together": 0.374,
+    "enough_but_spread_out": 0.324,
+    "not_enough": 0.302
+   },
+   "9+": {
+    "waiting_gpu_hours": 19968,
+    "enough_close_together": 0.526,
+    "enough_but_spread_out": 0.27,
+    "not_enough": 0.204
+   },
+   "waited up to 24 h": {
+    "waiting_gpu_hours": 78617,
+    "enough_close_together": 0.338,
+    "enough_but_spread_out": 0.16,
+    "not_enough": 0.502
+   },
+   "waited over 24 h": {
+    "waiting_gpu_hours": 64817,
+    "enough_close_together": 0.681,
+    "enough_but_spread_out": 0.056,
+    "not_enough": 0.264
+   }
+  },
+  "and_idle_within_3_hours": {
+   "all": {
+    "waiting_gpu_hours": 143434,
+    "enough_close_together": 0.374,
+    "enough_but_spread_out": 0.108,
+    "not_enough": 0.518
+   },
+   "1": {
+    "waiting_gpu_hours": 90172,
+    "enough_close_together": 0.402,
+    "enough_but_spread_out": 0.0,
+    "not_enough": 0.598
+   },
+   "2-8": {
+    "waiting_gpu_hours": 33294,
+    "enough_close_together": 0.301,
+    "enough_but_spread_out": 0.266,
+    "not_enough": 0.434
+   },
+   "9+": {
+    "waiting_gpu_hours": 19968,
+    "enough_close_together": 0.371,
+    "enough_but_spread_out": 0.33,
+    "not_enough": 0.299
+   },
+   "waited up to 24 h": {
+    "waiting_gpu_hours": 78617,
+    "enough_close_together": 0.245,
+    "enough_but_spread_out": 0.15,
+    "not_enough": 0.605
+   },
+   "waited over 24 h": {
+    "waiting_gpu_hours": 64817,
+    "enough_close_together": 0.531,
+    "enough_but_spread_out": 0.056,
+    "not_enough": 0.413
+   }
+  }
+ },
+ "strictest_reading_on_machines_that_start_a_job_within_6_hours": {
+  "all": 0.41,
+  "started_in_period": 0.331
+ },
+ "strictest_reading_by_week": [
+  {
+   "week": 0,
+   "waiting_gpu_hours": 4304,
+   "enough": 0.301,
+   "waiting_gpu_hours_started_in_period": 4304,
+   "enough_started_in_period": 0.301,
+   "enough_without_largest_burst": 0.301,
+   "unrecorded_gpus_in_use": 0.148
+  },
+  {
+   "week": 1,
+   "waiting_gpu_hours": 27310,
+   "enough": 0.245,
+   "waiting_gpu_hours_started_in_period": 27310,
+   "enough_started_in_period": 0.245,
+   "enough_without_largest_burst": 0.245,
+   "unrecorded_gpus_in_use": 0.176
+  },
+  {
+   "week": 2,
+   "waiting_gpu_hours": 15862,
+   "enough": 0.245,
+   "waiting_gpu_hours_started_in_period": 15416,
+   "enough_started_in_period": 0.238,
+   "enough_without_largest_burst": 0.245,
+   "unrecorded_gpus_in_use": 0.132
+  },
+  {
+   "week": 3,
+   "waiting_gpu_hours": 3584,
+   "enough": 0.912,
+   "waiting_gpu_hours_started_in_period": 2615,
+   "enough_started_in_period": 0.884,
+   "enough_without_largest_burst": 0.912,
+   "unrecorded_gpus_in_use": 0.063
+  },
+  {
+   "week": 4,
+   "waiting_gpu_hours": 46502,
+   "enough": 0.494,
+   "waiting_gpu_hours_started_in_period": 44813,
+   "enough_started_in_period": 0.5,
+   "enough_without_largest_burst": 0.802,
+   "unrecorded_gpus_in_use": 0.232
+  },
+  {
+   "week": 5,
+   "waiting_gpu_hours": 22983,
+   "enough": 0.479,
+   "waiting_gpu_hours_started_in_period": 19722,
+   "enough_started_in_period": 0.472,
+   "enough_without_largest_burst": 0.414,
+   "unrecorded_gpus_in_use": 0.239
+  },
+  {
+   "week": 6,
+   "waiting_gpu_hours": 14953,
+   "enough": 0.856,
+   "waiting_gpu_hours_started_in_period": 8855,
+   "enough_started_in_period": 0.818,
+   "enough_without_largest_burst": 0.856,
+   "unrecorded_gpus_in_use": 0.203
+  },
+  {
+   "week": 7,
+   "waiting_gpu_hours": 14571,
+   "enough": 0.906,
+   "waiting_gpu_hours_started_in_period": 3503,
+   "enough_started_in_period": 0.82,
+   "enough_without_largest_burst": 0.906,
+   "unrecorded_gpus_in_use": 0.192
+  },
+  {
+   "week": 8,
+   "waiting_gpu_hours": 20919,
+   "enough": 0.991,
+   "waiting_gpu_hours_started_in_period": 5180,
+   "enough_started_in_period": 0.991,
+   "enough_without_largest_burst": 0.991,
+   "unrecorded_gpus_in_use": 0.28
+  },
+  {
+   "week": 9,
+   "waiting_gpu_hours": 42552,
+   "enough": 0.732,
+   "waiting_gpu_hours_started_in_period": 11716,
+   "enough_started_in_period": 0.695,
+   "enough_without_largest_burst": 0.732,
+   "unrecorded_gpus_in_use": 0.473
+  }
+ ]
+}
