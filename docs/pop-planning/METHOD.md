@@ -61,6 +61,12 @@ At IAD1 additional incoming power cannot relieve the WAN limit. A 1,600 Gbps exp
 
 Sydney has no installed capacity. T12's 36-month view defers a new site, leaving 92 block-months of demand exposed. At 60 months, a March 2027 order delivers in September 2028 and cuts exposure from 379 to 13 block-months. The bundle needs 24 racks, 144 m², 2,400 facility kW, 1,728 cooling kW, 1,200 WAN Gbps, 3,840 checkpoint Gbps and 12 fabric cells. `materials.csv` separates quantities and module sizes. Price the bundle once. Ask for vendor-specific reservation dates, cancellation terms and dependencies before procurement.
 
+### Separate a late delivery from a project that is too small
+
+Use `delivery_gaps.csv` and the Acquisitions tab. The five-year T12 balance splits into 14 blocked block-months before commissioning, 13 from commissioning onward, and 10 where the plan defers a purchase. An order-date change alone cannot solve all three. Evals counts are a subset, never an additional loss.
+
+Under T15, GRU1 has 115 blocked block-months over five years. Three occur before the earliest feed can be ready and 112 remain from readiness onward. Both power and cooling cap the site at 24. Even adding just those two resources runs into a 25-block rack and fabric ceiling. Compare temporary coverage with a larger coordinated upgrade and retest the next bottleneck before reserving assets.
+
 ## Check budget and quality together
 
 [The analyst calculation](capital.py) enumerates a choice to wait or one dated package per metro. For each capital amount, retain the least-cost partial portfolio. Discard a state only when a cheaper or equally priced state with lower or equal total cost already exists. This is exact for the listed alternatives under one capital ceiling and separable regional costs. Funds are constrained once at commitment. Operating cost and missed-work weights affect ranking, outside the capital limit.

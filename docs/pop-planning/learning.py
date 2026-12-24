@@ -61,3 +61,31 @@ def service(allocations, roadmap):
                            review_event_ids="|".join(sorted(active)) if row["blocked_blocks"] else "",
                            evidence_class="SIMULATED"))
     return output
+
+
+def decompose(decisions, monthly, risks):
+    """Separate losses before commissioning from persistent gaps and deferrals."""
+    out = []
+    for d in decisions:
+        key = d["decision_id"]
+        cutoff = d["ready_month"]
+        rows = [r for r in monthly if r["decision_id"] == key]
+        gaps = [r for r in risks if r["decision_id"] == key]
+        def blocked(xs):
+            return sum(r["blocked_blocks"] for r in xs)
+        early = blocked(r for r in rows if cutoff and r["month"] < cutoff)
+        late = blocked(r for r in rows if cutoff and r["month"] >= cutoff)
+        hold = 0 if cutoff else blocked(rows)
+        if early + late + hold != d["blocked_block_months"] or blocked(gaps) != d["blocked_block_months"]:
+            raise ValueError("Unreconciled service gap for " + key)
+        end = max(x["month"] for x in rows)
+        limits = [r["pop_id"]+"="+r["limiting_resource"] for r in rows
+                  if r["month"] == end and (r["facility_kw"] or r["racks"])]
+        out.append(dict(scenario=d["scenario"], horizon_months=d["horizon_months"],
+                        region=d["region"], metro=d["metro"], decision_id=key,
+                        ready_month=cutoff, before_ready=early, from_ready=late, hold=hold,
+                        evals=blocked(g for g in gaps if g["team"]=="Evals"),
+                        milestone_team_months=sum(bool(g["review_event_ids"]) for g in gaps),
+                        end_limits=" / ".join(limits) or "No installed site",
+                        evidence_class="SIMULATED"))
+    return out

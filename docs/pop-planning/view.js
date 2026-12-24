@@ -86,6 +86,20 @@ function filterData(){
  });
  chosen=A.filter(r=>r.kind!=='no_buy').sort((a,b)=>nums(a.order_month,b.order_month));
 }
+function residual(){
+ const lines=D.delivery.filter(x=>x.horizon_months===H&&x.scenario===s&&metros.includes(x.metro));
+ const wait=sum(lines,'hold'),early=sum(lines,'before_ready'),late=sum(lines,'from_ready');
+ if(!wait&&!early&&!late)return '';
+ const keys=v=>v.split(' / ').map(x=>{
+   const [id,k]=x.split('=');
+   return k?esc(id)+' · '+esc(k.split('|').map(i=>names[i]||i).join(' + ')):esc(id);
+ }).join('<br>');
+ return '<section><h2>Would an earlier order solve the gap?</h2>'+
+ note('All gaps are block-months. Work blocked before commissioning may need temporary service. Work still blocked after delivery needs another option or a roadmap change. Held projects have no ready date.')+
+ table(['Metro','Before ready','From ready','On hold','Of which Evals¹','Final limits by site'],lines.filter(x=>x.before_ready+x.from_ready+x.hold).map(r=>[link(r.metro),num(r.before_ready),num(r.from_ready),num(r.hold),num(r.evals),keys(r.end_limits)]),[1,2,3,4],'Residual gaps')+
+ '<div class="box warn">'+esc(num(early)+' before readiness + '+num(late)+' from readiness + '+num(wait)+' on hold = '+num(early+late+wait)+' unserved. Check mandatory milestones before committing.')+'</div>'+
+ note('¹ Evaluation gaps are included once in the other columns. Open Roadmaps for the affected months. End limits describe installed resources, including tied constraints.')+'</section>';
+}
 function overview(){
  const peak=rs.find(r=>r.forecast_blocks===max(rs,'forecast_blocks')),focus=chosen[0],first=rs.find(r=>r.blocked_blocks>0);
  let msg=focus?'First order window · '+date(focus.order_month)+' at '+focus.pop_id:'Hold capital for this scope';
@@ -108,6 +122,7 @@ function overview(){
  '<section><div class="flex space"><h2>Acquisition calendar</h2><button id="export">Download decisions</button></div>'+note('Select a metro to inspect the bottleneck. “Start by” works back from the first gap. The economic choice may tolerate a delay.')+
  table(['Metro','POP','Choice','First gap','Start by','Order','Ready','Capital','Gap before → after'],ranked.map(a=>[link(a.metro),esc(a.pop_id||'—'),esc(kind(a)),date(a.first_gap_month),date(a.latest_start_month),date(a.order_month),date(a.ready_month),cash(a.capex_usd),num(a.baseline_blocked_block_months)+' → '+num(a.blocked_block_months)]),[7,8],'Acquisition calendar')+
  note('Gap totals use block-months. One block unavailable for two months counts as two. Each metro can take at most one listed project in this planning window.')+'</section>'+
+ residual()+
  '<section><h2>Monthly resource requirements</h2>'+note('Racks, white space and IT load express unconstrained need. The service ceiling also accounts for cooling, fabric and network limits.')+
  table(['Month','Plan','Forecast','Racks','Space m²','IT kW','Usable IT kW','Served','Blocked','Idle'],rs.map(r=>[date(r.month),...[r.por,r.forecast_blocks,r.required_racks,r.required_m2,r.required_it_kw,r.usable_it_kw,r.served_blocks,r.blocked_blocks,r.idle_blocks].map(num)]),[1,2,3,4,5,6,7,8,9],'Monthly resource requirements')+'</section>';
 }

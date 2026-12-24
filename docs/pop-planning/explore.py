@@ -8,7 +8,7 @@ import math
 from pathlib import Path
 
 from capital import frontier, regret
-from learning import replay, service
+from learning import decompose, replay, service
 
 HERE = Path(__file__).resolve().parent
 INPUTS = ("archive", "history", "sites", "options", "roadmap", "block", "teams")
@@ -76,6 +76,7 @@ def build(inputs, results, out):
     data["challenger"] = replay(data["backtest"])
     service_rows = service(data.pop("allocations"), data["roadmap"])
     data["risks"] = [r for r in service_rows if r["blocked_blocks"]]
+    data["delivery"] = decompose(data["decisions"], data["monthly"], data["risks"])
     exposure = {}
     for r in service_rows:
         k = r["decision_id"]
@@ -89,6 +90,7 @@ def build(inputs, results, out):
     app = (HERE / "view.js").read_text(encoding="utf-8")
     html = html.replace("__POP_JS__",app).replace("__POP_DATA__",payload)
     out.mkdir(exist_ok=False,parents=True)
+    write_csv(out / "delivery_gaps.csv",data["delivery"])
     write_csv(out / "team_service.csv",service_rows)
     write_csv(out / "challenger.csv",data["challenger"])
     write_csv(out / "capital_frontier.csv",curve)

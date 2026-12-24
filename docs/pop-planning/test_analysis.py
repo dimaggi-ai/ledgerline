@@ -82,6 +82,14 @@ class BundleTests(unittest.TestCase):
             rows = [r for r in csv.DictReader(f) if r["scenario"]=="T12" and r["horizon_months"]=="60"]
         self.assertEqual(sum(int(x["blocked_blocks"]) for x in rows),37)
         self.assertEqual(sum(bool(x["review_event_ids"]) for x in rows),16)
+        with (path / "delivery_gaps.csv").open() as f:
+            records = list(csv.DictReader(f))
+        balance = [r for r in records if r["scenario"]=="T12" and r["horizon_months"]=="60"]
+        self.assertEqual([sum(int(r[k]) for r in balance)
+                          for k in ("before_ready", "from_ready", "hold", "evals")], [14,13,10,30])
+        gru = next(x for x in records if x["decision_id"] == "D-T15-GRU-60")
+        self.assertEqual((gru["before_ready"],gru["from_ready"],gru["end_limits"]),
+                         ("3","112","GRU1=power|cooling"))
         self.assertFalse("__POP_JS__" in (path / "Open.html").read_text(encoding="utf-8"))
         with self.assertRaises(FileExistsError):
             build(self.source, self.results, path)
