@@ -4,8 +4,7 @@ Strict provenance contract:
 - EXTERNAL fields hold ONLY verbatim figures, bounds, or ranges explicitly stated in the
   cited paper, each paired with a non-empty `source_locator` (section/table/figure) and a
   short quote (< 15 words) where helpful. Unstated figures are `None` (never guessed).
-- Derived values (e.g. mean time between unexpected interruptions computed from count &
-  window) live in a separate `derived_metrics` dictionary explicitly labeled `derived` with
+- Derived values (e.g. calendar hours per unexpected interruption) live in a separate `derived_metrics` dictionary explicitly labeled `derived` with
   their formula.
 - Scale performance levers (`goodput_gain_pp`, `downtime_or_rework_reduction_pp`) are
   `SIMULATED` modeling assumptions informed by published traces, never measured production
@@ -71,46 +70,41 @@ EXTERNAL_EMPIRICAL_BENCHMARKS: List[EmpiricalClusterRecord] = [
     EmpiricalClusterRecord(
         benchmark_id="meta_llama3_405b_2024",
         title="Meta Llama 3 405B Pre-Training Cluster (16,384 H100 GPUs)",
-        source_citation="Dubey et al., 'The Llama 3 Herd of Models', arXiv:2407.21783",
-        publication_date="2024-07-23",
+        source_citation="Dubey et al., 'The Llama 3 Herd of Models', arXiv:2407.21783v3",
+        publication_date="2024-11-23",
         cluster_gpus=ExternalField(
             value=16_384,
-            source_locator="arXiv:2407.21783 §3.3.2",
-            quote="16K H100 GPUs",
+            source_locator="arXiv:2407.21783v3 Table 4",
         ),
         observation_window=ExternalField(
             value="54 days",
-            source_locator="arXiv:2407.21783 §3.3.2",
-            quote="54-day snapshot of pre-training",
+            source_locator="arXiv:2407.21783v3 §3.3.4",
         ),
         unexpected_interruptions=ExternalField(
             value=419,
-            source_locator="arXiv:2407.21783 §3.3.2, Table 4",
-            quote="419 unexpected interruptions",
+            source_locator="arXiv:2407.21783v3 §3.3.4, Table 5",
         ),
         mtbf_hours=ExternalField(
             value=None,
-            source_locator="arXiv:2407.21783 §3.3.2 (MTBF not explicitly stated; see derived_metrics)",
+            source_locator="arXiv:2407.21783v3 §3.3.4 (MTBF not explicitly stated; see derived_metrics)",
         ),
         effective_training_time=ExternalField(
             value=">90%",
-            source_locator="arXiv:2407.21783 §3.3.2",
-            quote="effective training time of over 90%",
+            source_locator="arXiv:2407.21783v3 §3.3.4",
         ),
         reported_mfu=ExternalField(
             value="38-43%",
-            source_locator="arXiv:2407.21783 §3.3.2",
-            quote="38-43% BF16 MFU",
+            source_locator="arXiv:2407.21783v3 Table 4 (all configurations)",
         ),
         key_failure_driver=ExternalField(
-            value="30.1% GPU/NVLink + 17.2% HBM3; 3 of 419 required manual intervention",
-            source_locator="arXiv:2407.21783 §3.3.2, Table 4",
-            quote="only 3 of these interruptions required significant manual intervention",
+            value="148 faulty-GPU events (Table 5 prints 30.1%), 72 HBM3 events, 3 significant manual interventions.",
+            source_locator="arXiv:2407.21783v3 §3.3.4, Table 5",
         ),
         derived_metrics={
+            # Legacy key for the elapsed calendar ratio. The window includes downtime.
             "mean_hours_between_unexpected_interruptions": DerivedMetric(
                 value=round((54.0 * 24.0) / 419.0, 2),  # 3.09 hrs
-                formula="(54 days * 24 hours/day) / 419 unexpected interruptions",
+                formula="(54 calendar days * 24 hours/day) / 419 unexpected interruptions",
                 evidence_class="derived",
             )
         },
@@ -233,7 +227,7 @@ SCALE_PERFORMANCE_LEVERS: List[ScalePerformanceLever] = [
         mechanism="Replaces manual ticket triage (45m MTTR assumption) with heartbeat eviction & warm spares (5m MTTR assumption).",
         goodput_gain_pp=4.2,
         downtime_or_rework_reduction_pp=3.8,
-        inspired_by="Meta Llama 3 (arXiv:2407.21783 §3.3.2: 3/419 manual) & MegaScale (arXiv:2402.15627 §5)",
+        inspired_by="Meta Llama 3 (arXiv:2407.21783v3 §3.3.4: 3 significant manual interventions) & MegaScale (arXiv:2402.15627 §5)",
         is_pure_assumption=False,
     ),
     ScalePerformanceLever(
@@ -316,22 +310,28 @@ def evaluate_empirical_scale_calibration(
         )
     ) * 100.0
 
-    # Derived mean time between unexpected interruptions from Llama 3 (419 in 54 days -> 3.09 hrs)
+    # Preserve the existing sensitivity scenario. Using the rounded calendar
+    # ratio as uptime in a new cycle is a modeling assumption. The counts do
+    # not identify per-cycle uptime, restoration time or hardware MTBF.
     llama3 = EXTERNAL_EMPIRICAL_BENCHMARKS[0]
-    derived_mtbi = llama3.derived_metrics["mean_hours_between_unexpected_interruptions"]
-    mtbi_hrs = derived_mtbi.value
-    manual_mttr_hrs = 0.75  # 45 min manual recovery assumption
-    auto_mttr_hrs = 0.083  # 5 min automated isolation + warm spares assumption
-    manual_availability = mtbi_hrs / (mtbi_hrs + manual_mttr_hrs)
-    auto_availability = mtbi_hrs / (mtbi_hrs + auto_mttr_hrs)
+    exposure = llama3.derived_metrics["mean_hours_between_unexpected_interruptions"]
+    assumed_uptime = exposure.value
+    manual_mttr_hrs = 0.75
+    auto_mttr_hrs = 0.083
+    manual_availability = assumed_uptime / (assumed_uptime + manual_mttr_hrs)
+    auto_availability = assumed_uptime / (assumed_uptime + auto_mttr_hrs)
 
     return {
         "external_benchmarks": [asdict(b) for b in EXTERNAL_EMPIRICAL_BENCHMARKS],
         "llama3_fault_storm_replay": {
             "cluster_gpus": llama3.cluster_gpus.value,
-            "derived_mean_hours_between_interruptions": mtbi_hrs,
-            "derived_formula": derived_mtbi.formula,
-            "derived_evidence_class": derived_mtbi.evidence_class,
+            "derived_mean_hours_between_interruptions": exposure.value,  # legacy key
+            "calendar_hours_per_unexpected_event": exposure.value,
+            "derived_formula": exposure.formula,
+            "derived_evidence_class": exposure.evidence_class,
+            "assumed_uptime_hours": assumed_uptime,
+            "assumed_manual_recovery_hours": manual_mttr_hrs,
+            "assumed_automated_recovery_hours": auto_mttr_hrs,
             "manual_recovery_availability": round(manual_availability, 4),
             "automated_isolation_availability": round(auto_availability, 4),
             "availability_gain_pp": round((auto_availability - manual_availability) * 100.0, 2),

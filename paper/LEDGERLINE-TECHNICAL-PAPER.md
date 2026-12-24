@@ -1,9 +1,9 @@
 # Ledgerline: Transparent, Governed Demand-to-Delivery Capacity, Physical Data-Center TCO, and Empirical Scale Calibration for Coherent AI Clusters
 
 **Authors:** DIMAGGI AI Infrastructure Research  
-**Date:** December 10, 2026  
+**Date:** December 10, 2026 · Source correction December 13, 2026
 **Repository:** `https://github.com/dimaggi-ai/ledgerline`  
-**Evidence Classes:** Every number in this paper is explicitly labeled: **`EXTERNAL`** (dated published empirical cluster traces and industry surveys) or **`SIMULATED`** (deterministic offline Ledgerline models, `seed=42`, `horizon_weeks=104`, reproduced via `paper/generate_figures.py`). No claim in this paper represents live production cluster telemetry.
+**Evidence Classes:** **`EXTERNAL`** identifies published cluster observations and industry surveys. **`DERIVED`** identifies calculations from those observations. **`SIMULATED`** identifies model outputs (deterministic offline Ledgerline models, `seed=42`, `horizon_weeks=104`, reproduced via `paper/generate_figures.py`). No claim in this paper represents live production cluster telemetry.
 
 ---
 
@@ -13,10 +13,10 @@ Frontier AI infrastructure fails when organizations conflate unconstrained deman
 
 We present **Ledgerline**, an open-source, transparent, agent-assisted Demand-to-Delivery capacity and data-center economics engine governed by the **DIMAGGI `fabric-qualification/v1` schema**, closed-identity conservation laws, multi-dialect SQL views (SQLite, DuckDB, BigQuery), and a deterministic **Policy Firewall**. Every number traces through an immutable SHA-256 Lineage DAG down to its explicit algebraic formula and dated provenance.
 
-Following rigorous cross-review hardening (`45/45` unit/integration/regression tests, `13/13` failable accounting invariants, and `12/12` adversarial & physical chaos tests passing), we evaluate Ledgerline across a 24-month six-team frontier AI simulation (`SIMULATED`, `seed=42`) with modeling assumptions informed by published open-source cluster traces (**Meta Llama 3 405B** `arXiv:2407.21783`, **ByteDance MegaScale** `arXiv:2402.15627`, **InternLM/Acme** `arXiv:2403.07648`) and data-center surveys (**Uptime Institute 2024–2025**, **JLL 2026**, **Cushman & Wakefield**):
+We evaluate Ledgerline across a 24-month six-team frontier AI simulation (`SIMULATED`, `seed=42`) with modeling assumptions informed by published open-source cluster traces (**Meta Llama 3 405B** `arXiv:2407.21783v3`, **ByteDance MegaScale** `arXiv:2402.15627`, **InternLM/Acme** `arXiv:2403.07648`) and data-center surveys (**Uptime Institute 2024–2025**, **JLL 2026**, **Cushman & Wakefield**):
 - **Coherent-Cluster Capacity & Error Economics (`SIMULATED`):** Total 24-month baseline spend is **`$314.23M`** (`68.15%` fabric-driven goodput; `97.54%` driver-mapped non-accelerator spend; `1.71%` baseline WAPE with zero baseline contamination under 2-quarter vendor slips; `$4.33M` spot-capped Asymmetric CFE).
 - **Transparent 100 MW Data Center TCO, Financing & $k$-Model Alignment (`SIMULATED`):** A 100 MW gross (`80 MW` critical IT load at `PUE = 1.25`, `120 kW/rack`, `64,000` accelerators) liquid-cooled build requires **`$3.04B`** CapEx (`$17.6M/MW` Cushman & Wakefield greenfield infrastructure + `$20.4M/MW` assumed IT silicon/liquid fit-out; sensitivity range `$30M–$40M/MW` loaded). All-in TCO per useful GPU-hour ranges from **`$2.26/hr`** (Hyperscaler IG Debt, `WACC 7.8%`, `DSCR 3.60x`) to **`$2.42/hr`** (Distributed Federated Co-Op, `WACC 9.9%`, `DSCR 2.69x`) to **`$2.63/hr`** (Neocloud GPU DDTL SPV, `WACC 12.5%`, `DSCR 1.91x`). A 13-week transformer slip + 15% IT-load derate slips `3/3` $k$-model milestones and delays **`$82.7M`** in launch revenue.
-- **Scale Performance Levers (`SIMULATED` assumptions informed by `EXTERNAL` traces):** Combining automated fault isolation + warm spares, async NVMe checkpointing, 3D-parallel comm overlap on 1:1 non-blocking fabric, and topology-aware bin-packing + reclamation credits cuts Neocloud DDTL cost per useful GPU-hour by **`-19.01%`** (`$2.63 -> $2.13/hr`, **`+$322.9M/yr` EBITDA uplift**), while automated isolation raises 16,384-GPU availability under the derived Llama 3 interruption cadence (`54d * 24h / 419 = 3.09 hr/interruption`, `derived`) from **`80.5%`** (manual) to **`97.4%`**.
+- **Scale Performance Levers (`SIMULATED` assumptions informed by `EXTERNAL` traces):** Combining automated fault isolation + warm spares, async NVMe checkpointing, 3D-parallel comm overlap on 1:1 non-blocking fabric, and topology-aware bin-packing + reclamation credits cuts Neocloud DDTL cost per useful GPU-hour by **`19.01%`** (`$2.63 -> $2.13/hr`, **`+$322.9M/yr` EBITDA uplift**). In a separate recovery model, shortening the assumed recovery time increases simulated availability from **`80.5%`** to **`97.4%`**.
 
 ---
 
@@ -74,14 +74,14 @@ Every `EXTERNAL` cell below holds ONLY figures, bounds, or ranges explicitly sta
 
 | Benchmark (`EXTERNAL`) | Source & Locator | Scale | Window | Interruptions / MTBF | Effective Time / MFU | Additional Stated Findings |
 |---|---|---:|---|---|---|---|
-| **Meta Llama 3 405B** | `arXiv:2407.21783` (`§3.3.2, Table 4`, Jul 2024) | 16,384 H100s | 54 days | `419` unexpected; MTBF: `null` (derived: `3.09 hr/int.`) | `>90%` eff. time; `38–43%` BF16 MFU | `30.1%` GPU/NVLink + `17.2%` HBM3; `3/419` manual |
+| **Meta Llama 3 405B** | `arXiv:2407.21783v3` ([§3.3.4 and Tables 4–5](https://arxiv.org/html/2407.21783v3), Nov 2024) | 16,384 H100s | 54 days | `419` unexpected events, MTBF unreported | `>90%` eff. time; `38–43%` BF16 MFU across configurations | 148 faulty-GPU events and 72 HBM3 events, 3 significant manual interventions |
 | **ByteDance MegaScale** | `arXiv:2402.15627` (NSDI 2024, `Abstract, Table 2, §6.2–6.3`) | 12,288 GPUs | several weeks | `>100` restarts (`§6.2`); MTBF: `null` | `>90%` eff. time (`§6.3`); `55.2%` MFU (`1.34x` over Megatron-LM `41.2%`) | 3D-parallel comm overlap & heartbeat auto-eviction (`§3, §5`) |
 | **Acme / InternLM** | `arXiv:2403.07648` (NSDI 2024, `§1, §2.2–2.3, Table 2–3, §3.1, §3.3, §5.2`) | 4,704 A100s (Seren 2,288 + Kalos 2,416) | Mar–Aug 2023 (6 mos) | `null` (Table 3 per-category only; no trace-wide total); MTBF: `null` | eff. time: `null`; MFU: `null` (`~40%` median SM activity, `§3.3`) | `~40%` jobs fail (`§3.1`); infra failures `>82%` of failed GPU time (`§5.2`) |
 
 ### 3.2 Quantified Scale Performance Levers (`SIMULATED` Assumptions Informed by `EXTERNAL` Traces)
 
 All `goodput_gain_pp` and `downtime_or_rework_reduction_pp` values below are **`SIMULATED` modeling assumptions** informed by the published traces above (applied to the Neocloud DDTL SPV baseline at `68.15%` goodput, `$2.63/useful-hr`):
-1. **Automated Host Isolation + Pre-Warmed Spare Pool (`+4.2 pp` assumed goodput gain; inspired by Llama 3 `§3.3.2` & MegaScale `§5`):** Under the derived Llama 3 interruption cadence (`54d * 24h / 419 = 3.09 hr/interruption`, `derived`), cutting assumed MTTR from 45m to 5m lifts availability from **`80.5%`** to **`97.4%`** (`+16.9 pp`).
+1. **Automated Host Isolation + Pre-Warmed Spare Pool (`+4.2 pp` assumed goodput gain; inspired by Llama 3 `§3.3.4` & MegaScale `§5`):** [S] The 54-day observation window gives 3.09 calendar hours per unexpected event, including downtime. The [simulation](../src/ledgerline/empirical_benchmarks.py) reuses that rounded number as **assumed uptime**. With availability defined as uptime divided by uptime plus recovery time, changing assumed recovery from 0.75 hours to 0.083 hours gives 80.5% and 97.4% (+16.9 percentage points). The study did not observe these recovery durations or the simulated gain.
 2. **Asynchronous Tier-1 NVMe / In-Memory Checkpointing (`+2.8 pp` assumed; inspired by Acme `§5.2` & MegaScale `§5.2`):** Removes synchronous checkpoint serialization stalls.
 3. **3D-Parallel Comm/Compute Overlap + 1:1 Non-Blocking Fabric (`+5.5 pp` assumed; inspired by MegaScale `Table 2`):** Eliminates 2:1 rail oversubscription bottlenecks.
 4. **Contiguous Topology Bin-Packing + Reclamation Credit Backfill (`+3.5 pp` pure `SIMULATED` modeling assumption; informed by decoupled eval scheduling in Acme `§5.3`):** Packs slices inside scale-up domains and incentivizes voluntary quota release.
@@ -93,9 +93,29 @@ Together, these assumed levers raise goodput to **`84.15%`**, cut TCO per useful
 `ledgerline.cli chaos` executes 12 deterministic adversarial and physical chaos experiments (`tests/test_wave4_chaos_tco_empirical.py`): 10M-GPU single-fabric attack, `NaN` PolicyFirewall injection, agent self-approval attack, frozen-proposal mutation attack, perturbed conservation bucket (`+120` overflow), future-to-past Lineage DAG temporal leakage, thermodynamically impossible `PUE = 0.85`, thermal PUE spike (`1.25 -> 1.65`) + 30% IT-load curtailment, simultaneous 6-shock hurricane over 104 weeks, hurricane deterministic replay, air-cooled 40 kW rack-space exhaustion, and SHA-256 audit-chain tamper detection. **All 12/12 pass fail-closed with zero silent corruption.**
 
 ![Scale Performance Assumptions & Chaos Verification](figures/fig6_empirical_scale_levers_and_chaos.png)
-*Figure 6 (`SIMULATED` replay; assumptions informed by `EXTERNAL` `arXiv:2407.21783`, `arXiv:2402.15627` & `arXiv:2403.07648`): (A) Progressive unit-cost reduction across 4 assumed scale levers. (B) Fault-storm availability under derived Llama 3 interruption cadence (`3.09 hr/int.`) and 12/12 chaos verification.*
+*Figure 6 (`SIMULATED` replay; assumptions informed by `EXTERNAL` `arXiv:2407.21783v3`, `arXiv:2402.15627` & `arXiv:2403.07648`): (A) Progressive unit-cost reduction across 4 assumed scale levers. (B) Availability with 3.09 hours of assumed uptime per cycle. The separate chaos bar counts passed checks.*
 
 ---
+
+### What does one interruption every three hours mean?
+
+[S] **Question and method.** How much does the answer change when maintenance counts? [Dubey et al., revision 3, §3.3.4 and Table 5](https://arxiv.org/abs/2407.21783v3) report 466 interruptions over 54 days, including 47 planned events. Using the same 1,296 calendar hours, we divide first by 419 unexpected interruptions and then by all 466. The [input and results](exposure/README.md) preserve the denominator choice.
+
+![Calendar hours per recorded interruption under two counting rules](exposure/plot.svg)
+
+[S] **Result.** The two ratios are 3.093 and 2.781 hours per event. The study reports three significant manual interventions. Table 5 also prints 148 faulty-GPU events and 30.1% in the same row. Dividing 148 by 419 yields 35.3% to one decimal place. We retain the discrepancy and exclude that percentage from calibration. Table 4 describes utilization across configurations. It does not classify failures.
+
+[J] **Interpretation and threats.** Scheduling a maintenance window changes the second statistic even if unplanned incidents stay constant. Neither calculation subtracts downtime or observes component exposure. We cannot infer component MTBF, restore latency, independence, or spare demand from either. An accounting system should preserve the original event categories until the decision being costed is explicit.
+
+[S] [From Detection to Recovery, revision 5](https://arxiv.org/abs/2605.09370v5) analyzes operational logs and monitoring series at the session level. [J] That finer evidence would allow recovery phases to be separated. Our public aggregate supports a narrower denominator check.
+
+**Reproduce in three commands** (repository root, Python 3.10+)
+
+```sh
+python3 paper/exposure/run.py
+python3 paper/exposure/run.py --check
+python3 -m unittest discover -s paper/exposure
+```
 
 ## 4. Recommendations & Next-Generation Improvements
 

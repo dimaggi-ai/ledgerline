@@ -24,3 +24,11 @@ jobs:
         run: PYTHONPATH=src python3 -m ledgerline.cli verify-invariants
       - name: Check web JS syntax
         run: node --check web/app.js
+      - name: Install pinned paper renderer in a separate environment
+        run: |
+          python3 -m venv "$RUNNER_TEMP/ledgerline-figures"
+          "$RUNNER_TEMP/ledgerline-figures/bin/python3" -m pip install --no-cache-dir '.[figures]'
+      - name: Test figure reproduction and drift detection
+        run: '"$RUNNER_TEMP/ledgerline-figures/bin/python3" -m unittest paper.test_generate_figures'
+      - name: Verify committed paper figures and metrics
+        run: '"$RUNNER_TEMP/ledgerline-figures/bin/python3" paper/generate_figures.py --check'
