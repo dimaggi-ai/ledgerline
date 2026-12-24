@@ -1,0 +1,165 @@
+{
+ "captured_at": "2026-12-22T07:52:06Z",
+ "cases": [
+  {
+   "case": "c01",
+   "job": "train-b",
+   "cause_removed": "raise the queue's GPU quota from 8 to 16",
+   "pods_wanted": 1,
+   "pods_running": 1,
+   "pods_started_after_capture": 1,
+   "last_start": "2026-12-22T07:52:42Z",
+   "confirmed": true
+  },
+  {
+   "case": "c02",
+   "job": "train-b",
+   "cause_removed": "let the silent node report again",
+   "pods_wanted": 1,
+   "pods_running": 1,
+   "pods_started_after_capture": 1,
+   "last_start": "2026-12-22T07:55:57Z",
+   "confirmed": true
+  },
+  {
+   "case": "c03",
+   "job": "train-c",
+   "cause_removed": "submit the same 8 GPUs as four 2-GPU pods",
+   "pods_wanted": 4,
+   "pods_running": 4,
+   "pods_started_after_capture": 4,
+   "last_start": "2026-12-22T07:54:44Z",
+   "confirmed": true
+  },
+  {
+   "case": "c04",
+   "job": "train-c",
+   "cause_removed": "submit the same job with 16 CPUs instead of 64",
+   "pods_wanted": 1,
+   "pods_running": 1,
+   "pods_started_after_capture": 1,
+   "last_start": "2026-12-22T07:54:44Z",
+   "confirmed": true
+  },
+  {
+   "case": "c05",
+   "job": "train-b",
+   "cause_removed": "raise the borrowing limit from 8 to 16",
+   "pods_wanted": 2,
+   "pods_running": 2,
+   "pods_started_after_capture": 2,
+   "last_start": "2026-12-22T07:52:42Z",
+   "confirmed": true
+  },
+  {
+   "case": "c06",
+   "job": "train-b",
+   "cause_removed": "set the queue's stop policy to None",
+   "pods_wanted": 1,
+   "pods_running": 1,
+   "pods_started_after_capture": 1,
+   "last_start": "2026-12-22T07:52:40Z",
+   "confirmed": true
+  },
+  {
+   "case": "c07",
+   "job": "train-b",
+   "cause_removed": "remove the taint from the nodes",
+   "pods_wanted": 1,
+   "pods_running": 1,
+   "pods_started_after_capture": 1,
+   "last_start": "2026-12-22T07:52:42Z",
+   "confirmed": true
+  },
+  {
+   "case": "c08",
+   "job": "train-b",
+   "cause_removed": "add one empty node",
+   "pods_wanted": 1,
+   "pods_running": 1,
+   "pods_started_after_capture": 1,
+   "last_start": "2026-12-22T07:52:42Z",
+   "confirmed": true
+  },
+  {
+   "case": "c09",
+   "job": "train-c",
+   "cause_removed": "submit the same job with the label the nodes carry",
+   "pods_wanted": 1,
+   "pods_running": 1,
+   "pods_started_after_capture": 1,
+   "last_start": "2026-12-22T07:52:41Z",
+   "confirmed": true
+  },
+  {
+   "case": "c10",
+   "job": "train-b",
+   "cause_removed": "add one empty node",
+   "pods_wanted": 2,
+   "pods_running": 2,
+   "pods_started_after_capture": 1,
+   "last_start": "2026-12-22T07:52:40Z",
+   "confirmed": true
+  },
+  {
+   "case": "c11",
+   "job": "train-c",
+   "cause_removed": "submit the same job with 16 CPUs instead of 64",
+   "pods_wanted": 1,
+   "pods_running": 1,
+   "pods_started_after_capture": 1,
+   "last_start": "2026-12-22T07:54:44Z",
+   "confirmed": true
+  },
+  {
+   "case": "c12",
+   "job": "train-b",
+   "cause_removed": "let the silent node report again",
+   "pods_wanted": 1,
+   "pods_running": 1,
+   "pods_started_after_capture": 1,
+   "last_start": "2026-12-22T07:55:52Z",
+   "confirmed": true
+  },
+  {
+   "case": "c13",
+   "job": "train-b",
+   "cause_removed": "remove the taint from the nodes",
+   "pods_wanted": 1,
+   "pods_running": 1,
+   "pods_started_after_capture": 1,
+   "last_start": "2026-12-22T07:52:40Z",
+   "confirmed": true
+  },
+  {
+   "case": "c14",
+   "job": "train-c",
+   "cause_removed": "submit the same job with the label the nodes carry",
+   "pods_wanted": 1,
+   "pods_running": 1,
+   "pods_started_after_capture": 1,
+   "last_start": "2026-12-22T07:52:40Z",
+   "confirmed": true
+  },
+  {
+   "case": "c15",
+   "job": "train-c",
+   "cause_removed": "submit the same 8 GPUs as four 2-GPU pods",
+   "pods_wanted": 4,
+   "pods_running": 4,
+   "pods_started_after_capture": 4,
+   "last_start": "2026-12-22T07:55:53Z",
+   "confirmed": true
+  },
+  {
+   "case": "c16",
+   "job": "train-b",
+   "cause_removed": "add one empty node",
+   "pods_wanted": 1,
+   "pods_running": 1,
+   "pods_started_after_capture": 1,
+   "last_start": "2026-12-22T07:52:40Z",
+   "confirmed": true
+  }
+ ]
+}

@@ -1,0 +1,98 @@
+# kubectl get events -n c15
+2026-12-22T07:48:27.249981Z  Normal   CreatedWorkload          job/train-a1  Created Workload: c15/job-train-a1-8da42
+2026-12-22T07:48:27.252169Z  Normal   CreatedWorkload          job/train-a2  Created Workload: c15/job-train-a2-627eb
+2026-12-22T07:48:27.255277Z  Normal   QuotaReserved            workload/job-train-a1-8da42  Quota reserved in ClusterQueue cq-c15, wait time since queued was 0s
+2026-12-22T07:48:27.255306Z  Normal   Admitted                 workload/job-train-a1-8da42  Admitted by ClusterQueue cq-c15, wait time since reservation was 0s
+2026-12-22T07:48:27.259814Z  Normal   CreatedWorkload          job/train-a3  Created Workload: c15/job-train-a3-13a85
+2026-12-22T07:48:27.267579Z  Normal   CreatedWorkload          job/train-a4  Created Workload: c15/job-train-a4-cfd57
+2026-12-22T07:48:27.268078Z  Normal   QuotaReserved            workload/job-train-a2-627eb  Quota reserved in ClusterQueue cq-c15, wait time since queued was 0s
+2026-12-22T07:48:27.268089Z  Normal   Admitted                 workload/job-train-a2-627eb  Admitted by ClusterQueue cq-c15, wait time since reservation was 0s
+2026-12-22T07:48:27.274977Z  Normal   QuotaReserved            workload/job-train-a3-13a85  Quota reserved in ClusterQueue cq-c15, wait time since queued was 0s
+2026-12-22T07:48:27.274986Z  Normal   Admitted                 workload/job-train-a3-13a85  Admitted by ClusterQueue cq-c15, wait time since reservation was 0s
+2026-12-22T07:48:27.277189Z  Normal   Started                  job/train-a2  Admitted by clusterQueue cq-c15
+2026-12-22T07:48:27.280222Z  Normal   Started                  job/train-a1  Admitted by clusterQueue cq-c15
+2026-12-22T07:48:27.309202Z  Normal   Started                  job/train-a3  Admitted by clusterQueue cq-c15
+2026-12-22T07:48:27.310840Z  Normal   QuotaReserved            workload/job-train-a4-cfd57  Quota reserved in ClusterQueue cq-c15, wait time since queued was 0s
+2026-12-22T07:48:27.310847Z  Normal   Admitted                 workload/job-train-a4-cfd57  Admitted by ClusterQueue cq-c15, wait time since reservation was 0s
+2026-12-22T07:48:27.316833Z  Normal   Started                  job/train-a4  Admitted by clusterQueue cq-c15
+2026-12-22T07:48:27Z  Normal   Scheduled                pod/train-a1-jwc8b  Successfully assigned c15/train-a1-jwc8b to gpu-c15-n2
+2026-12-22T07:48:27Z  Normal   Scheduled                pod/train-a2-nrg55  Successfully assigned c15/train-a2-nrg55 to gpu-c15-n1
+2026-12-22T07:48:27Z  Normal   Scheduled                pod/train-a3-qtdcp  Successfully assigned c15/train-a3-qtdcp to gpu-c15-n3
+2026-12-22T07:48:27Z  Normal   Scheduled                pod/train-a4-rsx9s  Successfully assigned c15/train-a4-rsx9s to gpu-c15-n4
+2026-12-22T07:48:27Z  Normal   SuccessfulCreate         job/train-a1  Created pod: train-a1-jwc8b
+2026-12-22T07:48:27Z  Normal   SuccessfulCreate         job/train-a2  Created pod: train-a2-nrg55
+2026-12-22T07:48:27Z  Normal   SuccessfulCreate         job/train-a3  Created pod: train-a3-qtdcp
+2026-12-22T07:48:27Z  Normal   SuccessfulCreate         job/train-a4  Created pod: train-a4-rsx9s
+2026-12-22T07:49:01.591655Z  Normal   CreatedWorkload          job/train-b  Created Workload: c15/job-train-b-bdf8d
+2026-12-22T07:49:01.616151Z  Normal   QuotaReserved            workload/job-train-b-bdf8d  Quota reserved in ClusterQueue cq-c15, wait time since queued was 1s
+2026-12-22T07:49:01.616167Z  Normal   Admitted                 workload/job-train-b-bdf8d  Admitted by ClusterQueue cq-c15, wait time since reservation was 1s
+2026-12-22T07:49:01.620141Z  Normal   Started                  job/train-b  Admitted by clusterQueue cq-c15
+2026-12-22T07:49:01Z  Normal   Suspended                job/train-b  Job suspended
+2026-12-22T07:49:02Z  Normal   Resumed                  job/train-b  Job resumed
+2026-12-22T07:49:02Z  Normal   SuccessfulCreate         job/train-b  Created pod: train-b-zq6tt
+2026-12-22T07:49:02Z  Warning  FailedScheduling         pod/train-b-zq6tt  0/38 nodes are available: 28 node(s) didn't match Pod's node affinity/selector, 4 Insufficient nvidia.com/gpu, 6 node(s) had untolerated taint(s). preemption: 0/38 nodes are available: 34 Preemption is not helpful for scheduling, 4 No preemption victims found for incoming pod.
+
+# kubectl get events -A, about nodes
+2026-12-22T07:45:27Z  Normal   Starting                 node/waiting-reason-test-control-plane  Starting kubelet.
+2026-12-22T07:45:28Z  Normal   NodeAllocatableEnforced  node/waiting-reason-test-control-plane  Updated Node Allocatable limit across pods
+2026-12-22T07:45:28Z  Normal   NodeHasNoDiskPressure    node/waiting-reason-test-control-plane  Node waiting-reason-test-control-plane status is now: NodeHasNoDiskPressure
+2026-12-22T07:45:28Z  Normal   NodeHasSufficientMemory  node/waiting-reason-test-control-plane  Node waiting-reason-test-control-plane status is now: NodeHasSufficientMemory
+2026-12-22T07:45:28Z  Normal   NodeHasSufficientPID     node/waiting-reason-test-control-plane  Node waiting-reason-test-control-plane status is now: NodeHasSufficientPID
+2026-12-22T07:45:32Z  Normal   NodeAllocatableEnforced  node/waiting-reason-test-control-plane  Updated Node Allocatable limit across pods
+2026-12-22T07:45:32Z  Normal   NodeHasNoDiskPressure    node/waiting-reason-test-control-plane  Node waiting-reason-test-control-plane status is now: NodeHasNoDiskPressure
+2026-12-22T07:45:32Z  Normal   NodeHasSufficientMemory  node/waiting-reason-test-control-plane  Node waiting-reason-test-control-plane status is now: NodeHasSufficientMemory
+2026-12-22T07:45:32Z  Normal   NodeHasSufficientPID     node/waiting-reason-test-control-plane  Node waiting-reason-test-control-plane status is now: NodeHasSufficientPID
+2026-12-22T07:45:32Z  Normal   Starting                 node/waiting-reason-test-control-plane  Starting kubelet.
+2026-12-22T07:45:38Z  Normal   RegisteredNode           node/waiting-reason-test-control-plane  Node waiting-reason-test-control-plane event: Registered Node waiting-reason-test-control-plane in Controller
+2026-12-22T07:45:41.273481Z  Normal   Starting                 node/waiting-reason-test-control-plane  
+2026-12-22T07:45:51Z  Normal   NodeReady                node/waiting-reason-test-control-plane  Node waiting-reason-test-control-plane status is now: NodeReady
+2026-12-22T07:48:00Z  Normal   CIDRAssignmentFailed     node/gpu-c03-n4  Node gpu-c03-n4 status is now: CIDRAssignmentFailed
+2026-12-22T07:48:00Z  Normal   CIDRAssignmentFailed     node/gpu-c05-n1  Node gpu-c05-n1 status is now: CIDRAssignmentFailed
+2026-12-22T07:48:00Z  Normal   CIDRAssignmentFailed     node/gpu-c05-n4  Node gpu-c05-n4 status is now: CIDRAssignmentFailed
+2026-12-22T07:48:01Z  Normal   CIDRAssignmentFailed     node/gpu-c07-n2  Node gpu-c07-n2 status is now: CIDRAssignmentFailed
+2026-12-22T07:48:02Z  Normal   CIDRAssignmentFailed     node/gpu-c08-n2  Node gpu-c08-n2 status is now: CIDRAssignmentFailed
+2026-12-22T07:48:02Z  Normal   CIDRAssignmentFailed     node/gpu-c11-n1  Node gpu-c11-n1 status is now: CIDRAssignmentFailed
+2026-12-22T07:48:02Z  Normal   CIDRAssignmentFailed     node/gpu-c12-n1  Node gpu-c12-n1 status is now: CIDRAssignmentFailed
+2026-12-22T07:48:02Z  Normal   CIDRAssignmentFailed     node/gpu-c13-n2  Node gpu-c13-n2 status is now: CIDRAssignmentFailed
+2026-12-22T07:48:02Z  Normal   CIDRAssignmentFailed     node/gpu-c14-n1  Node gpu-c14-n1 status is now: CIDRAssignmentFailed
+2026-12-22T07:48:02Z  Normal   CIDRAssignmentFailed     node/gpu-c15-n2  Node gpu-c15-n2 status is now: CIDRAssignmentFailed
+2026-12-22T07:48:02Z  Normal   CIDRAssignmentFailed     node/gpu-c16-n2  Node gpu-c16-n2 status is now: CIDRAssignmentFailed
+2026-12-22T07:48:04Z  Normal   RegisteredNode           node/gpu-c01-n1  Node gpu-c01-n1 event: Registered Node gpu-c01-n1 in Controller
+2026-12-22T07:48:04Z  Normal   RegisteredNode           node/gpu-c01-n2  Node gpu-c01-n2 event: Registered Node gpu-c01-n2 in Controller
+2026-12-22T07:48:04Z  Normal   RegisteredNode           node/gpu-c02-n1  Node gpu-c02-n1 event: Registered Node gpu-c02-n1 in Controller
+2026-12-22T07:48:04Z  Normal   RegisteredNode           node/gpu-c02-n2  Node gpu-c02-n2 event: Registered Node gpu-c02-n2 in Controller
+2026-12-22T07:48:04Z  Normal   RegisteredNode           node/gpu-c03-n1  Node gpu-c03-n1 event: Registered Node gpu-c03-n1 in Controller
+2026-12-22T07:48:04Z  Normal   RegisteredNode           node/gpu-c03-n2  Node gpu-c03-n2 event: Registered Node gpu-c03-n2 in Controller
+2026-12-22T07:48:04Z  Normal   RegisteredNode           node/gpu-c03-n3  Node gpu-c03-n3 event: Registered Node gpu-c03-n3 in Controller
+2026-12-22T07:48:04Z  Normal   RegisteredNode           node/gpu-c03-n4  Node gpu-c03-n4 event: Registered Node gpu-c03-n4 in Controller
+2026-12-22T07:48:04Z  Normal   RegisteredNode           node/gpu-c04-n1  Node gpu-c04-n1 event: Registered Node gpu-c04-n1 in Controller
+2026-12-22T07:48:04Z  Normal   RegisteredNode           node/gpu-c04-n2  Node gpu-c04-n2 event: Registered Node gpu-c04-n2 in Controller
+2026-12-22T07:48:04Z  Normal   RegisteredNode           node/gpu-c05-n1  Node gpu-c05-n1 event: Registered Node gpu-c05-n1 in Controller
+2026-12-22T07:48:04Z  Normal   RegisteredNode           node/gpu-c05-n2  Node gpu-c05-n2 event: Registered Node gpu-c05-n2 in Controller
+2026-12-22T07:48:04Z  Normal   RegisteredNode           node/gpu-c05-n3  Node gpu-c05-n3 event: Registered Node gpu-c05-n3 in Controller
+2026-12-22T07:48:04Z  Normal   RegisteredNode           node/gpu-c05-n4  Node gpu-c05-n4 event: Registered Node gpu-c05-n4 in Controller
+2026-12-22T07:48:04Z  Normal   RegisteredNode           node/gpu-c06-n1  Node gpu-c06-n1 event: Registered Node gpu-c06-n1 in Controller
+2026-12-22T07:48:04Z  Normal   RegisteredNode           node/gpu-c07-n1  Node gpu-c07-n1 event: Registered Node gpu-c07-n1 in Controller
+2026-12-22T07:48:04Z  Normal   RegisteredNode           node/gpu-c07-n2  Node gpu-c07-n2 event: Registered Node gpu-c07-n2 in Controller
+2026-12-22T07:48:04Z  Normal   RegisteredNode           node/gpu-c08-n1  Node gpu-c08-n1 event: Registered Node gpu-c08-n1 in Controller
+2026-12-22T07:48:04Z  Normal   RegisteredNode           node/gpu-c08-n2  Node gpu-c08-n2 event: Registered Node gpu-c08-n2 in Controller
+2026-12-22T07:48:04Z  Normal   RegisteredNode           node/gpu-c09-n1  Node gpu-c09-n1 event: Registered Node gpu-c09-n1 in Controller
+2026-12-22T07:48:04Z  Normal   RegisteredNode           node/gpu-c09-n2  Node gpu-c09-n2 event: Registered Node gpu-c09-n2 in Controller
+2026-12-22T07:48:04Z  Normal   RegisteredNode           node/gpu-c10-n1  Node gpu-c10-n1 event: Registered Node gpu-c10-n1 in Controller
+2026-12-22T07:48:04Z  Normal   RegisteredNode           node/gpu-c10-n2  Node gpu-c10-n2 event: Registered Node gpu-c10-n2 in Controller
+2026-12-22T07:48:04Z  Normal   RegisteredNode           node/gpu-c11-n1  Node gpu-c11-n1 event: Registered Node gpu-c11-n1 in Controller
+2026-12-22T07:48:04Z  Normal   RegisteredNode           node/gpu-c11-n2  Node gpu-c11-n2 event: Registered Node gpu-c11-n2 in Controller
+2026-12-22T07:48:04Z  Normal   RegisteredNode           node/gpu-c12-n1  Node gpu-c12-n1 event: Registered Node gpu-c12-n1 in Controller
+2026-12-22T07:48:04Z  Normal   RegisteredNode           node/gpu-c12-n2  Node gpu-c12-n2 event: Registered Node gpu-c12-n2 in Controller
+2026-12-22T07:48:04Z  Normal   RegisteredNode           node/gpu-c13-n1  Node gpu-c13-n1 event: Registered Node gpu-c13-n1 in Controller
+2026-12-22T07:48:04Z  Normal   RegisteredNode           node/gpu-c13-n2  Node gpu-c13-n2 event: Registered Node gpu-c13-n2 in Controller
+2026-12-22T07:48:04Z  Normal   RegisteredNode           node/gpu-c14-n1  Node gpu-c14-n1 event: Registered Node gpu-c14-n1 in Controller
+2026-12-22T07:48:04Z  Normal   RegisteredNode           node/gpu-c14-n2  Node gpu-c14-n2 event: Registered Node gpu-c14-n2 in Controller
+2026-12-22T07:48:04Z  Normal   RegisteredNode           node/gpu-c15-n1  Node gpu-c15-n1 event: Registered Node gpu-c15-n1 in Controller
+2026-12-22T07:48:04Z  Normal   RegisteredNode           node/gpu-c15-n2  Node gpu-c15-n2 event: Registered Node gpu-c15-n2 in Controller
+2026-12-22T07:48:04Z  Normal   RegisteredNode           node/gpu-c15-n3  Node gpu-c15-n3 event: Registered Node gpu-c15-n3 in Controller
+2026-12-22T07:48:04Z  Normal   RegisteredNode           node/gpu-c15-n4  Node gpu-c15-n4 event: Registered Node gpu-c15-n4 in Controller
+2026-12-22T07:48:04Z  Normal   RegisteredNode           node/gpu-c16-n1  Node gpu-c16-n1 event: Registered Node gpu-c16-n1 in Controller
+2026-12-22T07:48:04Z  Normal   RegisteredNode           node/gpu-c16-n2  Node gpu-c16-n2 event: Registered Node gpu-c16-n2 in Controller
+2026-12-22T07:48:54Z  Normal   NodeNotReady             node/gpu-c02-n2  Node gpu-c02-n2 status is now: NodeNotReady
+2026-12-22T07:48:54Z  Normal   NodeNotReady             node/gpu-c12-n2  Node gpu-c12-n2 status is now: NodeNotReady

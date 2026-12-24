@@ -1,0 +1,77 @@
+# kubectl get events -n c05
+2026-12-22T07:48:27.204135Z  Normal   CreatedWorkload          job/train-a  Created Workload: c05/job-train-a-1a40d
+2026-12-22T07:48:27.216028Z  Normal   QuotaReserved            workload/job-train-a-1a40d  Quota reserved in ClusterQueue cq-c05, wait time since queued was 0s
+2026-12-22T07:48:27.216052Z  Normal   Admitted                 workload/job-train-a-1a40d  Admitted by ClusterQueue cq-c05, wait time since reservation was 0s
+2026-12-22T07:48:27.235621Z  Normal   Started                  job/train-a  Admitted by clusterQueue cq-c05
+2026-12-22T07:48:27Z  Normal   Resumed                  job/train-a  Job resumed
+2026-12-22T07:48:27Z  Normal   SuccessfulCreate         job/train-a  Created pod: train-a-x5tsb
+2026-12-22T07:48:27Z  Normal   Suspended                job/train-a  Job suspended
+2026-12-22T07:48:28Z  Normal   Scheduled                pod/train-a-x5tsb  Successfully assigned c05/train-a-x5tsb to gpu-c05-n1
+2026-12-22T07:49:01.531246Z  Normal   CreatedWorkload          job/train-b  Created Workload: c05/job-train-b-a419a
+2026-12-22T07:49:01.575002Z  Warning  WaitingForQuota          workload/job-train-b-a419a  couldn't assign flavors to pod set main: insufficient unused quota for nvidia.com/gpu in flavor gpu-c05, 8 more needed
+2026-12-22T07:49:01Z  Normal   Suspended                job/train-b  Job suspended
+
+# kubectl get events -A, about nodes
+2026-12-22T07:45:27Z  Normal   Starting                 node/waiting-reason-test-control-plane  Starting kubelet.
+2026-12-22T07:45:28Z  Normal   NodeAllocatableEnforced  node/waiting-reason-test-control-plane  Updated Node Allocatable limit across pods
+2026-12-22T07:45:28Z  Normal   NodeHasNoDiskPressure    node/waiting-reason-test-control-plane  Node waiting-reason-test-control-plane status is now: NodeHasNoDiskPressure
+2026-12-22T07:45:28Z  Normal   NodeHasSufficientMemory  node/waiting-reason-test-control-plane  Node waiting-reason-test-control-plane status is now: NodeHasSufficientMemory
+2026-12-22T07:45:28Z  Normal   NodeHasSufficientPID     node/waiting-reason-test-control-plane  Node waiting-reason-test-control-plane status is now: NodeHasSufficientPID
+2026-12-22T07:45:32Z  Normal   NodeAllocatableEnforced  node/waiting-reason-test-control-plane  Updated Node Allocatable limit across pods
+2026-12-22T07:45:32Z  Normal   NodeHasNoDiskPressure    node/waiting-reason-test-control-plane  Node waiting-reason-test-control-plane status is now: NodeHasNoDiskPressure
+2026-12-22T07:45:32Z  Normal   NodeHasSufficientMemory  node/waiting-reason-test-control-plane  Node waiting-reason-test-control-plane status is now: NodeHasSufficientMemory
+2026-12-22T07:45:32Z  Normal   NodeHasSufficientPID     node/waiting-reason-test-control-plane  Node waiting-reason-test-control-plane status is now: NodeHasSufficientPID
+2026-12-22T07:45:32Z  Normal   Starting                 node/waiting-reason-test-control-plane  Starting kubelet.
+2026-12-22T07:45:38Z  Normal   RegisteredNode           node/waiting-reason-test-control-plane  Node waiting-reason-test-control-plane event: Registered Node waiting-reason-test-control-plane in Controller
+2026-12-22T07:45:41.273481Z  Normal   Starting                 node/waiting-reason-test-control-plane  
+2026-12-22T07:45:51Z  Normal   NodeReady                node/waiting-reason-test-control-plane  Node waiting-reason-test-control-plane status is now: NodeReady
+2026-12-22T07:48:00Z  Normal   CIDRAssignmentFailed     node/gpu-c03-n4  Node gpu-c03-n4 status is now: CIDRAssignmentFailed
+2026-12-22T07:48:00Z  Normal   CIDRAssignmentFailed     node/gpu-c05-n1  Node gpu-c05-n1 status is now: CIDRAssignmentFailed
+2026-12-22T07:48:00Z  Normal   CIDRAssignmentFailed     node/gpu-c05-n4  Node gpu-c05-n4 status is now: CIDRAssignmentFailed
+2026-12-22T07:48:01Z  Normal   CIDRAssignmentFailed     node/gpu-c07-n2  Node gpu-c07-n2 status is now: CIDRAssignmentFailed
+2026-12-22T07:48:02Z  Normal   CIDRAssignmentFailed     node/gpu-c08-n2  Node gpu-c08-n2 status is now: CIDRAssignmentFailed
+2026-12-22T07:48:02Z  Normal   CIDRAssignmentFailed     node/gpu-c11-n1  Node gpu-c11-n1 status is now: CIDRAssignmentFailed
+2026-12-22T07:48:02Z  Normal   CIDRAssignmentFailed     node/gpu-c12-n1  Node gpu-c12-n1 status is now: CIDRAssignmentFailed
+2026-12-22T07:48:02Z  Normal   CIDRAssignmentFailed     node/gpu-c13-n2  Node gpu-c13-n2 status is now: CIDRAssignmentFailed
+2026-12-22T07:48:02Z  Normal   CIDRAssignmentFailed     node/gpu-c14-n1  Node gpu-c14-n1 status is now: CIDRAssignmentFailed
+2026-12-22T07:48:02Z  Normal   CIDRAssignmentFailed     node/gpu-c15-n2  Node gpu-c15-n2 status is now: CIDRAssignmentFailed
+2026-12-22T07:48:02Z  Normal   CIDRAssignmentFailed     node/gpu-c16-n2  Node gpu-c16-n2 status is now: CIDRAssignmentFailed
+2026-12-22T07:48:04Z  Normal   RegisteredNode           node/gpu-c01-n1  Node gpu-c01-n1 event: Registered Node gpu-c01-n1 in Controller
+2026-12-22T07:48:04Z  Normal   RegisteredNode           node/gpu-c01-n2  Node gpu-c01-n2 event: Registered Node gpu-c01-n2 in Controller
+2026-12-22T07:48:04Z  Normal   RegisteredNode           node/gpu-c02-n1  Node gpu-c02-n1 event: Registered Node gpu-c02-n1 in Controller
+2026-12-22T07:48:04Z  Normal   RegisteredNode           node/gpu-c02-n2  Node gpu-c02-n2 event: Registered Node gpu-c02-n2 in Controller
+2026-12-22T07:48:04Z  Normal   RegisteredNode           node/gpu-c03-n1  Node gpu-c03-n1 event: Registered Node gpu-c03-n1 in Controller
+2026-12-22T07:48:04Z  Normal   RegisteredNode           node/gpu-c03-n2  Node gpu-c03-n2 event: Registered Node gpu-c03-n2 in Controller
+2026-12-22T07:48:04Z  Normal   RegisteredNode           node/gpu-c03-n3  Node gpu-c03-n3 event: Registered Node gpu-c03-n3 in Controller
+2026-12-22T07:48:04Z  Normal   RegisteredNode           node/gpu-c03-n4  Node gpu-c03-n4 event: Registered Node gpu-c03-n4 in Controller
+2026-12-22T07:48:04Z  Normal   RegisteredNode           node/gpu-c04-n1  Node gpu-c04-n1 event: Registered Node gpu-c04-n1 in Controller
+2026-12-22T07:48:04Z  Normal   RegisteredNode           node/gpu-c04-n2  Node gpu-c04-n2 event: Registered Node gpu-c04-n2 in Controller
+2026-12-22T07:48:04Z  Normal   RegisteredNode           node/gpu-c05-n1  Node gpu-c05-n1 event: Registered Node gpu-c05-n1 in Controller
+2026-12-22T07:48:04Z  Normal   RegisteredNode           node/gpu-c05-n2  Node gpu-c05-n2 event: Registered Node gpu-c05-n2 in Controller
+2026-12-22T07:48:04Z  Normal   RegisteredNode           node/gpu-c05-n3  Node gpu-c05-n3 event: Registered Node gpu-c05-n3 in Controller
+2026-12-22T07:48:04Z  Normal   RegisteredNode           node/gpu-c05-n4  Node gpu-c05-n4 event: Registered Node gpu-c05-n4 in Controller
+2026-12-22T07:48:04Z  Normal   RegisteredNode           node/gpu-c06-n1  Node gpu-c06-n1 event: Registered Node gpu-c06-n1 in Controller
+2026-12-22T07:48:04Z  Normal   RegisteredNode           node/gpu-c07-n1  Node gpu-c07-n1 event: Registered Node gpu-c07-n1 in Controller
+2026-12-22T07:48:04Z  Normal   RegisteredNode           node/gpu-c07-n2  Node gpu-c07-n2 event: Registered Node gpu-c07-n2 in Controller
+2026-12-22T07:48:04Z  Normal   RegisteredNode           node/gpu-c08-n1  Node gpu-c08-n1 event: Registered Node gpu-c08-n1 in Controller
+2026-12-22T07:48:04Z  Normal   RegisteredNode           node/gpu-c08-n2  Node gpu-c08-n2 event: Registered Node gpu-c08-n2 in Controller
+2026-12-22T07:48:04Z  Normal   RegisteredNode           node/gpu-c09-n1  Node gpu-c09-n1 event: Registered Node gpu-c09-n1 in Controller
+2026-12-22T07:48:04Z  Normal   RegisteredNode           node/gpu-c09-n2  Node gpu-c09-n2 event: Registered Node gpu-c09-n2 in Controller
+2026-12-22T07:48:04Z  Normal   RegisteredNode           node/gpu-c10-n1  Node gpu-c10-n1 event: Registered Node gpu-c10-n1 in Controller
+2026-12-22T07:48:04Z  Normal   RegisteredNode           node/gpu-c10-n2  Node gpu-c10-n2 event: Registered Node gpu-c10-n2 in Controller
+2026-12-22T07:48:04Z  Normal   RegisteredNode           node/gpu-c11-n1  Node gpu-c11-n1 event: Registered Node gpu-c11-n1 in Controller
+2026-12-22T07:48:04Z  Normal   RegisteredNode           node/gpu-c11-n2  Node gpu-c11-n2 event: Registered Node gpu-c11-n2 in Controller
+2026-12-22T07:48:04Z  Normal   RegisteredNode           node/gpu-c12-n1  Node gpu-c12-n1 event: Registered Node gpu-c12-n1 in Controller
+2026-12-22T07:48:04Z  Normal   RegisteredNode           node/gpu-c12-n2  Node gpu-c12-n2 event: Registered Node gpu-c12-n2 in Controller
+2026-12-22T07:48:04Z  Normal   RegisteredNode           node/gpu-c13-n1  Node gpu-c13-n1 event: Registered Node gpu-c13-n1 in Controller
+2026-12-22T07:48:04Z  Normal   RegisteredNode           node/gpu-c13-n2  Node gpu-c13-n2 event: Registered Node gpu-c13-n2 in Controller
+2026-12-22T07:48:04Z  Normal   RegisteredNode           node/gpu-c14-n1  Node gpu-c14-n1 event: Registered Node gpu-c14-n1 in Controller
+2026-12-22T07:48:04Z  Normal   RegisteredNode           node/gpu-c14-n2  Node gpu-c14-n2 event: Registered Node gpu-c14-n2 in Controller
+2026-12-22T07:48:04Z  Normal   RegisteredNode           node/gpu-c15-n1  Node gpu-c15-n1 event: Registered Node gpu-c15-n1 in Controller
+2026-12-22T07:48:04Z  Normal   RegisteredNode           node/gpu-c15-n2  Node gpu-c15-n2 event: Registered Node gpu-c15-n2 in Controller
+2026-12-22T07:48:04Z  Normal   RegisteredNode           node/gpu-c15-n3  Node gpu-c15-n3 event: Registered Node gpu-c15-n3 in Controller
+2026-12-22T07:48:04Z  Normal   RegisteredNode           node/gpu-c15-n4  Node gpu-c15-n4 event: Registered Node gpu-c15-n4 in Controller
+2026-12-22T07:48:04Z  Normal   RegisteredNode           node/gpu-c16-n1  Node gpu-c16-n1 event: Registered Node gpu-c16-n1 in Controller
+2026-12-22T07:48:04Z  Normal   RegisteredNode           node/gpu-c16-n2  Node gpu-c16-n2 event: Registered Node gpu-c16-n2 in Controller
+2026-12-22T07:48:54Z  Normal   NodeNotReady             node/gpu-c02-n2  Node gpu-c02-n2 status is now: NodeNotReady
+2026-12-22T07:48:54Z  Normal   NodeNotReady             node/gpu-c12-n2  Node gpu-c12-n2 status is now: NodeNotReady

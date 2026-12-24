@@ -1,0 +1,49 @@
+{
+ "apiVersion": "v1",
+ "kind": "List",
+ "items": [
+  {
+   "apiVersion": "batch/v1",
+   "kind": "Job",
+   "metadata": {
+    "name": "train-c",
+    "namespace": "c04",
+    "labels": {
+     "kueue.x-k8s.io/queue-name": "main"
+    }
+   },
+   "spec": {
+    "suspend": true,
+    "parallelism": 1,
+    "completions": 1,
+    "backoffLimit": 0,
+    "template": {
+     "metadata": {
+      "annotations": {
+       "kueue.x-k8s.io/podset-required-topology": "example.com/fabric"
+      }
+     },
+     "spec": {
+      "restartPolicy": "Never",
+      "containers": [
+       {
+        "name": "main",
+        "image": "example.com/train:1",
+        "resources": {
+         "requests": {
+          "cpu": "16",
+          "memory": "64Gi",
+          "nvidia.com/gpu": "8"
+         },
+         "limits": {
+          "nvidia.com/gpu": "8"
+         }
+        }
+       }
+      ]
+     }
+    }
+   }
+  }
+ ]
+}

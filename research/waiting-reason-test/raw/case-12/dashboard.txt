@@ -1,0 +1,173 @@
+===== dashboard page /workload/c12/job-train-b-bd6f8
+DASHBOARD
+WORKLOADS
+LOCAL QUEUES
+CLUSTER QUEUES
+COHORTS
+RESOURCE FLAVORS
+Workload Detail: c12/job-train-b-bd6f8
+
+Queue Name:main → cq-c12
+
+Priority: N/A
+
+Priority Class Name: N/A
+
+Owner Reference:
+
+API Version: batch/v1
+
+Kind: Job
+
+Name: train-b
+
+UID: 94bc9cba-ffd1-4f30-957a-d4b6e4f1213b
+
+Pod Sets Count: 1
+
+Pod Count: 1
+
+Events
+Timestamp	Type	Reason	Message
+2026-12-22@07:49:01 UTC	Normal	Admitted	Admitted by ClusterQueue cq-c12, wait time since reservation was 1s
+2026-12-22@07:49:01 UTC	Normal	QuotaReserved	Quota reserved in ClusterQueue cq-c12, wait time since queued was 1s
+
+===== dashboard page /local-queue/c12/main
+DASHBOARD
+WORKLOADS
+LOCAL QUEUES
+CLUSTER QUEUES
+COHORTS
+RESOURCE FLAVORS
+Local Queue Detail: main
+
+Name: main
+
+Namespace: c12
+
+UID: 35017354-7c6c-4005-a336-e567fc6efd77
+
+Creation Timestamp: 22/12/2026, 10:48:01
+
+Cluster Queue:cq-c12
+
+Admitted Workloads: 2
+
+Pending Workloads: 0
+
+Reserving Workloads: 2
+
+Conditions
+Type	Status	Reason	Last Transition Time
+Active	True	Ready	22/12/2026, 10:48:27
+Flavor Usage
+Flavor Name	Resource	Total
+gpu-c12	cpu	32
+memory	128Gi
+nvidia.com/gpu	16
+Flavors Reservation
+Flavor Name	Resource	Total
+gpu-c12	cpu	32
+memory	128Gi
+nvidia.com/gpu	16
+Admitted Workloads
+Name	Status
+job-train-a-44aec	Admitted
+job-train-b-bd6f8	Admitted
+
+===== dashboard page /cluster-queue/cq-c12
+DASHBOARD
+WORKLOADS
+LOCAL QUEUES
+CLUSTER QUEUES
+COHORTS
+RESOURCE FLAVORS
+Cluster Queue Detail: cq-c12
+
+Name: cq-c12
+
+UID: 11bc18a1-a2fa-4906-b4af-ce94b0790d1f
+
+Creation Timestamp: 22/12/2026, 10:48:27
+
+Cohort: -
+
+Admitted Workloads: 2
+
+Reserving Workloads: 2
+
+Pending Workloads: 0
+
+Flavor Fungibility
+
+When Can Borrow: MayStopSearch
+
+When Can Preempt: TryNextFlavor
+
+Preemption Settings
+
+Reclaim Within Cohort: Never
+
+Borrow Within Cohort: Never
+
+Within ClusterQueue: Never
+
+Resource Quotas & Usage
+Show Reservation
+Flavor	Resource	Nominal Quota	Usage	Borrowed	Borrowing Limit	Lending Limit	Utilization
+gpu-c12	nvidia.com/gpu	16	16	0			
+100%
+
+cpu	2000	32	0			
+2%
+
+memory	20000Gi	128Gi	0			
+1%
+Local Queues Using This Cluster Queue
+Queue Name	Flavor	Resource	Reservation	Usage
+c12/main	gpu-c12	cpu	32	32
+memory	128Gi	128Gi
+nvidia.com/gpu	16	16
+
+===== dashboard page /resource-flavor/gpu-c12
+DASHBOARD
+WORKLOADS
+LOCAL QUEUES
+CLUSTER QUEUES
+COHORTS
+RESOURCE FLAVORS
+Resource Flavor Detail: gpu-c12
+Flavor Details
+
+Node Labels
+
+nvidia.com/gpu.product: NVIDIA-H100-80GB-HBM3
+pool: c12
+
+Node Taints
+
+None
+
+Tolerations
+
+None
+
+Queues Using This Flavor 
+1
+Cluster Queue Name	Resource	Nominal Quota
+cq-c12	nvidia.com/gpu	16
+cpu	2k
+memory	20000Gi
+Nodes Matching This Flavor 
+2
+Show Labels
+Node Name	Taints
+gpu-c12-n1	
+
+—
+
+
+gpu-c12-n2	
+node.kubernetes.io/unreachable:NoSchedule
+node.kubernetes.io/unreachable:NoExecute
+

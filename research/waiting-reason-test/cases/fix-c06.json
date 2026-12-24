@@ -1,0 +1,49 @@
+{
+ "apiVersion": "v1",
+ "kind": "List",
+ "items": [
+  {
+   "apiVersion": "kueue.x-k8s.io/v1beta2",
+   "kind": "ClusterQueue",
+   "metadata": {
+    "name": "cq-c06"
+   },
+   "spec": {
+    "namespaceSelector": {
+     "matchLabels": {
+      "kubernetes.io/metadata.name": "c06"
+     }
+    },
+    "resourceGroups": [
+     {
+      "coveredResources": [
+       "nvidia.com/gpu",
+       "cpu",
+       "memory"
+      ],
+      "flavors": [
+       {
+        "name": "gpu-c06",
+        "resources": [
+         {
+          "name": "nvidia.com/gpu",
+          "nominalQuota": 8
+         },
+         {
+          "name": "cpu",
+          "nominalQuota": 2000
+         },
+         {
+          "name": "memory",
+          "nominalQuota": "20000Gi"
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "stopPolicy": "None"
+   }
+  }
+ ]
+}
