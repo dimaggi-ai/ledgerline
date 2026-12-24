@@ -55,13 +55,16 @@ def _cmd_simulate(args: argparse.Namespace) -> int:
         print(json.dumps(res.to_dict(), indent=2))
     else:
         s = res.summary
+        em = res.error_metrics
+        wape = "undefined" if em.wape is None else f"{em.wape:.2%}"
+        bias = "undefined" if em.signed_bias is None else f"{em.signed_bias:+.2%}"
         print(f"Ledgerline Simulation [SIMULATED] | strategy={res.strategy} | weeks={res.horizon_weeks} | shocks={shocks or ['none']}")
         print(f"  Total Cluster Cost:       ${s['total_cluster_cost_usd']:,.2f}")
         print(f"  Paid Idle Waste:          ${s['paid_idle_waste_usd']:,.2f}")
         print(f"  Spot Burst Premium:       ${s['spot_burst_premium_usd']:,.2f}")
         print(f"  Avg Goodput Ratio:        {s['avg_goodput_ratio']:.2%}")
         print(f"  Non-Accel Mapped Ratio:   {s['avg_non_accel_mapped_ratio']:.2%}")
-        print(f"  WAPE / Bias / TS:         {res.error_metrics.wape:.2%} / {res.error_metrics.signed_bias:+.2%} / {res.error_metrics.tracking_signal:+.2f}")
+        print(f"  WAPE / Bias / TS:         {wape} / {bias} / {res.error_metrics.tracking_signal:+.2f}")
         print(f"  Termination Alerts:       {s['termination_alerts_count']} (${s['terminable_capital_usd']:,.2f})")
         print(f"  Agent Proposals:          {s['proposals_count']} ({s['pending_human_approval_count']} pending human approval)")
         print(f"  Lineage Root SHA-256:     {s['lineage_root_hash'][:16]}...")

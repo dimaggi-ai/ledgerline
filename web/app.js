@@ -270,7 +270,7 @@ GROUP BY team_id;`,
       formulaLang: 'Python · GoodputAndTrackingSignal',
       formula:
 `productive_gpus[w] = min(placeable[w], demand_p50[w]) * goodput_efficiency[w]
-signed_bias = mean((p50[w] - actual[w]) / actual[w])
+signed_bias = sum(actual[w] - p50[w]) / sum(actual[w])  # > 0: forecast is low; undefined if sum(actual) == 0
 tracking_signal = sum(actual[w] - p50[w]) / mad_error
 cfe_usd_m = sum(abs(actual[w] - p50[w]) * blended_useful_hr_cost * 168) / 1e6`,
       params: `Goodput excludes checkpoint stalls, stale holds, and unqualified RoCEv2 fabric`
@@ -449,8 +449,8 @@ assert actor == "human-reviewer"  # Agents propose; humans approve/reject`,
     }
 
     const latest = weeks[weeks.length - 1];
-    const wapePct = (absErrSum / Math.max(1, actualSum)) * 100;
-    const signedBiasPct = (signedErrSum / Math.max(1, actualSum)) * 100;
+    const wapePct = actualSum > 0 ? (absErrSum / actualSum) * 100 : null;
+    const signedBiasPct = actualSum > 0 ? (signedErrSum / actualSum) * 100 : null;
     const mad = absErrSum / 104;
     const trackingSignal = mad > 0 ? signedErrSum / mad : 0;
 
@@ -624,8 +624,8 @@ assert actor == "human-reviewer"  # Agents propose; humans approve/reject`,
         installedRaw: latest.installedRaw,
         placeable: latest.placeable,
         productive: latest.productive,
-        wapePct: +wapePct.toFixed(1),
-        signedBiasPct: +signedBiasPct.toFixed(1),
+        wapePct: wapePct === null ? null : +wapePct.toFixed(1),
+        signedBiasPct: signedBiasPct === null ? null : +signedBiasPct.toFixed(1),
         trackingSignal: +trackingSignal.toFixed(2),
         cfeUsdM: +cfeUsdM.toFixed(1),
         nonAccelSharePct: +nonAccelSharePct.toFixed(1)
@@ -643,6 +643,8 @@ assert actor == "human-reviewer"  # Agents propose; humans approve/reject`,
   /* =========================================================================
    * 6. SVG Rendering Helpers
    * ========================================================================= */
+  // A percentage error has no value when actual hours are zero.
+  const fmtErrPct = (v) => (v === null ? 'Undefined' : `${v.toFixed(1)}%`);
   function fmtInt(n) {
     return Math.round(n).toLocaleString('en-US');
   }
@@ -1193,7 +1195,7 @@ assert actor == "human-reviewer"  # Agents propose; humans approve/reject`,
         </div>
         <div class="mini-stat">
           <div class="mini-stat-label">Stressed WAPE</div>
-          <div class="mini-stat-val">${r.stressedWape.toFixed(1)}%</div>
+          <div class="mini-stat-val">${fmtErrPct(r.stressedWape)}</div>
         </div>
         <div class="mini-stat">
           <div class="mini-stat-label">Terminable Recovery</div>
@@ -1265,13 +1267,13 @@ assert actor == "human-reviewer"  # Agents propose; humans approve/reject`,
       </div>
       <div class="kpi-card">
         <span class="kpi-label">Forecast error (WAPE)</span>
-        <span class="kpi-value">${sim.kpis.wapePct.toFixed(1)}%</span>
-        <span class="kpi-sub ${sim.kpis.wapePct > 11 ? 'bad' : sim.kpis.wapePct > 8 ? 'warn' : 'good'}">Target 8.0% or less · 104 weeks</span>
+        <span class="kpi-value">${fmtErrPct(sim.kpis.wapePct)}</span>
+        <span class="kpi-sub ${sim.kpis.wapePct === null ? 'warn' : sim.kpis.wapePct > 11 ? 'bad' : sim.kpis.wapePct > 8 ? 'warn' : 'good'}">Target 8.0% or less · 104 weeks</span>
       </div>
       <div class="kpi-card">
         <span class="kpi-label">Signed bias</span>
-        <span class="kpi-value">${sim.kpis.signedBiasPct >= 0 ? '+' : ''}${sim.kpis.signedBiasPct.toFixed(1)}%</span>
-        <span class="kpi-sub ${Math.abs(sim.kpis.signedBiasPct) > 5 ? 'warn' : 'good'}">${sim.kpis.signedBiasPct >= 0 ? 'Forecast is low' : 'Forecast is high'}</span>
+        <span class="kpi-value">${sim.kpis.signedBiasPct > 0 ? '+' : ''}${fmtErrPct(sim.kpis.signedBiasPct)}</span>
+        <span class="kpi-sub ${sim.kpis.signedBiasPct === null || Math.abs(sim.kpis.signedBiasPct) > 5 ? 'warn' : 'good'}">${sim.kpis.signedBiasPct === null ? 'No actual hours to compare' : sim.kpis.signedBiasPct >= 0 ? 'Forecast is low' : 'Forecast is high'}</span>
       </div>
       <div class="kpi-card">
         <span class="kpi-label">Tracking signal</span>

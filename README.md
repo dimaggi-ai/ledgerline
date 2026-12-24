@@ -49,6 +49,40 @@ PYTHONPATH=src python3 -m ledgerline.cli export-web-data --out web/data/ledgerli
 open web/index.html
 ```
 
+## Weekly alert evidence
+
+A low-use alert needs three consecutive weeks in which the team's use was observed and stayed below 35% of its quota.
+
+| Input | Result |
+|---|---|
+| The same week arrives again | Counted once |
+| Different values for a week at the same `revision` | `ConflictingTelemetryError`. The error lists the conflicting weeks and holds the results for all others |
+| A higher `revision` for a week | That week and the weeks after it are evaluated again. `FeedbackLoopEngine.alert_history` keeps each alert that was raised or retracted |
+| A team has no reading | The streak ends. The team is listed in `coverage_gaps` and the occupancy gap is `None` |
+| A week never arrives | The streak ends. `missing_weeks(records)` lists it |
+| The team could not have reached 35% of its quota with the available capacity left by other teams | The week does not count as low. `supply_limited` lists every team that could not use its whole quota |
+| Weeks with different evidence classes | The alert takes the weakest class |
+| `team_coverage` below 1 | The week counts as low only if use would stay below 35% with the unobserved time fully used |
+| The hold's TTL has expired | Alert, whether or not use was observed. No reclaim proposal unless use that week is known to be above or below 35% |
+
+`week` is a running count, so do not send calendar week numbers. The reclaim agent acts only on alerts from the week it is run for. Pass the latest week with complete readings.
+
+WAPE, signed bias and weekly percentage error are `None` in Python and `NULL` in SQL when actual hours are zero. The absolute error is still reported.
+
+**Migration.** Older telemetry left out teams with no reading, and the engine treated them as zero. `migrate_v1_telemetry(record, absent_teams=...)` makes you choose `"measured_zero"` or `"unobserved"`. Code that formats WAPE, bias or an occupancy gap must handle `None`. In the lineage graph, occupancy nodes now store demand, owned occupied hours and modeled spot hours separately, so root hashes differ from earlier versions. To roll back, revert the change. The earlier code does not accept the `revision` and `team_coverage` fields.
+
+A stored database keeps its old tables and views, because `views.sql` uses `IF NOT EXISTS`. Back it up, then run this once in SQLite:
+
+```sql
+DROP VIEW IF EXISTS v_weekly_plan_vs_reality;
+DROP VIEW IF EXISTS v_forecast_error_metrics;
+ALTER TABLE weekly_plan_vs_reality RENAME TO weekly_plan_vs_reality_old;
+```
+
+Run `views.sql` again and copy the rows back with `INSERT INTO weekly_plan_vs_reality SELECT * FROM weekly_plan_vs_reality_old`. In DuckDB and BigQuery, drop the same two views, run `ALTER TABLE weekly_plan_vs_reality ALTER COLUMN raw_occupancy_gap_hours DROP NOT NULL`, then run that dialect's `views.sql`. The DuckDB steps were run on 2.0.1. The BigQuery steps have not been run.
+
+**Limits.** Low use caused by fragmentation still raises an alert, so check for a `fragmented_slice` alert in the same week. An expired hold that is still in use raises an alert and can lead to a reclaim proposal. A person must approve it.
+
 ## Repository Layout
 
 - `src/ledgerline/` — Modular Python/NumPy/SQL core engine + JSON Schemas (`schemas/`) + ANSI SQL analytical views (`sql/views.sql`)
