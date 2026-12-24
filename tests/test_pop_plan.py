@@ -6,7 +6,7 @@ import unittest
 
 from ledgerline.pop_plan import FUTURE, RESOURCES
 from ledgerline.pop_plan.choices import plan
-from ledgerline.pop_plan.demand import forecast, scores
+from ledgerline.pop_plan.demand import corrected, factor, forecast, scores
 from ledgerline.pop_plan.example import tables
 from ledgerline.pop_plan.physical import envelope
 from ledgerline.pop_plan.sensitivity import compare
@@ -17,6 +17,18 @@ class TestForecast(unittest.TestCase):
     def setUpClass(cls):
         cls.data = tables()
         cls.result = forecast(cls.data)
+
+    def test_factor_requires_twelve_settled_months_in_both_series(self):
+        history = [{"requested_blocks": 12}] * 24
+        archive = [8] * 24
+        for stop in (-1, 0, 6, 11, 12.0, "12", None, True, 25):
+            with self.subTest(stop=stop), self.assertRaises(ValueError):
+                factor(history, archive, stop)
+        with self.assertRaises(ValueError):
+            factor(history[:11], archive, 12)
+        with self.assertRaises(ValueError):
+            factor(history, archive[:11], 12)
+        self.assertEqual(corrected(12, factor(history[:12], archive[:12], 12)), 15)
 
     def test_event_to_forecast_lineage(self):
         events = {r["event_id"]: r for r in self.data["roadmap"]}

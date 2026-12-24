@@ -8,6 +8,8 @@ from . import AS_OF, EVIDENCE, FUTURE, HISTORY, LAGS, SCENARIOS, TEAMS
 
 def factor(history: list[dict], archive: list[int], stop: int) -> Fraction:
     """Trailing 12 settled months. Eight neutral block-months shrink sparse series."""
+    if not isinstance(stop, int) or not 12 <= stop <= min(len(history), len(archive)):
+        raise ValueError("stop must be an integer ending 12 settled months in both series")
     begin = stop - 12
     volume = sum(x["requested_blocks"] for x in history[begin:stop])
     plan = sum(archive[begin:stop])
