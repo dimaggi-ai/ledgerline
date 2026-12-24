@@ -447,7 +447,15 @@ class VarianceDetectiveAgent:
         lineage_node_ids: Sequence[str],
     ) -> list[AgentProposal]:
         proposals: list[AgentProposal] = []
-        top_node = max(attribution_tree.nodes, key=lambda n: abs(n.variance_usd))
+        # A parameter update needs an evidenced cause; the unexplained residual is never a target.
+        evidenced = [n for n in attribution_tree.nodes if n.cause != "unexplained_residual"]
+        top_node = max(evidenced, key=lambda n: abs(n.variance_usd))
+        residual = next(
+            (n.variance_usd for n in attribution_tree.nodes if n.cause == "unexplained_residual"), 0.0
+        )
+        # No evidenced dollars: a parameter update would rest on nothing; leave the residual to investigation.
+        if top_node.variance_usd == 0.0:
+            return proposals
         if error_metrics.regime_shift_flagged or error_metrics.wape > 0.12:
             est_savings = round(min(abs(error_metrics.asymmetric_cfe_usd) * 0.22, 2_500_000.0), 2)
             proposals.append(
@@ -467,8 +475,9 @@ class VarianceDetectiveAgent:
                     rationale=(
                         f"WAPE={error_metrics.wape:.1%}, Tracking Signal={error_metrics.tracking_signal:.2f} "
                         f"(regime_shift={error_metrics.regime_shift_flagged}). Top variance driver: "
-                        f"{top_node.cause} (${top_node.variance_usd:,.0f}). Propose baseline recalibration "
-                        "excluding vendor delivery slippage."
+                        f"{top_node.cause} (${top_node.variance_usd:,.0f}); unexplained residual "
+                        f"${residual:,.0f}. Propose baseline recalibration excluding vendor delivery "
+                        "slippage; investigate the residual before attributing it."
                     ),
                 )
             )

@@ -322,6 +322,56 @@ def evaluate_fit_to_forecast_gate(
     )
 
 
+def readiness_slips(
+    cal: ReadinessCalendar,
+    *,
+    start_week: int,
+    sla_termination_grace_weeks: int,
+    telemetry_ready: bool = True,
+) -> dict[str, Any]:
+    """Shared readiness check: per-milestone slip past start, binding constraint and reasons.
+
+    Used by :func:`evaluate_deliverability_gate` and by pre-signature offer checks so the
+    readiness rule has one implementation.
+    """
+    slips = {
+        "power_readiness": max(0, cal.power_ready_week - start_week),
+        "cooling_readiness": max(0, cal.cooling_ready_week - start_week),
+        "fabric_readiness": max(0, cal.fabric_ready_week - start_week),
+        "standby_site_readiness": max(0, cal.standby_site_ready_week - start_week),
+    }
+    if cal.telemetry_ready_week is not None:
+        slips["telemetry_readiness"] = max(0, cal.telemetry_ready_week - start_week)
+
+    max_slip_key = max(slips, key=lambda k: slips[k])
+    max_slip_weeks = slips[max_slip_key]
+    reasons: list[str] = []
+    binding = "none"
+    if max_slip_weeks > 0:
+        for key, slip in slips.items():
+            if slip > 0:
+                reasons.append(f"{key} slips {slip} week(s) past contracted start_week {start_week}.")
+        if max_slip_weeks > sla_termination_grace_weeks:
+            binding = "sla_termination_triggered"
+            reasons.append(
+                f"Maximum readiness slip ({max_slip_weeks}w) exceeds SLA termination grace ({sla_termination_grace_weeks}w)."
+            )
+        else:
+            binding = max_slip_key
+
+    if not telemetry_ready:
+        if binding == "none":
+            binding = "telemetry_readiness"
+        reasons.append("Cluster telemetry readiness flag is False; cannot accept unobservable capacity.")
+    return {
+        "slips_weeks": slips,
+        "max_slip_weeks": max_slip_weeks,
+        "binding_constraint": binding,
+        "reasons": reasons,
+        "passed": not reasons,
+    }
+
+
 def evaluate_deliverability_gate(tranche: SupplyTranche) -> GateDecision:
     """Evaluate physical deliverability, telemetry readiness, and SLA slippage triggers."""
     reasons: list[str] = []
@@ -339,37 +389,15 @@ def evaluate_deliverability_gate(tranche: SupplyTranche) -> GateDecision:
         )
 
     cal = tranche.readiness_calendar
-    slips = {
-        "power_readiness": max(0, cal.power_ready_week - tranche.start_week),
-        "cooling_readiness": max(0, cal.cooling_ready_week - tranche.start_week),
-        "fabric_readiness": max(0, cal.fabric_ready_week - tranche.start_week),
-        "standby_site_readiness": max(0, cal.standby_site_ready_week - tranche.start_week),
-    }
-    if cal.telemetry_ready_week is not None:
-        slips["telemetry_readiness"] = max(0, cal.telemetry_ready_week - tranche.start_week)
-
-    max_slip_key = max(slips, key=lambda k: slips[k])
-    max_slip_weeks = slips[max_slip_key]
-
-    binding = "none"
-    if max_slip_weeks > 0:
-        for key, slip in slips.items():
-            if slip > 0:
-                reasons.append(
-                    f"{key} slips {slip} week(s) past contracted start_week {tranche.start_week}."
-                )
-        if max_slip_weeks > tranche.sla_termination_grace_weeks:
-            binding = "sla_termination_triggered"
-            reasons.append(
-                f"Maximum readiness slip ({max_slip_weeks}w) exceeds SLA termination grace ({tranche.sla_termination_grace_weeks}w)."
-            )
-        else:
-            binding = max_slip_key
-
-    if not tranche.telemetry_ready:
-        if binding == "none":
-            binding = "telemetry_readiness"
-        reasons.append("Cluster telemetry readiness flag is False; cannot accept unobservable capacity.")
+    check = readiness_slips(
+        cal,
+        start_week=tranche.start_week,
+        sla_termination_grace_weeks=tranche.sla_termination_grace_weeks,
+        telemetry_ready=tranche.telemetry_ready,
+    )
+    reasons.extend(check["reasons"])
+    binding = check["binding_constraint"]
+    max_slip_weeks = check["max_slip_weeks"]
 
     metrics = {
         "start_week": float(tranche.start_week),
