@@ -37,6 +37,7 @@ class TestInputs(unittest.TestCase):
     def test_overlapping_roadmap_milestones_in_either_order(self):
         for event_id, change in (
                 ("T12-IAD-train", {"end_month": "2027-11"}),
+                ("T12-IAD-train", {"start_month": "2027-04", "end_month": "2027-09"}),
                 ("T12-SIN-launch", {"milestone": "REGIONAL LAUNCH"}),
                 ("T12-IAD-train", {"milestone": "Model.training"}),
                 ("T12-IAD-train", {"milestone": "Model-training"}),
@@ -53,6 +54,18 @@ class TestInputs(unittest.TestCase):
                     with self.assertRaisesRegex(ValueError, "overlapping roadmap milestone"):
                         validate(data)
 
+    def test_trailing_period_and_equal_start_have_stable_overlap_message(self):
+        data = tables()
+        source = next(r for r in data["roadmap"] if r["event_id"] == "T12-IAD-train")
+        source["milestone"] = "Model"
+        data["roadmap"].append(dict(source, milestone="Model.", event_id="copy"))
+        with self.assertRaisesRegex(ValueError, "overlapping roadmap milestone") as original:
+            validate(data)
+        data["roadmap"].reverse()
+        with self.assertRaises(ValueError) as reversed_order:
+            validate(data)
+        self.assertEqual(str(original.exception), str(reversed_order.exception))
+
     def test_disjoint_or_distinct_milestones_preserve_exact_id_checks(self):
         for change in ({"start_month": "2027-11", "end_month": "2027-12"},
                        {"scenario": "T15"}, {"metro": "GRU"}, {"team": "Evals"},
@@ -63,6 +76,8 @@ class TestInputs(unittest.TestCase):
                 source["milestone"] = "Special run"
                 other = dict(source, event_id="another", **change)
                 data["roadmap"].insert(0, other)
+                validate(data)
+                data["roadmap"].reverse()
                 validate(data)
                 other["event_id"] = source["event_id"]
                 with self.assertRaisesRegex(ValueError, "event_id"):

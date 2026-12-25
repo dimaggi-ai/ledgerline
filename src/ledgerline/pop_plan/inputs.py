@@ -102,7 +102,7 @@ def validate(data: dict[str, list[dict]]) -> None:
     coverage = set()
     last_event = {}
     # In start order, each inclusive range must begin after its predecessor ends.
-    for e in sorted(data["roadmap"], key=lambda row: row["start_month"]):
+    for e in sorted(data["roadmap"], key=lambda row: (row["start_month"], row["event_id"])):
         _check(regions.get(e["metro"]) == e["region"], "roadmap geography mismatch")
         _check(e["start_month"] in FUTURE and e["end_month"] in FUTURE
                and e["start_month"] <= e["end_month"], "invalid roadmap date range")
