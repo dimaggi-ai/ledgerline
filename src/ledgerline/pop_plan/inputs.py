@@ -99,15 +99,22 @@ def validate(data: dict[str, list[dict]]) -> None:
                and (kind != "new_pop" or add == set(RESOURCES)), "incomplete or misplaced new POP")
 
     _unique(data["roadmap"], "event_id")
-    _unique(data["roadmap"], "scenario", "metro", "team", "milestone", "start_month", "end_month")
     coverage = set()
-    for e in data["roadmap"]:
+    last_event = {}
+    # In start order, each inclusive range must begin after its predecessor ends.
+    for e in sorted(data["roadmap"], key=lambda row: row["start_month"]):
         _check(regions.get(e["metro"]) == e["region"], "roadmap geography mismatch")
         _check(e["start_month"] in FUTURE and e["end_month"] in FUTURE
                and e["start_month"] <= e["end_month"], "invalid roadmap date range")
         _check(e["included"] in (0, 1) and e["confidence"] in ("low", "medium", "high"),
                "invalid inclusion or confidence")
-        coverage.add((e["scenario"], e["metro"], e["team"]))
+        group = (e["scenario"], e["metro"], e["team"])
+        coverage.add(group)
+        milestone = re.sub(r"[\s._-]+", " ", e["milestone"].casefold()).strip()
+        previous = last_event.get((group, milestone))
+        if previous and e["start_month"] <= previous["end_month"]:
+            raise ValueError(f"overlapping roadmap milestone: {previous['event_id']} and {e['event_id']}")
+        last_event[group, milestone] = e
     _check(coverage == {(s, m, t) for s in SCENARIOS for m in regions for t in TEAMS},
            "missing or unknown roadmap scenario, metro or team")
 
