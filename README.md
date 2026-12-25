@@ -29,6 +29,8 @@ AI infrastructure planning fails when organizations conflate forecasts, procurem
 
 ## Quickstart
 
+[Plan monthly POP racks, white space and power](docs/pop-planning/README.md) over 36 and 60 months with editable synthetic roadmaps and acquisition alternatives.
+
 ```bash
 # Run full invariant, conservation, and 24-month simulation test suite
 PYTHONPATH=src python3 -m unittest discover -s tests -v
