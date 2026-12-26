@@ -196,6 +196,13 @@ def evaluate_fit_to_forecast_gate(
       2. Delivery window overlap with forecast_slice
       3. Accelerator volume vs family P50/P90 demand (prevents stranded fixed over-commitment)
       4. Co-sized CPU cores, Tier-1 checkpoint storage bandwidth, and network egress envelopes
+
+    Check 3 uses the window average and then a week-by-week view of the same P90 demand:
+      - A fixed take-or-pay tranche also fails when it exceeds 110% of the demand it can serve, counting
+        at most its own size in each week. On steady demand this is the same limit as the average.
+      - A peak-week shortfall never changes the verdict, because base-load tranches are sized below
+        demand on purpose. It is always in `metrics`, and in `reasons` when the average hides it.
+    Both count contracted accelerators on a qualified fabric, not goodput.
     """
     reasons: list[str] = []
     try:
@@ -251,6 +258,17 @@ def evaluate_fit_to_forecast_gate(
         / len(overlapping)
     )
 
+    # A tranche serves at most its own size in any week, so demand above it in one week cannot use
+    # capacity left idle in another. The averages above lose that.
+    weekly_p90 = [(w.week, w.accelerators_by_family[tranche.family].p90) for w in overlapping]
+    peak_week, peak_p90 = max(weekly_p90, key=lambda item: (item[1], -item[0]))  # earliest week on a tie
+    usable_p90 = sum(min(p90, tranche.accelerators) for _, p90 in weekly_p90) / len(weekly_p90)
+    idle_share = 1.0 - usable_p90 / tranche.accelerators
+    idle_summary = (
+        f"{sum(p90 < tranche.accelerators for _, p90 in weekly_p90)} of {len(weekly_p90)} overlapping weeks "
+        f"need less than the tranche, leaving {idle_share:.1%} of its accelerator-weeks idle"
+    )
+
     tranche_share = min(1.0, tranche.accelerators / max(avg_tot_p50, 1.0))
     req_cpu = (sum(w.host_cpu_cores.p50 for w in overlapping) / len(overlapping)) * tranche_share
     req_storage_tbps = (
@@ -265,6 +283,10 @@ def evaluate_fit_to_forecast_gate(
         "tranche_accelerators": float(tranche.accelerators),
         "family_demand_p50": round(avg_fam_p50, 4),
         "family_demand_p90": round(avg_fam_p90, 4),
+        "peak_week": float(peak_week),
+        "peak_week_family_demand_p90": round(peak_p90, 4),
+        "peak_week_shortfall_p90": round(max(0.0, peak_p90 - tranche.accelerators), 4),
+        "idle_share_p90": round(idle_share, 4),
         "required_co_sized_cpu_cores": round(req_cpu, 4),
         "provided_co_sized_cpu_cores": round(tranche.co_sized_cpu_cores, 4),
         "required_co_sized_storage_tbps": round(req_storage_tbps, 4),
@@ -282,6 +304,17 @@ def evaluate_fit_to_forecast_gate(
         binding = "accelerator_overcommitment"
         reasons.append(
             f"Fixed take-or-pay tranche ({tranche.accelerators}) exceeds 110% of family P90 demand ({avg_fam_p90:.1f})."
+        )
+        if tranche.accelerators <= peak_p90 * 1.10:
+            reasons.append(
+                f"Timing, not size: week {peak_week} can use the tranche (P90 demand {peak_p90:.1f}), "
+                f"but {idle_summary}."
+            )
+    elif tranche.commitment_type == "fixed_take_or_pay" and tranche.accelerators > usable_p90 * 1.10:
+        binding = "accelerator_idle_weeks"
+        reasons.append(
+            f"Fixed take-or-pay tranche ({tranche.accelerators}) exceeds 110% of the family P90 demand it can serve "
+            f"week by week ({usable_p90:.1f}): {idle_summary}. The window average ({avg_fam_p90:.1f}) hides this."
         )
 
     if tranche.co_sized_cpu_cores < req_cpu * 0.90:
@@ -309,6 +342,12 @@ def evaluate_fit_to_forecast_gate(
     if passed:
         reasons.append(
             "Tranche fits forecast chip/fabric shape, delivery window, and co-sized CPU/storage/egress envelope."
+        )
+    # Added after the verdict: any earlier entry in `reasons` would fail the gate.
+    if avg_fam_p90 <= tranche.accelerators < peak_p90:
+        reasons.append(
+            f"Average P90 demand ({avg_fam_p90:.1f}) hides a shortfall: week {peak_week} needs {peak_p90:.1f}, "
+            f"{peak_p90 - tranche.accelerators:.1f} more than the tranche ({tranche.accelerators})."
         )
 
     return GateDecision(
