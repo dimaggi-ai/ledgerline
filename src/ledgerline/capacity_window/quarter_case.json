@@ -1,0 +1,41 @@
+{
+  "about": "Invented actuals for weeks 0 to 12 of the two-site planning case. They come from this file and a fixed random stream, never from the forecaster.",
+  "evidence_class": "SIMULATED",
+  "seed": 4107,
+  "weeks": 13,
+  "approve_every_weeks": 4,
+  "review_limits": {"allocation_share": 0.05, "supply_share": 0.02, "trade_symmetry": 0.7},
+  "work": {
+    "D1": {"team": "product-east", "site": "east", "week0_device_hours": 68400, "weekly_growth": 0.0074, "noise": 0.006},
+    "D2": {"team": "product-west", "site": "west", "week0_device_hours": 27300, "weekly_growth": 0.0045, "noise": 0.008},
+    "D3": {"team": "engineering", "site": "east", "week0_device_hours": 10350, "weekly_growth": 0.006, "noise": 0.012}
+  },
+  "holds": [
+    {"team": "evaluation", "site": "east", "device_hours": 8000, "expires_week": 5, "used_device_hours": [7700, 7900, 7650, 6400, 7900, 7750, 0, 0, 0, 0, 0, 0, 0]},
+    {"team": "research", "site": "east", "device_hours": 5000, "expires_week": 20, "used_device_hours": [4900, 4850, 4950, 4900, 4800, 4900, 4950, 3300, 4900, 4850, 4900, 4950, 4900]}
+  ],
+  "incidents": [
+    {"week": 2, "kind": "rejected", "work": "D2", "device_hours": 350},
+    {"week": 3, "kind": "fault", "site": "east", "device_hours_lost": 15360, "note": "one 256-device island down for 60 hours"},
+    {"week": 3, "kind": "rejected", "work": "D3", "device_hours": 2600, "retry_device_hours": 700},
+    {"week": 3, "kind": "queued", "team": "evaluation", "device_hours": 1300},
+    {"week": 5, "kind": "telemetry gap", "team": "product-west"},
+    {"week": 6, "kind": "rejected", "work": "D2", "device_hours": 800, "retry_device_hours": 250},
+    {"week": 7, "kind": "extra use", "work": "D3", "device_hours": 1700, "note": "ran on research devices, no transfer recorded"},
+    {"week": 7, "kind": "late log", "work": "D1", "device_hours": 1900, "known_week": 9, "note": "rejections found in an old log two weeks later"},
+    {"week": 8, "kind": "transfer", "from": "research", "to": "engineering", "device_hours": 100},
+    {"week": 9, "kind": "abandoned", "work": "D3", "device_hours": 450},
+    {"week": 10, "kind": "mapping lost", "item": "managed sandboxes"},
+    {"week": 11, "kind": "served only", "work": "D2"},
+    {"week": 12, "kind": "step down", "work": "D3", "share": 0.25}
+  ],
+  "charges": [
+    {"item": "host cpu", "driver": "active devices x 8 cores", "unit": "core_week", "usd_per_unit": 1.15, "per_active_device": 8},
+    {"item": "fast checkpoint storage", "driver": "peak write TB/s", "unit": "TB_per_s_week", "usd_per_unit": 18500, "quantity": 0.04},
+    {"item": "durable storage", "driver": "retained PB", "unit": "PB_week", "usd_per_unit": 5200, "quantity": 2.4},
+    {"item": "network egress", "driver": "TB sent", "unit": "TB", "usd_per_unit": 45, "quantity": 2.8},
+    {"item": "managed sandboxes", "driver": "sandboxes held", "unit": "sandbox_week", "usd_per_unit": 0.4, "quantity": 4000},
+    {"item": "shared services", "driver": null, "amount": 2600}
+  ],
+  "accelerator_usd_per_device_hour": 2
+}
