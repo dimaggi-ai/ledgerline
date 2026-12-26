@@ -5097,12 +5097,12 @@
         "termination_alerts_count": 2,
         "terminable_capital_usd": 27527001.6,
         "proposals_count": 11,
-        "pending_human_approval_count": 3,
+        "pending_human_approval_count": 5,
         "owned_fabrics_count": 4,
         "spot_fabrics_count": 4,
-        "lineage_root_hash": "f4ce15c0e147b486e32ed245d1d8c985e9481f7646138acafb48f0bb43ece6d4",
+        "lineage_root_hash": "fc285061d478da4ccaaf71c099c8750e3dd8f0cef25df3246221604e920e1c76",
         "audit_chain_valid": true,
-        "audit_head_hash": "6d55bce792a21170f699128967ca96c04ef0da5f89f1efd011be5705aeadcfa6",
+        "audit_head_hash": "d3c4ade1c2f37922e3fe4059c1187d7e75f5ce674fda564746402380bf88152c",
         "evidence_class": "SIMULATED"
       },
       "error_metrics": {
@@ -5351,7 +5351,7 @@
           "action_type": "tranche_gate_memo",
           "target_id": "tr-h200-exp-q3",
           "week": 104,
-          "pnl_impact_usd": 0.0,
+          "pnl_impact_usd": 20407027.2,
           "recovered_gpu_hours": 0.0,
           "confidence_low": 0.88,
           "confidence_high": 0.97,
@@ -5360,9 +5360,9 @@
             "fc-v1-w001",
             "var-w104"
           ],
-          "requires_human_approval": false,
-          "status": "proposed",
-          "rationale": "Gate memo for 'tr-h200-exp-q3': fit=True (none), deliverability=True (none). Binding constraint: none.",
+          "requires_human_approval": true,
+          "status": "pending_human_approval",
+          "rationale": "Gate memo for 'tr-h200-exp-q3': fit=True (none), deliverability=False (sla_termination_triggered). Binding constraint: sla_termination_triggered.",
           "evidence_class": "SIMULATED"
         },
         {
@@ -5391,7 +5391,7 @@
           "action_type": "tranche_gate_memo",
           "target_id": "tr-trn3-exp-q3",
           "week": 104,
-          "pnl_impact_usd": 0.0,
+          "pnl_impact_usd": 7119974.4,
           "recovered_gpu_hours": 0.0,
           "confidence_low": 0.88,
           "confidence_high": 0.97,
@@ -5400,9 +5400,9 @@
             "fc-v1-w001",
             "var-w104"
           ],
-          "requires_human_approval": false,
-          "status": "proposed",
-          "rationale": "Gate memo for 'tr-trn3-exp-q3': fit=True (none), deliverability=True (none). Binding constraint: none.",
+          "requires_human_approval": true,
+          "status": "pending_human_approval",
+          "rationale": "Gate memo for 'tr-trn3-exp-q3': fit=True (none), deliverability=False (sla_termination_triggered). Binding constraint: sla_termination_triggered.",
           "evidence_class": "SIMULATED"
         },
         {
@@ -11944,7 +11944,7 @@
     ],
     "lineage_trace": {
       "baseline_root_hash": "438b7bed93e70267ae6e9253e1bed6c010df86899d0f7c2a1d35444c1327b1c0",
-      "stressed_root_hash": "a608ed7cac454bcc3f586d969c67bd036eb42f21efdc445d3d154dc43688da34",
+      "stressed_root_hash": "e96fd13755b1232d79ad338dddfc4bb1faffdd04498c8558e556762f58525747",
       "stressed_node_count": 42,
       "stressed_edge_count": 41
     },
@@ -12711,7 +12711,7 @@
         "category": "simulation",
         "description": "Byte-identical deterministic replay under 6-shock hurricane",
         "passed": true,
-        "observed_behavior": "Root hash cc0dd70f2dc8f3e4 matched exactly",
+        "observed_behavior": "Root hash 2da884c98f60dac6 matched exactly",
         "evidence_class": "SIMULATED"
       },
       {

@@ -25,6 +25,7 @@ from ledgerline import (  # noqa: E402
 )
 
 STRATEGIES = ("conservative_base_spot", "balanced", "aggressive_fixed")
+FAMILY_PARTS = ("host_cpu_cores", "tier1_checkpoint_bw_tbps", "network_egress_tb_week")  # totals also split by family
 
 
 def _tranche(family: str, cores_per_accelerator: float) -> SupplyTranche:
@@ -103,12 +104,15 @@ class TestCpuSizing(unittest.TestCase):
         short = {tid for tid, constraint in memos.items() if constraint == "co_sized_cpu_deficit"}
         self.assertEqual(short, {"tr-tpu6e-base-q1", "tr-tpu6e-exp-q2"})
 
-    def test_family_cpu_adds_up_to_the_portfolio_total(self) -> None:
+    def test_family_parts_add_up_to_the_portfolio_total(self) -> None:
         # With no team noise all families move together, so their medians add.
         steady = [replace(t, uncertainty_sigma=0.0) for t in self.teams]
         for week in generate_unconstrained_forecast(steady, weeks=8):
-            total = sum(band.p50 for band in week.host_cpu_cores_by_family.values())
-            self.assertAlmostEqual(total, week.host_cpu_cores.p50, delta=0.01)
+            for total in FAMILY_PARTS:
+                with self.subTest(total, week=week.week):
+                    parts = getattr(week, f"{total}_by_family")
+                    self.assertAlmostEqual(sum(b.p50 for b in parts.values()), getattr(week, total).p50, delta=0.01)
+                    self.assertGreater(min(b.p50 for b in parts.values()), 0.0)
 
     def test_forecast_without_family_cpu_keeps_the_even_share(self) -> None:
         # Hand-built and stored forecasts may carry only the portfolio total.
@@ -131,8 +135,9 @@ class TestCpuSizing(unittest.TestCase):
         path = ROOT / "src/ledgerline/schemas/demand_forecast.schema.json"
         schema = json.loads(path.read_text(encoding="utf-8"))
         generated = self.forecast[0].to_dict()
-        older = replace(self.forecast[0], host_cpu_cores_by_family=None).to_dict()
-        self.assertEqual(set(generated) - set(older), {"host_cpu_cores_by_family"})  # left out, never null
+        parts = {f"{total}_by_family" for total in FAMILY_PARTS}
+        older = replace(self.forecast[0], **dict.fromkeys(parts)).to_dict()
+        self.assertEqual(set(generated) - set(older), parts)  # left out, never null
         for record in (generated, older):
             self.assertLessEqual(set(schema["required"]), set(record))
             self.assertLessEqual(set(record), set(schema["properties"]))

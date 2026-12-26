@@ -1087,7 +1087,9 @@ def run_simulation(
         )
     )
     all_proposals.extend(
-        TrancheGatekeeperAgent().evaluate(tranches, realized_forecast, horizon_weeks, lineage_refs)
+        TrancheGatekeeperAgent().evaluate(
+            tranches, realized_forecast, horizon_weeks, lineage_refs, observed_delivery_delays=vendor_delays
+        )
     )
 
     governed_proposals: list[AgentProposal] = []

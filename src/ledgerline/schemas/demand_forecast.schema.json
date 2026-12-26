@@ -63,6 +63,8 @@
     "network_egress_tb_week": { "$ref": "#/$defs/quantile_band" },
     "host_cpu_cores": { "$ref": "#/$defs/quantile_band" },
     "host_cpu_cores_by_family": { "$ref": "#/$defs/family_quantile_map" },
+    "tier1_checkpoint_bw_tbps_by_family": { "$ref": "#/$defs/family_quantile_map" },
+    "network_egress_tb_week_by_family": { "$ref": "#/$defs/family_quantile_map" },
     "managed_sandboxes": { "$ref": "#/$defs/quantile_band" },
     "evidence_class": {
       "type": "string",

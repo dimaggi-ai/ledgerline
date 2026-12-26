@@ -5,6 +5,7 @@ from __future__ import annotations
 import pathlib
 import sys
 import unittest
+from dataclasses import replace
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 SRC = ROOT / "src"
@@ -20,7 +21,9 @@ from ledgerline import (  # noqa: E402
     SupplyTranche,
     TrancheGatekeeperAgent,
     evaluate_fit_to_forecast_gate,
+    run_simulation,
 )
+from ledgerline.simulation import SHOCK_PRESETS  # noqa: E402
 
 FAMILY = "nvidia_h200_nvl"
 ZERO = QuantileBand(0.0, 0.0, 0.0)
@@ -144,6 +147,82 @@ class TestFitGateWeeklyView(unittest.TestCase):
         forecast = list(reversed(_forecast(512, 600, 600, 512, 9000)))
         decision = evaluate_fit_to_forecast_gate(_tranche(), forecast)
         self.assertWeeklyMetrics(decision, peak_week=2, peak_demand=600.0, shortfall=88.0, idle_share=0.0)
+
+
+class TestCoSizedWeeklyView(unittest.TestCase):
+    """CPU, storage and egress are needed in the week the accelerators run, so a window average can hide a shortage."""
+
+    RESOURCES = {  # name in metrics and constraints -> (tranche field, forecast field)
+        "cpu": ("co_sized_cpu_cores", "host_cpu_cores"),
+        "storage": ("co_sized_storage_tbps", "tier1_checkpoint_bw_tbps"),
+        "egress": ("co_sized_egress_tb_wk", "network_egress_tb_week"),
+    }
+
+    def _decide(self, name: str, provided: float, weeks: list[tuple[float, float]], by_family: bool = True) -> GateDecision:
+        """Gate a 512-accelerator tranche on (family accelerators, family resource) pairs, one per week."""
+        tranche_field, total = self.RESOURCES[name]
+        forecast = []
+        for record, (_, amount) in zip(_forecast(*(demand for demand, _ in weeks)), weeks):
+            band = QuantileBand(amount, amount, amount)
+            parts = {f"{total}_by_family": {**{fam: ZERO for fam in FAMILY_NAMES}, FAMILY: band}} if by_family else {}
+            forecast.append(replace(record, **{total: band}, **parts))
+        return evaluate_fit_to_forecast_gate(replace(_tranche(), **{tranche_field: provided}), forecast)
+
+    def test_spike_behind_a_covered_average_is_rejected(self) -> None:
+        for by_family in (True, False):  # older forecasts carry only the portfolio total
+            for name, (tranche_field, _) in self.RESOURCES.items():
+                with self.subTest(name, by_family=by_family):
+                    decision = self._decide(name, 130.0, [(512, 100), (512, 100), (512, 100), (512, 220)], by_family)
+                    self.assertEqual((decision.passed, decision.binding_constraint), (False, f"co_sized_{name}_deficit"))
+                    self.assertEqual(decision.metrics[f"required_{tranche_field}"], 130.0)  # the average is still covered
+                    self.assertEqual(decision.metrics[f"{name}_short_weeks"], 1.0)
+                    self.assertEqual(decision.metrics[f"{name}_peak_week"], 4.0)
+                    self.assertEqual(decision.metrics[f"{name}_peak_week_required"], 220.0)
+                    self.assertEqual(len(decision.reasons), 1, decision.reasons)
+                    self.assertIn("covers the window average", decision.reasons[0])
+                    self.assertIn("1 of 4 overlapping weeks", decision.reasons[0])
+                    self.assertIn("week 4 needs the most (220.0", decision.reasons[0])
+
+    def test_shortage_in_the_average_also_says_which_weeks(self) -> None:
+        decision = self._decide("cpu", 100.0, [(512, 100), (512, 100), (512, 100), (512, 220)])
+        self.assertEqual((decision.passed, decision.binding_constraint), (False, "co_sized_cpu_deficit"))
+        self.assertIn("below 90% of required envelope (130.0)", decision.reasons[0])
+        self.assertIn("1 of 4 overlapping weeks", decision.reasons[0])
+
+    def test_average_shortage_still_fails_when_no_single_week_is_short(self) -> None:
+        # Every week needs 500, but averaging demand and cores separately asks for about 525.
+        decision = self._decide("cpu", 460.0, [(340, 500), (1024, 1000), (1024, 1000), (1024, 1000)])
+        self.assertEqual((decision.passed, decision.binding_constraint), (False, "co_sized_cpu_deficit"))
+        self.assertEqual(decision.metrics["cpu_short_weeks"], 0.0)
+        self.assertNotIn("overlapping weeks", decision.reasons[0])
+
+    def test_each_week_keeps_the_existing_10_percent_tolerance(self) -> None:
+        for need, passed in ((100.0, True), (100.1, False)):
+            with self.subTest(need=need):
+                decision = self._decide("egress", 90.0, [(512, 50), (512, need), (512, 50), (512, 50)])
+                self.assertEqual(decision.passed, passed, decision.reasons)
+                self.assertEqual(decision.metrics["egress_short_weeks"], 0.0 if passed else 1.0)
+
+    def test_a_week_asks_only_for_the_accelerators_the_tranche_can_run(self) -> None:
+        # Week 1 has twice the tranche's demand, so the tranche needs half the cores. Week 2 has less demand than
+        # the tranche, so it needs the family's cores and no more.
+        decision = self._decide("cpu", 100.0, [(1024, 200), (384, 90), (512, 100), (512, 100)])
+        self.assertTrue(decision.passed, decision.reasons)
+        self.assertEqual(decision.metrics["cpu_short_weeks"], 0.0)
+        self.assertEqual((decision.metrics["cpu_peak_week"], decision.metrics["cpu_peak_week_required"]), (1.0, 100.0))
+
+    def test_one_familys_spike_fails_only_its_own_tranches(self) -> None:
+        # Both spikes hit TPU for 17 of 104 weeks and leave its tranches with about 65% of the need in those weeks.
+        # The window average hid the CPU spike. The even portfolio share hid the egress one even week by week.
+        surge = SHOCK_PRESETS["inference_3x_surge"]["demand_shocks"]
+        for resource, constraint in (("sandboxes", "co_sized_cpu_deficit"), ("egress", "co_sized_egress_deficit")):
+            with self.subTest(resource):
+                result = run_simulation(custom_demand_shocks=[s for s in surge if s.resource == resource])
+                fit = {t.tranche_id: evaluate_fit_to_forecast_gate(t, result.forecast) for t in result.tranches}
+                failed = {tid: d.binding_constraint for tid, d in fit.items() if not d.passed}
+                self.assertEqual(failed, {"tr-tpu6e-base-q1": constraint, "tr-tpu6e-exp-q2": constraint})
+                name = constraint.split("_")[2]
+                self.assertEqual(fit["tr-tpu6e-base-q1"].metrics[f"{name}_short_weeks"], 17.0)
 
 
 if __name__ == "__main__":
