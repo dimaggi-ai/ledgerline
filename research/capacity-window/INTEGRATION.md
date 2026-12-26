@@ -95,7 +95,7 @@ On 26 December 2026, on one Linux machine with four cores.
 | the package installed into an empty environment and run from there | the same twelve files |
 | `snapshot.html` in Chromium, light, dark and phone width | nothing overflows, no errors, no network requests |
 
-Not run: Ledgerline's automated checks on GitHub, because nothing was pushed. The new SQL on DuckDB or BigQuery. Anything on real measurements, because there are none.
+Not run: Ledgerline's automated checks on GitHub, which start with a pull request or a push to `main`. The same steps pass here on Python 3.12. The new SQL on DuckDB or BigQuery. Anything on real measurements, because there are none.
 
 ## Problems found in Ledgerline
 
