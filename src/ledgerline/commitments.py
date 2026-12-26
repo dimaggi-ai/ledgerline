@@ -203,6 +203,9 @@ def evaluate_fit_to_forecast_gate(
       - A peak-week shortfall never changes the verdict, because base-load tranches are sized below
         demand on purpose. It is always in `metrics`, and in `reasons` when the average hides it.
     Both count contracted accelerators on a qualified fabric, not goodput.
+
+    Check 4 asks for the CPU that the tranche's own family needs, when the forecast carries it. Without it, and always
+    for storage and egress, a tranche is asked for an even share of the portfolio total.
     """
     reasons: list[str] = []
     try:
@@ -270,7 +273,12 @@ def evaluate_fit_to_forecast_gate(
     )
 
     tranche_share = min(1.0, tranche.accelerators / max(avg_tot_p50, 1.0))
-    req_cpu = (sum(w.host_cpu_cores.p50 for w in overlapping) / len(overlapping)) * tranche_share
+    if all(w.host_cpu_cores_by_family for w in overlapping):
+        # Cores per accelerator differ by family (about 25 for H200, 66 for TPU in the default portfolio).
+        avg_fam_cpu = sum(w.host_cpu_cores_by_family[tranche.family].p50 for w in overlapping) / len(overlapping)
+        req_cpu = avg_fam_cpu * min(1.0, tranche.accelerators / max(avg_fam_p50, 1.0))
+    else:
+        req_cpu = (sum(w.host_cpu_cores.p50 for w in overlapping) / len(overlapping)) * tranche_share
     req_storage_tbps = (
         sum(w.tier1_checkpoint_bw_tbps.p50 for w in overlapping) / len(overlapping)
     ) * tranche_share

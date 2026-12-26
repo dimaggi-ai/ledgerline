@@ -46,6 +46,7 @@ FORMULA_PROVENANCE: dict[str, str] = {
     "host_cpu_cores": (
         "sum_teams(accel_w * host_cpu_cores_per_accel * (api_concurrency_factor ^ 1.18)) + managed_sandboxes * 2.0"
     ),
+    "host_cpu_cores_by_family": "host_cpu_cores, summed over that family's teams only",
     "managed_sandboxes": (
         "sum_teams(accel_w * sandboxes_per_accel * (api_concurrency_factor ^ 1.25))"
     ),
@@ -153,13 +154,17 @@ class DemandForecastWeek:
     managed_sandboxes: QuantileBand
     evidence_class: str = "SIMULATED"
     formula_provenance: dict[str, str] = None  # type: ignore[assignment]
+    host_cpu_cores_by_family: dict[str, QuantileBand] | None = None  # absent from older stored forecasts
 
     def __post_init__(self) -> None:
         if self.formula_provenance is None:
             object.__setattr__(self, "formula_provenance", dict(FORMULA_PROVENANCE))
 
     def to_dict(self) -> dict[str, Any]:
-        return asdict(self)
+        out = asdict(self)
+        if self.host_cpu_cores_by_family is None:
+            del out["host_cpu_cores_by_family"]
+        return out
 
 
 def _parallelism_overhead(topology: str) -> float:
@@ -343,6 +348,7 @@ def generate_unconstrained_forecast(
     tier2_stock_pb = np.zeros((weeks, mc_samples), dtype=np.float64)
     egress_tb_wk = np.zeros((weeks, mc_samples), dtype=np.float64)
     host_cpu = np.zeros((weeks, mc_samples), dtype=np.float64)
+    host_cpu_fam = {fam: np.zeros((weeks, mc_samples), dtype=np.float64) for fam in FAMILY_NAMES}
     sandboxes = np.zeros((weeks, mc_samples), dtype=np.float64)
 
     # Correlated market-wide macro drift per trajectory
@@ -473,6 +479,7 @@ def generate_unconstrained_forecast(
             )
             sandboxes[idx] += team_sandboxes
             host_cpu[idx] += team_cpu
+            host_cpu_fam[fam][idx] += team_cpu
 
     results: list[DemandForecastWeek] = []
     for idx in range(weeks):
@@ -491,6 +498,7 @@ def generate_unconstrained_forecast(
                 managed_sandboxes=_quantiles(sandboxes[idx]),
                 evidence_class="SIMULATED",
                 formula_provenance=dict(FORMULA_PROVENANCE),
+                host_cpu_cores_by_family={fam: _quantiles(host_cpu_fam[fam][idx]) for fam in FAMILY_NAMES},
             )
         )
 
