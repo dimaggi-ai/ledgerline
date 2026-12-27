@@ -11,10 +11,14 @@ Design invariants:
   unplaceable jobs, which geometry previews omit).
 * **Zero over-claim on geometry-only previews:** ``placement_preview`` checks torus/fabric
   geometry only and explicitly lists unchecked gates (tenant isolation, span admission, power
-  and cooling). This adapter NEVER synthesizes ``workload_constraints_ok = True`` from geometry
-  alone; it remains ``None`` (unknown) unless every placeable job carries a complete passing
-  ``admission_preview`` (``passes_supplied_checks is True`` with empty ``not_checked``) AND
-  explicit ``tenant_isolation_attested is True``.
+  and cooling, communication performance, concurrent live allocation changes). This adapter NEVER
+  synthesizes ``workload_constraints_ok = True`` from geometry alone; it remains ``None``
+  (unknown) unless every placeable job carries a complete passing ``admission_preview``
+  (``passes_supplied_checks is True`` with empty ``not_checked``) AND no gate is left open.
+* **A record closes only the checks it makes:** an ``admission_preview`` closes span admission,
+  and power and cooling unless its decision is ``local`` (it tests those limits only for jobs
+  that span halls). Every other gate stays in ``unchecked_gates`` until the binding
+  attests it (``ATTESTABLE_GATES``). A payload without ``not_checked`` is refused.
 * **Exact conservation:** ``compatible_qty + unplaceable_qty == total_requested_qty``, and
   ``sum(placeable chips) == free_chips_before - free_chips_after``.
 * **Read-only boundary:** refuses any preview payload with ``execution_authorized != False``.
@@ -22,7 +26,7 @@ Design invariants:
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from decimal import Decimal
 import hashlib
 import json
@@ -36,6 +40,15 @@ from ledgerline.billing.schema import SCHEMA_DIR, validate
 SCHEMA_VERSION = "placement-evidence-bridge/v1"
 BRIDGE_SCHEMA = SCHEMA_DIR / "placement_evidence_bridge.schema.json"
 PASSING_ADMISSION_DECISIONS = frozenset({"span", "local"})
+SPAN_ADMISSION_GATE = "Span admission"
+POWER_AND_COOLING_GATE = "Power and cooling admission"
+# Gate name in the scheduler's ``not_checked`` list -> binding field that can attest it.
+ATTESTABLE_GATES = {
+    "Tenant isolation": "tenant_isolation_attested",
+    POWER_AND_COOLING_GATE: "power_and_cooling_attested",
+    "Communication performance": "communication_performance_attested",
+    "Concurrent live allocation changes": "concurrent_allocation_attested",
+}
 
 
 def _has_text(value: Any) -> bool:
@@ -93,6 +106,9 @@ class PlacementBillingBinding:
     tenant_isolation_attested: bool | None = None
     evidence_refs: tuple[str, ...] = field(default_factory=tuple)
     evidence_class: str = "SIMULATED"
+    communication_performance_attested: bool | None = None
+    concurrent_allocation_attested: bool | None = None
+    power_and_cooling_attested: bool | None = None
 
     def __post_init__(self) -> None:
         if self.schema_version != SCHEMA_VERSION:
@@ -128,7 +144,8 @@ class PlacementBillingBinding:
             raise ValueError(f"unknown commitment_kind {self.commitment_kind!r}")
         _opt_bool(self.contract_eligible, "contract_eligible")
         _opt_bool(self.rescheduling_allowed, "rescheduling_allowed")
-        _opt_bool(self.tenant_isolation_attested, "tenant_isolation_attested")
+        for attr in ATTESTABLE_GATES.values():
+            _opt_bool(getattr(self, attr), attr)
         for attr in ("hardware_available_qty", "switching_cost_per_unit", "transfer_cost"):
             val = getattr(self, attr)
             if val is not None:
@@ -200,7 +217,7 @@ def _canonical_sha256(
             "chips_per_billing_unit": binding.chips_per_billing_unit,
             "job_duration_hours": dict(sorted(binding.job_duration_hours.items())),
             "job_chips": dict(sorted(binding.job_chips.items())),
-            "tenant_isolation_attested": binding.tenant_isolation_attested,
+            **{attr: getattr(binding, attr) for attr in ATTESTABLE_GATES.values()},
             "placement_preview": preview,
             "admission_previews": None if admission_previews is None else dict(sorted(admission_previews.items())),
         }
@@ -221,7 +238,7 @@ def _validate_admission_preview(job_id: str, admission: Mapping[str, Any]) -> tu
     if type(passes) is not bool:
         raise ValueError(f"admission preview for {job_id!r} requires boolean passes_supplied_checks")
     reasons = _text_sequence(admission.get("reasons", ()), f"admission_previews[{job_id!r}].reasons")
-    not_checked = _text_sequence(admission.get("not_checked", ()), f"admission_previews[{job_id!r}].not_checked")
+    not_checked = _text_sequence(admission.get("not_checked"), f"admission_previews[{job_id!r}].not_checked")
     # Ensure no NaN/Inf anywhere inside caller-supplied admission metadata.
     json.dumps(admission, allow_nan=False)
     return decision.strip(), passes, reasons, not_checked
@@ -257,7 +274,7 @@ def adapt_placement_preview(
     if free_after > free_before:
         raise ValueError("free_chips_after cannot exceed free_chips_before")
 
-    preview_not_checked = _text_sequence(preview.get("not_checked", ()), "not_checked")
+    preview_not_checked = _text_sequence(preview.get("not_checked"), "placement preview not_checked")
     raw_requests = preview.get("requests")
     if not isinstance(raw_requests, (list, tuple)) or not raw_requests:
         raise ValueError("placement preview must contain a non-empty requests sequence")
@@ -267,6 +284,11 @@ def adapt_placement_preview(
         if not isinstance(admission_previews, Mapping):
             raise ValueError("admission_previews must be a mapping keyed by job_id")
         admissions = dict(admission_previews)
+
+    # A geometry-only preview makes none of these checks, even if its list is shorter.
+    preview_gates = tuple(dict.fromkeys((*preview_not_checked, SPAN_ADMISSION_GATE, *ATTESTABLE_GATES)))
+    attested = {gate for gate, attr in ATTESTABLE_GATES.items() if getattr(binding, attr) is True}
+    denied = any(getattr(binding, attr) is False for attr in ATTESTABLE_GATES.values())
 
     seen_ids: set[str] = set()
     placeable_chips_total = 0
@@ -333,35 +355,27 @@ def adapt_placement_preview(
             unplaceable_qty += billed_qty
 
         # Derive constraints_ok strictly conservatively: geometry alone is NEVER approval.
-        job_unchecked: list[str] = []
         admission_decision: str | None = None
-        constraints_ok: bool | None
-
+        closed = set(attested)
+        adm_not_checked: tuple[str, ...] = ()
+        passes = refused = False
         if job_id in admissions:
-            decision, passes, adm_reasons, adm_not_checked = _validate_admission_preview(job_id, admissions[job_id])
-            admission_decision = decision
-            job_unchecked.extend(adm_not_checked)
-            if binding.tenant_isolation_attested is not True:
-                job_unchecked.append("Tenant isolation")
-            if decision not in PASSING_ADMISSION_DECISIONS or (not passes and not adm_not_checked and adm_reasons):
-                constraints_ok = False
-            elif binding.tenant_isolation_attested is False:
-                constraints_ok = False
-            elif passes and not adm_not_checked and binding.tenant_isolation_attested is True:
-                constraints_ok = True
-            else:
-                constraints_ok = None
-        else:
-            job_unchecked.extend(preview_not_checked)
-            if "Span admission" not in job_unchecked:
-                job_unchecked.append("Span admission")
-            if binding.tenant_isolation_attested is False:
-                constraints_ok = False
-            else:
-                constraints_ok = None
-
-        # Deduplicate preserving order
-        dedup_job_unchecked = tuple(dict.fromkeys(job_unchecked))
+            admission_decision, passes, adm_reasons, adm_not_checked = _validate_admission_preview(
+                job_id, admissions[job_id]
+            )
+            closed.add(SPAN_ADMISSION_GATE)
+            if admission_decision != "local":
+                closed.add(POWER_AND_COOLING_GATE)
+            refused = admission_decision not in PASSING_ADMISSION_DECISIONS or (
+                not passes and not adm_not_checked and bool(adm_reasons)
+            )
+        # What the admission record itself did not check stays open whatever the binding attests.
+        dedup_job_unchecked = tuple(dict.fromkeys((*adm_not_checked, *(g for g in preview_gates if g not in closed))))
+        constraints_ok: bool | None = None
+        if refused or denied:
+            constraints_ok = False
+        elif passes and not dedup_job_unchecked:
+            constraints_ok = True
         if placement_ok:
             for gate in dedup_job_unchecked:
                 _add_gate(gate)
@@ -411,12 +425,12 @@ def adapt_placement_preview(
         raise ValueError(f"job_chips reference unknown job_ids: {sorted(extra_chips)}")
 
     # Pool-level workload_constraints_ok across placeable workloads:
-    # - False if tenant isolation explicitly failed or every placeable job failed admission.
+    # - False if the binding denies a gate or every placeable job failed admission.
     # - True only when at least one placeable job passed and ZERO placeable jobs remain unknown.
     # - None when any placeable job has unresolved gates or when zero jobs are placeable.
     placeable_workloads = [w for w in workloads if w.placement_compatible]
     pool_constraints_ok: bool | None
-    if binding.tenant_isolation_attested is False:
+    if denied:
         pool_constraints_ok = False
     elif not placeable_workloads:
         pool_constraints_ok = None
@@ -498,23 +512,7 @@ def derive_from_scheduler_preview(
         chips = getattr(req, "chips", None)
         if _has_text(jid) and type(chips) is int and chips >= 1 and jid not in enriched_chips:
             enriched_chips[jid] = chips
-    effective_binding = PlacementBillingBinding(
-        sku=binding.sku,
-        region=binding.region,
-        job_duration_hours=binding.job_duration_hours,
-        schema_version=binding.schema_version,
-        chips_per_billing_unit=binding.chips_per_billing_unit,
-        job_chips=enriched_chips,
-        commitment_kind=binding.commitment_kind,
-        contract_eligible=binding.contract_eligible,
-        rescheduling_allowed=binding.rescheduling_allowed,
-        hardware_available_qty=binding.hardware_available_qty,
-        switching_cost_per_unit=binding.switching_cost_per_unit,
-        transfer_cost=binding.transfer_cost,
-        tenant_isolation_attested=binding.tenant_isolation_attested,
-        evidence_refs=binding.evidence_refs,
-        evidence_class=binding.evidence_class,
-    )
+    effective_binding = replace(binding, job_chips=enriched_chips)
 
     admissions: dict[str, Mapping[str, Any]] | None = None
     if envelopes_by_job is not None:
@@ -527,6 +525,7 @@ def derive_from_scheduler_preview(
 
 
 __all__ = [
+    "ATTESTABLE_GATES",
     "BRIDGE_SCHEMA",
     "PASSING_ADMISSION_DECISIONS",
     "PlacementAdapterResult",

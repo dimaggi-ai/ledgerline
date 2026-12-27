@@ -26,6 +26,7 @@ from decimal import Decimal
 from typing import Any, Mapping, Sequence
 
 from ledgerline.billing.money import ZERO, ratio, usd
+from ledgerline.billing.movability import SEPARATE_CREDIT_NEED
 from ledgerline.commitments import HOURS_PER_WEEK, ReadinessCalendar, readiness_slips
 
 RECOMMENDATIONS = ("hold", "buy", "reduce_at_renewal", "defer_pending_evidence")
@@ -283,6 +284,19 @@ def _index_terms(report: Mapping[str, Any] | None, field: str) -> dict[_PoolTerm
     return indexed
 
 
+def _unlisted(report: Mapping[str, Any] | None, *, required: bool) -> list[Mapping[str, Any]]:
+    """Commitments that a report leaves out because the catalog lacks their SKU."""
+    if report is None or (not required and "unlisted_commitments" not in report):
+        return []
+    entries = report.get("unlisted_commitments")
+    if not isinstance(entries, (list, tuple)):
+        raise ValueError("expected a report with unlisted_commitments as a sequence")
+    for entry in entries:
+        if not isinstance(entry, Mapping) or not (_has_text(entry.get("sku")) and _has_text(entry.get("region"))):
+            raise ValueError("unlisted_commitments require a SKU and region")
+    return list(entries)
+
+
 def _reuse_bound(value: Any) -> Decimal | None:
     if value is None:
         return None
@@ -313,8 +327,11 @@ def _unverified_reuse(
                 raise ValueError(f"movement must be bounded by a known ceiling for {key}")
         else:
             raise ValueError(f"invalid movement status for {key}")
-    if movability is not None and movability.get("status") != ("unknown" if unknown else "evidence_supported"):
-        raise ValueError("movement report status disagrees with its rows")
+    if movability is not None:
+        hidden = any(_reuse_bound(c.get("same_sku_region_on_demand_qty")) != ZERO
+                     for c in movability.get("unlisted_commitments", ()))
+        if movability.get("status") != ("unknown" if unknown or hidden else "evidence_supported"):
+            raise ValueError("movement report status disagrees with its rows")
 
     for key, row in commitments.items():
         ceiling = _reuse_bound(row.get("overlap_ceiling_qty"))
@@ -348,7 +365,11 @@ def plan_decision(
     qualification = qualify_offer(offer, requirement) if offer and requirement else None
     assessments = _index_terms(movability, "rows")
     commitments = _index_terms(commitment_report, "commitments")
+    # A movement report on its own must say which commitments were left out of it.
+    unlisted = _unlisted(movability, required=commitment_report is None) + _unlisted(commitment_report, required=True)
     unknown = _unverified_reuse(movability, assessments, commitments)
+    # Nothing bounds the reuse of a commitment whose SKU is not in the catalog.
+    unknown.update({(c["sku"], c["region"], c.get("term")): None for c in unlisted})
     # The supplied rows can be complete in isolation yet omit a commitment with possible reuse.
     reuse_status = "not_assessed"
     if movability is not None:
@@ -405,8 +426,13 @@ def plan_decision(
             changes.append("pass " + ", ".join(qualification["failed_checks"]))
         elif reuse_unknown_qty is None and econ["verdict"] == "buy_saves":
             action = "defer_pending_evidence"
-            reasons.append("the invoice lacks a quantity needed to bound potential reuse before purchase")
-            changes.append("reconcile missing usage and committed quantities")
+            if any((c["sku"], c["region"]) == (offer.sku, offer.region) for c in unlisted):
+                reasons.append(f"the invoice has a commitment for {offer.sku} in {offer.region}, but the SKU is not in "
+                               "the catalog, so its possible reuse is unknown")
+                changes.append(f"add {offer.sku} to the catalog and assess its commitments again")
+            else:
+                reasons.append("the invoice lacks a quantity needed to bound potential reuse before purchase")
+                changes.append("reconcile missing usage and committed quantities")
         elif central["verdict_flips_if_unverified_reuse_is_real"]:
             action = "defer_pending_evidence"
             reasons.append(
@@ -414,6 +440,8 @@ def plan_decision(
                 "missing; if they can, the purchase verdict changes"
             )
             changes.append("interval telemetry and placement evidence for the unverified reuse")
+            if any(r and r.get("separate_credit_rows") for r in (movability, commitment_report)):
+                changes.append(SEPARATE_CREDIT_NEED)
         elif econ["verdict"] == "buy_saves":
             if not qualification["passed"]:
                 action = "defer_pending_evidence" if not qualification["failed_checks"] else "hold"

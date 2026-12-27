@@ -4,7 +4,10 @@ from __future__ import annotations
 
 from decimal import Decimal
 import importlib.util
+import sys
+import types
 import unittest
+from unittest import mock
 
 from ledgerline.billing import examples as E
 from ledgerline.billing.commitments import commitment_metrics
@@ -95,6 +98,126 @@ def _refused_admission() -> dict:
     }
 
 
+COMMUNICATION = "Communication performance"
+ALLOCATION = "Concurrent live allocation changes"
+POWER = "Power and cooling admission"
+
+
+def _case_a_binding(**overrides) -> PlacementBillingBinding:
+    """Every Case A input is present and tenant isolation is attested; nothing else is."""
+    kwargs = {
+        "sku": E.H100,
+        "region": "us-east",
+        "job_duration_hours": {"job-a": Decimal(200), "job-b": Decimal(100)},
+        "job_chips": {"job-b": 12},
+        "commitment_kind": "physical_reservation",
+        "contract_eligible": True,
+        "rescheduling_allowed": False,
+        "hardware_available_qty": Decimal(3000),
+        "switching_cost_per_unit": Decimal(0),
+        "transfer_cost": Decimal(0),
+        "tenant_isolation_attested": True,
+        "evidence_refs": ("synthetic:slice-run-01",),
+    }
+    return PlacementBillingBinding(**{**kwargs, **overrides})
+
+
+def _admit_both(binding: PlacementBillingBinding, preview: dict | None = None, **changes):
+    """Adapt with a passing record for both jobs, so only the open checks can hold a saving back."""
+    record = {**_passing_admission(), **changes}
+    return adapt_placement_preview(
+        preview or _sample_preview(), binding, admission_previews={"job-a": record, "job-b": record}
+    )
+
+
+def _case_a_movement(result) -> dict:
+    batch = E.case_a_batch()
+    return assess_movability(
+        commitment_metrics(batch),
+        billed_total=reconcile_cash(batch)["net_billed"],
+        intervals=E.case_a_intervals_matching(),
+        evidence=[result.move_evidence],
+        workloads=result.workloads,
+    )
+
+
+class PlacementAdapterOpenCheckTests(unittest.TestCase):
+    """A check that no supplied record makes stays open until the binding attests it."""
+
+    def test_admission_record_cannot_close_checks_it_does_not_make(self) -> None:
+        for decision, still_open in (("span", (COMMUNICATION, ALLOCATION)), ("local", (POWER, COMMUNICATION, ALLOCATION))):
+            with self.subTest(decision=decision):
+                res = _admit_both(_case_a_binding(), decision=decision)
+                mov = _case_a_movement(res)
+                self.assertIsNone(mov["total_evidence_supported_avoidable"])
+                self.assertEqual(mov["status"], "unknown")
+                self.assertEqual(res.unchecked_gates, still_open)
+                self.assertIsNone(res.move_evidence.workload_constraints_ok)
+
+    def test_binding_attests_each_open_check(self) -> None:
+        attested = {"communication_performance_attested": True, "concurrent_allocation_attested": True}
+        for decision, fields in (("span", attested), ("local", {**attested, "power_and_cooling_attested": True})):
+            with self.subTest(decision=decision):
+                res = _admit_both(_case_a_binding(**fields), decision=decision)
+                self.assertEqual(res.unchecked_gates, ())
+                self.assertEqual(_case_a_movement(res)["total_evidence_supported_avoidable"], Decimal("9600.00"))
+            for field in fields:
+                with self.subTest(decision=decision, withheld=field):
+                    res = _admit_both(_case_a_binding(**{**fields, field: None}), decision=decision)
+                    self.assertEqual(len(res.unchecked_gates), 1)
+                    self.assertIsNone(_case_a_movement(res)["total_evidence_supported_avoidable"])
+                with self.subTest(decision=decision, denied=field):
+                    res = _admit_both(_case_a_binding(**{**fields, field: False}), decision=decision)
+                    self.assertIs(res.move_evidence.workload_constraints_ok, False)
+                    self.assertEqual(_case_a_movement(res)["total_evidence_supported_avoidable"], Decimal("0.00"))
+
+    def test_preview_list_can_add_open_checks_but_never_remove_them(self) -> None:
+        attested = {"communication_performance_attested": True, "concurrent_allocation_attested": True}
+        unknown_check = _sample_preview()
+        unknown_check["not_checked"].append("Firmware baseline")
+        res = _admit_both(_case_a_binding(**attested), unknown_check)
+        self.assertEqual(res.unchecked_gates, ("Firmware baseline",))
+        self.assertIsNone(res.move_evidence.workload_constraints_ok)
+        shortened = {**_sample_preview(), "not_checked": []}
+        res = _admit_both(_case_a_binding(), shortened)
+        self.assertEqual(set(res.unchecked_gates), {COMMUNICATION, ALLOCATION})
+        self.assertIsNone(res.move_evidence.workload_constraints_ok)
+
+    def test_refuses_payloads_that_do_not_state_what_was_not_checked(self) -> None:
+        silent_preview = _sample_preview()
+        del silent_preview["not_checked"]
+        silent_admission = _passing_admission()
+        del silent_admission["not_checked"]
+        for preview, admissions in (
+            (silent_preview, None),
+            ({**silent_preview, "not_checked": None}, None),
+            (_sample_preview(), {"job-a": silent_admission}),
+            (_sample_preview(), {"job-a": {**silent_admission, "not_checked": None}}),
+        ):
+            with self.subTest(preview=preview.get("not_checked"), admissions=admissions):
+                with self.assertRaisesRegex(ValueError, "not_checked"):
+                    adapt_placement_preview(preview, _case_a_binding(), admission_previews=admissions)
+
+    def test_attestations_are_boolean_hashed_and_survive_the_live_helper(self) -> None:
+        fields = ("communication_performance_attested", "concurrent_allocation_attested", "power_and_cooling_attested")
+        plain = _admit_both(_case_a_binding(), decision="local")
+        for field in fields:
+            with self.subTest(field=field):
+                with self.assertRaises(ValueError):
+                    _case_a_binding(**{field: "true"})
+                self.assertNotEqual(_admit_both(_case_a_binding(**{field: True}), decision="local").payload_sha256,
+                                    plain.payload_sha256)
+        stub = types.ModuleType("capacity.placement")
+        stub.placement_preview = lambda fabric, requests: _sample_preview()
+        stub.admission_preview = lambda envelope, plant, policy: {**_passing_admission(), "decision": "local"}
+        with mock.patch.dict(sys.modules, {"capacity": types.ModuleType("capacity"), "capacity.placement": stub}):
+            res = derive_from_scheduler_preview(
+                object(), [], _case_a_binding(**dict.fromkeys(fields, True)), envelopes_by_job={"job-a": object()}
+            )
+        self.assertEqual(res.unchecked_gates, ())
+        self.assertIs(res.move_evidence.workload_constraints_ok, True)
+
+
 class PlacementAdapterHonestyAndConservationTests(unittest.TestCase):
     def test_geometry_only_preview_never_claims_savings_in_movability(self) -> None:
         """Geometry-only placement keeps workload_constraints_ok unknown so savings stay unverified."""
@@ -133,7 +256,7 @@ class PlacementAdapterHonestyAndConservationTests(unittest.TestCase):
         self.assertIsNone(mov["total_evidence_supported_avoidable"])
 
     def test_full_admission_and_tenant_isolation_unlocks_exact_compatible_savings(self) -> None:
-        """Complete passing admission + tenant isolation enables exact conservation into movability & plan."""
+        """A passing admission plus every attested check enables exact conservation into movability & plan."""
         binding = PlacementBillingBinding(
             sku=E.H100,
             region="us-east",
@@ -146,6 +269,8 @@ class PlacementAdapterHonestyAndConservationTests(unittest.TestCase):
             switching_cost_per_unit=Decimal(0),
             transfer_cost=Decimal(0),
             tenant_isolation_attested=True,
+            communication_performance_attested=True,
+            concurrent_allocation_attested=True,
             evidence_refs=("synthetic:slice-run-01",),
         )
         res = adapt_placement_preview(
@@ -253,6 +378,8 @@ class PlacementAdapterHonestyAndConservationTests(unittest.TestCase):
             switching_cost_per_unit=Decimal(0),
             transfer_cost=Decimal(0),
             tenant_isolation_attested=True,
+            communication_performance_attested=True,
+            concurrent_allocation_attested=True,
         )
         res = adapt_placement_preview(
             _sample_preview(placeable_b=True),

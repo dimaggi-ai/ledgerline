@@ -132,10 +132,35 @@
         "line_identity_gap": {"type": "number", "minimum": 0, "maximum": 0}
       }
     },
+    "unlisted_commitments": {
+      "type": "array",
+      "description": "Accelerator commitments left out of the totals because their SKU is not in the catalog.",
+      "items": {
+        "type": "object",
+        "required": ["sku", "region", "term", "source_rows", "committed_cost", "same_sku_region_on_demand_qty"],
+        "properties": {
+          "sku": {"type": "string", "minLength": 1},
+          "region": {"type": "string", "minLength": 1},
+          "term": {"type": "string"},
+          "source_rows": {"type": "array", "items": {"type": "integer", "minimum": 0}},
+          "committed_cost": {"type": "number", "minimum": 0},
+          "same_sku_region_on_demand_qty": {"type": ["number", "null"], "minimum": 0}
+        }
+      }
+    },
+    "separate_credit_rows": {
+      "type": "array",
+      "description": "Invoice rows that lower the bill without naming the usage they reduce.",
+      "items": {"type": "integer", "minimum": 0}
+    },
     "commitments": {
       "type": "object",
       "required": ["commitments", "regions", "total_paid_idle_value", "total_overlap_ceiling_value"],
       "properties": {
+        "unlisted_commitments": {"$ref": "#/$defs/unlisted_commitments"},
+        "separate_credit_rows": {"$ref": "#/$defs/separate_credit_rows"},
+        "totals_complete": {"type": "boolean"},
+        "totals_note": {"type": ["string", "null"]},
         "commitments": {
           "type": "array",
           "items": {
@@ -159,6 +184,10 @@
       "type": "object",
       "required": ["status", "rows", "total_paid_idle_value", "total_theoretical_ceiling", "total_evidence_supported_avoidable", "modeled_bill_after_moves"],
       "properties": {
+        "unlisted_commitments": {"$ref": "#/$defs/unlisted_commitments"},
+        "separate_credit_rows": {"$ref": "#/$defs/separate_credit_rows"},
+        "totals_complete": {"type": "boolean"},
+        "totals_note": {"type": ["string", "null"]},
         "status": {"enum": ["unknown", "evidence_supported"]},
         "rows": {"type": "array"},
         "total_paid_idle_value": {"type": ["number", "null"], "minimum": 0},

@@ -117,6 +117,9 @@ def decompose_intervals(
     return out
 
 
+SEPARATE_CREDIT_NEED = "which usage each credit or discount on its own invoice row applies to"
+
+
 def _required_telemetry(sku: str, region: str) -> list[str]:
     return [
         f"interval (<=1h) committed occupancy and on-demand usage for {sku} in {region}",
@@ -228,7 +231,7 @@ def _decide_pool(
 
 
 def _allocate_terms(
-    terms: list[Mapping[str, Any]], move: _Move, ev: MoveEvidence | None,
+    terms: list[Mapping[str, Any]], move: _Move, needs: list[str], ev: MoveEvidence | None,
     iv: Mapping[str, Decimal] | None, candidates: list[WorkloadCandidate],
 ) -> list[dict[str, Any]]:
     """Share a single pool across terms and report its final on-demand balance."""
@@ -265,7 +268,7 @@ def _allocate_terms(
             })
             continue
         if move.qty is None:
-            row["required_telemetry"] = _required_telemetry(sku, region)
+            row["required_telemetry"] = needs
             continue
         take = min(ceiling, move.qty - allocated)
         if not ZERO <= take <= c["reusable_idle_qty"] <= c["paid_idle_qty"]:
@@ -339,6 +342,7 @@ def assess_movability(
     for c in commitment_report["commitments"]:
         groups.setdefault((c["sku"], c["region"]), []).append(c)
     rows = []
+    credit_rows = commitment_report["separate_credit_rows"]
     savings = ZERO
     any_unknown = False
     for key, terms in groups.items():
@@ -348,18 +352,31 @@ def assess_movability(
         ev, iv = ev_index.get(key), interval_view.get(key)
         candidates = sorted(wl_index.get(key, []), key=lambda w: w.workload_id)
         move = _decide_pool(terms, ev, iv, candidates)
-        rows.extend(_allocate_terms(terms, move, ev, iv, candidates))
+        needs = _required_telemetry(*key) if move.qty is None else []
+        if credit_rows and move.qty != ZERO:
+            # The credit may already have paid for the usage that would move.
+            move = _Move(None, move.checks, move.reasons + [
+                f"credits or discounts on their own invoice rows {credit_rows} may lower the spend that a move avoids"])
+            needs.append(SEPARATE_CREDIT_NEED)
+        rows.extend(_allocate_terms(terms, move, needs, ev, iv, candidates))
         if move.qty is None:
             any_unknown = True
         savings += move.avoided - move.costs
+    # On-demand usage of an unlisted SKU may fit the commitment that the report leaves out.
+    if any(c["same_sku_region_on_demand_qty"] != ZERO for c in commitment_report["unlisted_commitments"]):
+        any_unknown = True
     if savings > commitment_report["total_overlap_ceiling_value"]:
         raise ValueError("savings exceed the theoretical ceiling")
     if savings > max(ZERO, usd(billed_total)):
         raise ValueError("savings exceed invoice net spend, reconcile adjustments before modeling moves")
     return {
         "rows": rows,
+        "unlisted_commitments": commitment_report["unlisted_commitments"],
+        "separate_credit_rows": credit_rows,
         "total_paid_idle_value": commitment_report["total_paid_idle_value"],
         "total_theoretical_ceiling": commitment_report["total_overlap_ceiling_value"],
+        "totals_complete": commitment_report["totals_complete"],
+        "totals_note": commitment_report["totals_note"],
         "total_evidence_supported_avoidable": None if any_unknown else savings,
         "status": "unknown" if any_unknown else "evidence_supported",
         "billed_total": usd(billed_total),

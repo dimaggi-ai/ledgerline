@@ -9,17 +9,24 @@ from ledgerline.billing import examples as E
 from ledgerline.billing.commitments import ReductionInputs, commitment_metrics, non_accelerator_reduction_screen
 from ledgerline.billing.movability import WorkloadCandidate, assess_movability, decompose_intervals
 from ledgerline.billing.planning import offer_economics, plan_decision
+from ledgerline.billing.reconcile import reconcile_cash
 from test_billing_hygiene import _batch, _row
+from test_billing_review_findings import _adj
 
 KEY = (E.H100, "us-east")
 OFFER = E.case_c_offer()
 REQUIREMENT = E.case_c_requirement()
 EVIDENCE = E.case_a_full_evidence(rescheduling=True)[0]
 DEFER = "defer_pending_evidence"
+UNLISTED = "gpu-x900-unlisted"
 
 
 def _block(i=1, qty=100):
     return _row(i, pricing="committed", term=f"{i}y", purchased=str(qty), used="0", rate="1")
+
+
+def _unlisted(i, **kwargs):
+    return _row(i, sku=UNLISTED, service="accelerator", **kwargs)
 
 
 def _plan(offer=OFFER, requirement=REQUIREMENT, **kwargs):
@@ -186,6 +193,66 @@ class PurchaseControls(unittest.TestCase):
         self.assertEqual(other["status"], "unknown")
         self.assertEqual(_plan(movability=other, commitment_report=west)["recommendation"], "buy")
 
+    def test_commitment_missing_from_the_catalog_defers_the_same_purchase(self):
+        metrics = commitment_metrics(_batch([_unlisted(0, pricing="committed", purchased="1000", used="0", rate="2"),
+                                             _unlisted(1, used="500")]))
+        assessment = assess_movability(metrics, billed_total=D(4000))
+        offer, requirement = replace(OFFER, sku=UNLISTED), replace(REQUIREMENT, sku=UNLISTED)
+        for name, inputs in (("commitments", {"commitment_report": metrics}), ("movement", {"movability": assessment}),
+                             ("both", {"commitment_report": metrics, "movability": assessment})):
+            with self.subTest(reports=name):
+                answer = _plan(offer, requirement, **inputs)
+                self.assertEqual(answer["recommendation"], DEFER)
+                self.assertIsNone(answer["unverified_reuse_qty"])
+                self.assertIn("not in the catalog", " ".join(answer["reasons"]))
+        self.assertFalse(metrics["totals_complete"])
+        self.assertIn(UNLISTED, metrics["totals_note"])
+        # 500 on-demand hours could sit on the idle commitment, so zero savings is not a finding.
+        self.assertEqual(assessment["status"], "unknown")
+        self.assertIsNone(assessment["total_evidence_supported_avoidable"])
+        # The unlisted commitment says nothing about another SKU, or about its own SKU in another region.
+        for other_offer, other_requirement in (
+            (OFFER, REQUIREMENT),
+            (replace(offer, region="us-west"), replace(requirement, allowed_regions=("us-west",))),
+        ):
+            with self.subTest(sku=other_offer.sku, region=other_offer.region):
+                answer = _plan(other_offer, other_requirement, commitment_report=metrics)
+                self.assertEqual(answer["recommendation"], "buy")
+
+    def test_reports_must_say_which_commitments_they_leave_out(self):
+        metrics = commitment_metrics(_batch([_unlisted(0, pricing="committed", purchased="1000", used="0", rate="2"),
+                                             _unlisted(1, used="500")]))
+        assessment = assess_movability(metrics, billed_total=D(4000))
+        entry, = metrics["unlisted_commitments"]
+        for report in ({k: v for k, v in metrics.items() if k != "unlisted_commitments"},
+                       dict(metrics, unlisted_commitments=None), dict(metrics, unlisted_commitments=[None]),
+                       dict(metrics, unlisted_commitments=[dict(entry, sku=" ")]),
+                       dict(metrics, unlisted_commitments=[dict(entry, region=None)])):
+            with self.subTest(report="commitments"), self.assertRaises(ValueError):
+                _plan(commitment_report=report)
+        for report in ({k: v for k, v in assessment.items() if k != "unlisted_commitments"},
+                       dict(assessment, unlisted_commitments=[]), dict(assessment, status="evidence_supported"),
+                       dict(assessment, unlisted_commitments=[dict(entry, same_sku_region_on_demand_qty=-1)])):
+            with self.subTest(report="movement"), self.assertRaises(ValueError):
+                _plan(movability=report)
+
+    def test_unlisted_commitment_without_usage_to_move_keeps_supported_savings(self):
+        rows = [dict(_block(qty=1000), service="accelerator"), _row(2, used="400", service="accelerator"),
+                _unlisted(3, region="eu-west", pricing="committed", purchased="10", used="0", rate="2")]
+        for usage, status, savings in (([], "evidence_supported", 1600), (["0"], "evidence_supported", 1600),
+                                       (["5"], "unknown", None), ([""], "unknown", None)):
+            with self.subTest(usage=usage):
+                extra = [_unlisted(4 + i, region="eu-west", used=qty, cost="20") for i, qty in enumerate(usage)]
+                metrics = commitment_metrics(_batch(rows + extra))
+                result = _move(metrics)
+                self.assertEqual(result["status"], status)
+                self.assertEqual(result["total_evidence_supported_avoidable"], savings)
+                self.assertEqual(result["rows"][0]["evidence_supported_avoidable"], 1600)
+                self.assertFalse(result["totals_complete"])
+                self.assertEqual([(r["region"], r["complete"]) for r in metrics["regions"]],
+                                 [("eu-west", False), ("us-east", True)])
+                self.assertEqual(_plan(commitment_report=metrics, movability=result)["reuse_status"], "unknown")
+
     def test_break_even_requires_a_reachable_crossing(self):
         for rate, threshold, delta, phrase in (
             (5, None, 1000, "unreachable"), (4, 1000, 0, "ties"), (2, 500, -2000, "above"),
@@ -221,6 +288,58 @@ class MovementControls(unittest.TestCase):
     def test_cost_with_no_usage_is_not_a_movable_charge(self):
         bill = _batch([_block(), _row(2, used="25", rate="2"), _row(3, used="0", cost="75", rate="")])
         self.assertEqual(_move(commitment_metrics(bill))["total_evidence_supported_avoidable"], 50)
+
+    def test_discount_on_its_own_line_cannot_leave_a_larger_saving(self):
+        discount = {"credits": "-3000", "credit_type": "provider_recurring_discount", "credit_id": "D"}
+        block, usage = _row(1, pricing="committed", purchased="1000", used="0"), _row(2, used="1000")
+        inline = dict(usage, **discount)
+        separate = _adj(3, "-3000", "D", "provider_recurring_discount")
+        for name, rows, savings, credit_rows in (
+            ("on the usage line", [block, inline], 1000, []),
+            ("stated twice, counted once", [block, inline, separate], 1000, []),
+            ("adjustment line", [block, usage, separate], None, [2]),
+            ("charge line with zero usage", [block, usage, _row(3, used="0", **discount)], None, [2]),
+            ("charge line without a quantity",
+             [block, usage, _row(3, pricing="", used="", unit="", rate="", cost="0", **discount)], None, [2]),
+        ):
+            with self.subTest(discount=name):
+                bill = _batch(rows)
+                net_billed = reconcile_cash(bill)["net_billed"]
+                self.assertEqual(net_billed, 5000)
+                result = _move(commitment_metrics(bill), billed=net_billed)
+                self.assertEqual(result["total_evidence_supported_avoidable"], savings)
+                self.assertEqual(result["rows"][0]["evidence_supported_avoidable"], savings)
+                self.assertEqual(result["status"], "unknown" if credit_rows else "evidence_supported")
+                self.assertEqual(result["separate_credit_rows"], credit_rows)
+
+    def test_separate_credit_leaves_zero_savings_and_other_lines_alone(self):
+        block, usage = _row(1, pricing="committed", purchased="1000", used="0"), _row(2, used="1000")
+        credit = _adj(3, "-3000", "C")
+        with_credit = commitment_metrics(_batch([block, usage, credit]))
+        blocked = _move(with_credit, replace(EVIDENCE, contract_eligible=False), billed=D(5000))
+        self.assertEqual((blocked["total_evidence_supported_avoidable"], blocked["status"]), (0, "evidence_supported"))
+        nothing_to_move = _move(commitment_metrics(_batch([block, credit])), billed=D(1000))
+        self.assertEqual(nothing_to_move["total_evidence_supported_avoidable"], 0)
+        # An extra charge, or a credit on the commitment itself, does not lower the on-demand spend.
+        for rows in ([block, usage, _adj(3, "3000", "C", "provider_one_off_charge")],
+                     [dict(block, credits="-3000", credit_type="provider_recurring_discount", credit_id="C"), usage]):
+            result = _move(commitment_metrics(_batch(rows)))
+            self.assertEqual(result["total_evidence_supported_avoidable"], 4000)
+            self.assertEqual(result["separate_credit_rows"], [])
+
+    def test_separate_credit_is_named_where_the_decision_depends_on_it(self):
+        bill = _batch([_row(1, pricing="committed", purchased="1000", used="0"), _row(2, used="1000"), _adj(3, "-3000", "C")])
+        metrics = commitment_metrics(bill)
+        full, partial = _move(metrics, billed=D(5000)), assess_movability(metrics, billed_total=D(5000))
+        need = "which usage each credit or discount on its own invoice row applies to"
+        self.assertEqual(full["rows"][0]["required_telemetry"], [need])
+        self.assertIn(need, partial["rows"][0]["required_telemetry"])
+        self.assertGreater(len(partial["rows"][0]["required_telemetry"]), 1)
+        for result in (full, partial):
+            self.assertIn("invoice rows [2]", result["rows"][0]["reasons"][-1])
+            answer = _plan(movability=result, commitment_report=metrics)
+            self.assertEqual(answer["recommendation"], DEFER)
+            self.assertIn(need, answer["what_would_change_it"])
 
     def test_price_with_full_precision_and_discount_bound(self):
         for credits, expected in (("", "12.35"), ("-1.27", "11.08")):

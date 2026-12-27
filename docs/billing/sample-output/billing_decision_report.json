@@ -265,10 +265,12 @@
           "utilization": 0.4
         }
       ],
+      "separate_credit_rows": [],
       "total_overlap_ceiling_value": 12000,
       "total_paid_idle_value": 12000,
       "totals_complete": true,
-      "totals_note": null
+      "totals_note": null,
+      "unlisted_commitments": []
     },
     "non_accelerator_screen": [
       {
@@ -734,10 +736,14 @@
           }
         ],
         "rule": "paid idle value is sunk and is never added to avoidable spend",
+        "separate_credit_rows": [],
         "status": "evidence_supported",
         "total_evidence_supported_avoidable": 12000,
         "total_paid_idle_value": 12000,
-        "total_theoretical_ceiling": 12000
+        "total_theoretical_ceiling": 12000,
+        "totals_complete": true,
+        "totals_note": null,
+        "unlisted_commitments": []
       },
       "monthly_only": {
         "billed_total": 55500,
@@ -798,10 +804,14 @@
           }
         ],
         "rule": "paid idle value is sunk and is never added to avoidable spend",
+        "separate_credit_rows": [],
         "status": "unknown",
         "total_evidence_supported_avoidable": null,
         "total_paid_idle_value": 12000,
-        "total_theoretical_ceiling": 12000
+        "total_theoretical_ceiling": 12000,
+        "totals_complete": true,
+        "totals_note": null,
+        "unlisted_commitments": []
       },
       "zero_overlap": {
         "billed_total": 55500,
@@ -868,10 +878,14 @@
           }
         ],
         "rule": "paid idle value is sunk and is never added to avoidable spend",
+        "separate_credit_rows": [],
         "status": "evidence_supported",
         "total_evidence_supported_avoidable": 0,
         "total_paid_idle_value": 12000,
-        "total_theoretical_ceiling": 12000
+        "total_theoretical_ceiling": 12000,
+        "totals_complete": true,
+        "totals_note": null,
+        "unlisted_commitments": []
       }
     }
   },
@@ -1430,10 +1444,14 @@
           }
         ],
         "rule": "paid idle value is sunk and is never added to avoidable spend",
+        "separate_credit_rows": [],
         "status": "unknown",
         "total_evidence_supported_avoidable": null,
         "total_paid_idle_value": 8000,
-        "total_theoretical_ceiling": 16000
+        "total_theoretical_ceiling": 16000,
+        "totals_complete": true,
+        "totals_note": null,
+        "unlisted_commitments": []
       },
       "with_intervals": {
         "billed_total": 36000,
@@ -1479,10 +1497,14 @@
           }
         ],
         "rule": "paid idle value is sunk and is never added to avoidable spend",
+        "separate_credit_rows": [],
         "status": "evidence_supported",
         "total_evidence_supported_avoidable": 8000,
         "total_paid_idle_value": 8000,
-        "total_theoretical_ceiling": 16000
+        "total_theoretical_ceiling": 16000,
+        "totals_complete": true,
+        "totals_note": null,
+        "unlisted_commitments": []
       }
     },
     "partial_invoice": {
@@ -1542,10 +1564,12 @@
             "utilization": 0.4
           }
         ],
+        "separate_credit_rows": [],
         "total_overlap_ceiling_value": 0,
         "total_paid_idle_value": 2400,
         "totals_complete": true,
-        "totals_note": null
+        "totals_note": null,
+        "unlisted_commitments": []
       },
       "mixed_unit_sum": {
         "reason": "Refusing to add quantities in different units: ['gb', 'tb'].",

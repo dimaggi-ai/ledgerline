@@ -73,6 +73,50 @@ def _supported_charges(batch: InvoiceBatch) -> list[InvoiceLine]:
     ]
 
 
+def _unlisted_commitments(batch: InvoiceBatch) -> list[dict[str, Any]]:
+    """Accelerator commitments that the metrics leave out because the catalog lacks their SKU.
+
+    The invoice still shows paid capacity, so the report names it instead of reading it as none.
+    """
+    lines = [
+        ln
+        for ln in batch.included()
+        if ln.service == "accelerator" and "unsupported_sku" in batch.status[ln.row_index].flags
+    ]
+    groups: dict[tuple[str, str, str], list[InvoiceLine]] = {}
+    for ln in lines:
+        if ln.pricing_model == "committed":
+            groups.setdefault((ln.sku, ln.region, ln.term), []).append(ln)
+    entries = []
+    for (sku, region, term), group in sorted(groups.items()):
+        used = [ln.used_qty for ln in lines
+                if (ln.sku, ln.region) == (sku, region) and ln.pricing_model in ("on_demand", "spot")]
+        entries.append(
+            {
+                "sku": sku,
+                "region": region,
+                "term": term,
+                "source_rows": [ln.row_index for ln in group],
+                "committed_cost": usd(sum((ln.gross_cost for ln in group), ZERO)),
+                "same_sku_region_on_demand_qty": None if None in used else sum(used, ZERO),
+            }
+        )
+    return entries
+
+
+def _separate_credit_rows(batch: InvoiceBatch) -> list[int]:
+    """Rows that lower the bill without naming the accelerator usage they belong to."""
+    return [
+        ln.row_index
+        for ln in batch.included()
+        if ln.net_cost < ZERO
+        and (
+            ln.line_type != "charge"
+            or (ln.service == "accelerator" and ln.pricing_model != "committed" and not ln.used_qty)
+        )
+    ]
+
+
 def commitment_metrics(
     batch: InvoiceBatch,
     *,
@@ -200,12 +244,15 @@ def commitment_metrics(
         if not any(r["sku"] == sku and r["region"] == region for r in rows)
     ]
 
-    by_region: dict[str, dict[str, Any]] = {}
+    unlisted = _unlisted_commitments(batch)
+    unlisted_regions = {c["region"] for c in unlisted}
+    by_region: dict[str, dict[str, Any]] = {
+        region: {"committed_qty": ZERO, "used_qty": ZERO, "committed_cost": ZERO,
+                 "paid_idle_value": ZERO, "overlap_ceiling_value": ZERO, "complete": region not in unlisted_regions}
+        for region in {r["region"] for r in rows} | unlisted_regions
+    }
     for r in rows:
-        agg = by_region.setdefault(
-            r["region"], {"committed_qty": ZERO, "used_qty": ZERO, "committed_cost": ZERO,
-                          "paid_idle_value": ZERO, "overlap_ceiling_value": ZERO, "complete": True}
-        )
+        agg = by_region[r["region"]]
         agg["committed_cost"] += r["committed_cost"]
         if r["committed_qty"] is None or r["used_qty"] is None:
             agg["complete"] = False
@@ -231,19 +278,26 @@ def commitment_metrics(
                 "complete": ok,
             }
         )
-    complete = all(r["paid_idle_value"] is not None and r["overlap_ceiling_value"] is not None for r in rows)
+    notes = []
+    if any(r["paid_idle_value"] is None or r["overlap_ceiling_value"] is None for r in rows):
+        notes.append("totals cover known rows only; some quantities or rates are unknown")
+    if unlisted:
+        notes.append("totals leave out commitments whose SKU is not in the catalog: "
+                     + ", ".join(sorted({c["sku"] for c in unlisted})))
     total_idle = sum((r["paid_idle_value"] for r in rows if r["paid_idle_value"] is not None), ZERO)
     total_ceiling = sum((r["overlap_ceiling_value"] for r in rows if r["overlap_ceiling_value"] is not None), ZERO)
     return {
         "billing_period_start": batch.billing_period_start.isoformat(),
         "billing_period_end": batch.billing_period_end.isoformat(),
         "commitments": rows,
+        "unlisted_commitments": unlisted,
+        "separate_credit_rows": _separate_credit_rows(batch),
         "regions": regions,
         "on_demand_without_commitment": unmatched_on_demand,
         "total_paid_idle_value": usd(total_idle),
         "total_overlap_ceiling_value": usd(total_ceiling),
-        "totals_complete": complete,
-        "totals_note": None if complete else "totals cover known rows only; some quantities or rates are unknown",
+        "totals_complete": not notes,
+        "totals_note": "; ".join(notes) or None,
         "boundary_rule": "overlap counted only within the same billing SKU and region; no hardware substitution",
     }
 
