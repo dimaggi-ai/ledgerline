@@ -20,6 +20,7 @@ import csv
 import datetime as dt
 import io
 import re
+import unicodedata
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field, replace
 from decimal import Decimal
@@ -108,14 +109,32 @@ SERVICE_UNITS: dict[str, frozenset[str]] = {
     "adjustment": frozenset({"usd"}),
 }
 
-# What an export writes when it does not name one SKU or region. Only letters and digits are compared, so "-" reads
-# as blank and "N/A" as "na".
-_NO_NAME = frozenset({"", "all", "any", "blank", "empty", "global", "missing", "mixed", "multi", "multiple", "na", "nan",
-                      "nil", "none", "notapplicable", "notavailable", "notprovided", "notset", "notspecified", "null",
-                      "other", "others", "tbd", "unassigned", "undefined", "unknown", "unspecified", "various"})
+# What an export writes instead of a name. Whole phrases are compared, so "No regions" names nothing, while "Region-S"
+# and "NO" (Norway) are names.
+_NOUN = (r"(?:(?:region|sku|location|zone|provider|vendor|hardware|interconnect|profile|policy|tag|offer|invoice|"
+         r"reference|evidence|source)s?)")
+_UNKNOWN = r"unknown|unspecified|undefined|unassigned|not ?(?:yet ?)?(?:known|provided|specified|stated)"
+_NOTHING = (rf"{_UNKNOWN}|n ?a|nan|nil|none|null|tba|tbc|tbd|blank|empty|missing|unavailable|unnamed|unset|"
+            r"no ?(?:data|name|value)|not ?(?:yet ?)?(?:applicable|assigned|available|defined|set)|pending|"
+            r"to ?be ?(?:announced|assigned|confirmed|decided|defined|determined)")
+_SEVERAL = r"all|any|global|mixed|multi|multiple|others?|several|various"
 
-# Largest gap between a net cost and its parts that counts as floating-point noise in the export.
-_NET_NOISE = Decimal("0.000001")
+
+def _phrase(words: str, noun: str = _NOUN) -> re.Pattern[str]:
+    token = rf"(?:(?:no ?)?{noun}|{noun}?(?:{words}){noun}?)"
+    return re.compile(rf"(?:{token}(?: {token})*)?")
+
+
+_UNSTATED = _phrase(_NOTHING)
+_UNNAMED = _phrase(f"{_NOTHING}|{_SEVERAL}")
+_NO_PROVIDER = _phrase(f"{_NOTHING}|{_SEVERAL}", r"(?:(?:provider|vendor|seller)s?)")  # "Zones" can be a company
+_SAYS_UNKNOWN = re.compile(_UNKNOWN)  # "unknown GPU"
+_PLURAL = re.compile(r"(?:region|sku|location|zone|provider|vendor)s\b")  # "All US regions"
+
+_CELL_ERROR = re.compile(r"#(?:n/a|name\?|null!|num!|ref!|value!|div/0!)", re.IGNORECASE)
+
+# Floating-point noise in a net cost, as a share of its parts. It reaches one cent on a bill of ten billion dollars.
+_NET_NOISE = Decimal("1e-12")
 
 DEFAULT_GRAIN = ("invoice_id", "period_start", "period_end", "region", "sku", "pricing_model", "term")
 
@@ -152,13 +171,33 @@ def _norm_header(name: str) -> str:
     return re.sub(r"[^a-z0-9/]+", "_", name.strip().lower()).strip("_")
 
 
+def name_key(value: Any) -> str:
+    """The words of a name. Names that differ only in case, spaces or separators have the same key."""
+    text = unicodedata.normalize("NFKC", value).casefold() if isinstance(value, str) else ""
+    # A plus sign tells products apart ("6538Y" and "6538Y+"), and so do the vowel signs (M) of some scripts.
+    words = "".join(c if unicodedata.category(c)[0] in "LMN" else " + " if c == "+" else " " for c in text).split()
+    return " ".join(words) if any(word != "+" for word in words) else ""
+
+
+def pool_key(sku: Any, region: Any) -> tuple[str, str]:
+    """Key of the SKU and region that one commitment can serve."""
+    return name_key(sku), name_key(region)
+
+
+def _is_empty(value: Any) -> bool:
+    """Whether a cell holds no text, only the zero that fills an empty one, or a spreadsheet error."""
+    return not name_key(value).strip("0 ") or bool(_CELL_ERROR.fullmatch(value.strip()))
+
+
+def is_stated(value: Any) -> bool:
+    """False if the text is blank or a placeholder such as "-", "N/A" or "unknown"."""
+    return not (_is_empty(value) or _UNSTATED.fullmatch(name_key(value)))
+
+
 def is_named(value: Any) -> bool:
-    """False if the text names no single SKU or region: it is blank, or a placeholder such as "-", "N/A" or "global"."""
-    text = "".join(ch for ch in value.casefold() if ch.isalnum()) if isinstance(value, str) else ""
-    # "Unknown region" and "SKU_UNSPECIFIED" say no more than "unknown". "No" alone can be Norway.
-    for word in ("noregion", "nosku", "regions", "region", "sku"):
-        text = text.replace(word, "")
-    return text not in _NO_NAME
+    """Whether the text names one thing. "Global" and "All SKUs" do not, and neither does any placeholder."""
+    key = name_key(value)
+    return not (_is_empty(value) or _UNNAMED.fullmatch(key) or _SAYS_UNKNOWN.search(key) or _PLURAL.search(key))
 
 
 def _norm_token(value: str) -> str:
@@ -346,11 +385,17 @@ def normalize_rows(
 ) -> InvoiceBatch:
     """Normalise provider rows and attach hygiene status. Raw values are kept on each line."""
     catalog = dict(catalog or {})
-    if not isinstance(invoice_id, str) or not invoice_id.strip():
+    listed: dict[str, str] = {}
+    for name, spec in catalog.items():
+        first = listed.setdefault(name_key(name) or name, name)
+        if replace(spec, sku="") != replace(catalog[first], sku=""):
+            raise InvoiceError(f"The catalog describes {first} and {name} differently, but both name one SKU.")
+    if not is_stated(invoice_id):
         raise InvoiceError("A batch needs an invoice ID.")
     invoice_id = invoice_id.strip()
-    if not isinstance(provider, str) or not provider.strip():
-        raise InvoiceError("A batch needs a provider, because two providers can use the same invoice ID.")
+    key = name_key(provider)
+    if _is_empty(provider) or _NO_PROVIDER.fullmatch(key) or _SAYS_UNKNOWN.search(key):
+        raise InvoiceError("A batch needs a named provider, because two providers can use the same invoice ID.")
     provider = provider.strip()
     if billing_period_end < billing_period_start:
         raise InvoiceError("billing_period_end precedes billing_period_start.")
@@ -365,6 +410,7 @@ def normalize_rows(
     mappings = {headers: build_header_map(list(rows[0]), header_aliases)}
     expected = set(mappings[headers].values())
     lines: list[InvoiceLine] = []
+    spelled: dict[tuple[str, str], str] = {}  # the first spelling stands for the others
     flags: dict[int, list[str]] = {}
     for idx, raw in enumerate(rows):
         headers = frozenset(raw)
@@ -404,20 +450,24 @@ def normalize_rows(
         sku = (canon.get("sku") or ("ADJUSTMENT" if line_type == "adjustment" else "")).strip()
         if not sku:
             raise InvoiceError(f"row {idx}: SKU is missing.")
+        key = name_key(sku) or sku
+        sku = listed.get(key) or spelled.setdefault(("sku", key), sku)
         spec = catalog.get(sku)
         service = _norm_service(canon.get("service"), spec, line_type)
         pricing = _norm_pricing(canon.get("pricing_model"), line_type)
         unit = normalize_unit(canon.get("quantity_unit"))
-        if line_type == "adjustment":
-            unit = unit or "usd"
         purchased = opt_dec(canon.get("purchased_qty"), field=f"row {idx} purchased_qty", currency="")
         used = opt_dec(canon.get("used_qty"), field=f"row {idx} used_qty", currency="")
         unit_rate = opt_dec(canon.get("unit_rate"), field=f"row {idx} unit_rate", currency=currency)
         if any(x is not None and x < ZERO for x in (purchased, used, unit_rate)):
             raise InvoiceError(f"row {idx}: quantities and unit rates must be nonnegative.")
-        if spec is None and line_type == "charge":
+        if line_type == "adjustment":
+            # An adjustment is an amount of money. Its row can still show the unit of the SKU that it names.
+            if unit is None or not (purchased or used):
+                unit = "usd"
+        elif spec is None:
             row_flags.append("unsupported_sku")
-        elif spec is not None and unit is not None and unit != spec.unit:
+        elif unit is not None and unit != spec.unit:
             raise UnitMismatchError(f"row {idx}: SKU {sku} is billed in {spec.unit}, line says {unit}.")
         if unit is not None and unit not in SERVICE_UNITS[service]:
             raise UnitMismatchError(f"row {idx}: unit {unit} is not valid for service {service}.")
@@ -427,6 +477,9 @@ def normalize_rows(
                 and "accelerator" in (service, spec.service)):
             raise InvoiceError(f"row {idx}: SKU {sku} is {spec.service} in the catalog, but the row says {service}.")
         region = (canon.get("region") or "").strip() or "global"
+        region = spelled.setdefault(("region", name_key(region) or region), region)
+        term = (canon.get("term") or "").strip()
+        term = spelled.setdefault(("term", name_key(term) or term), term)
         gross = opt_dec(canon.get("gross_cost"), field=f"row {idx} gross_cost", currency=currency)
         billed = purchased if pricing == "committed" else used
         if gross is None:
@@ -463,13 +516,16 @@ def normalize_rows(
         exact_net = gross + credit
         if net is None:
             net = exact_net
-        elif net != exact_net and abs(net - exact_net) <= _NET_NOISE:
-            net = exact_net  # Dropped on each row, so it cannot add up over many rows.
-            row_flags.append("net_noise_removed")
-        elif net not in (exact_net, usd(exact_net)):
-            # Invoices bill in cents, so a rounded net cost is right. Any other fraction of a cent can add up.
-            row_flags.append("line_net_mismatch")
-        if line_type == "charge" and net < ZERO and net != exact_net:
+        # The billed amount stands if it is the exact one, or that one rounded to cents or to the decimals shown.
+        # Any other fraction of a cent can add up over many rows.
+        elif net != usd(exact_net) and 2 * abs(net - exact_net) > Decimal(1).scaleb(min(-2, net.as_tuple().exponent)):
+            nearest = min((exact_net, usd(exact_net)), key=lambda amount: abs(net - amount))
+            if abs(net - nearest) <= _NET_NOISE * (abs(gross) + abs(credit)):
+                net = nearest
+                row_flags.append("net_noise_removed")
+            else:
+                row_flags.append("line_net_mismatch")
+        if line_type == "charge" and net < ZERO and "line_net_mismatch" in row_flags:
             raise InvoiceError(f"row {idx}: negative net charge without a matching inline credit.")
         p_start = _parse_date(canon["period_start"], "period_start") if canon.get("period_start") else billing_period_start
         p_end = _parse_date(canon["period_end"], "period_end") if canon.get("period_end") else billing_period_end
@@ -487,7 +543,7 @@ def normalize_rows(
                 region=region,
                 sku=sku,
                 pricing_model=pricing,
-                term=(canon.get("term") or "").strip(),
+                term=term,
                 purchased_qty=purchased,
                 used_qty=used,
                 quantity_unit=unit,
@@ -508,6 +564,7 @@ def normalize_rows(
         raise CurrencyMismatchError(f"Mixed currencies {sorted(currencies)}; convert explicitly before analysis.")
     currency = currencies.pop()
 
+    lines = _without_unclear_terms(_without_false_zeros(lines, flags), flags)
     status = _hygiene(lines, flags, tuple(grain))
     window_flags = _window_flags(lines, billing_period_start, billing_period_end)
     return InvoiceBatch(
@@ -523,6 +580,53 @@ def normalize_rows(
         catalog=catalog,
         window_flags=window_flags,
     )
+
+
+def _without_false_zeros(lines: list[InvoiceLine], flags: dict[int, list[str]]) -> list[InvoiceLine]:
+    """Make zero accelerator hours unknown where the invoice itself contradicts them.
+
+    Zero hours cost nothing at a stated rate. And the rows of one commitment, or of the usage of one SKU and region,
+    cannot all state zero hours if one of them shows a cost or a use. A fixed charge can stand next to other hours.
+    """
+    pools: dict[tuple[str, ...], list[InvoiceLine]] = {}
+    for ln in lines:
+        if ln.service == "accelerator" and ln.line_type == "charge" and ln.pricing_model != "none":
+            billed = ("purchased_qty", ln.term) if ln.pricing_model == "committed" else ("used_qty", "")
+            pools.setdefault((*billed, ln.sku, ln.region), []).append(ln)
+    known: dict[int, InvoiceLine] = {ln.row_index: ln for ln in lines}
+    for (name, *_), pool in pools.items():
+        no_hours = all(getattr(ln, name) == ZERO for ln in pool)
+        for ln in pool:
+            if getattr(ln, name) == ZERO and (
+                    ln.gross_cost and ln.unit_rate or no_hours and (ln.gross_cost or ln.used_qty)):
+                known[ln.row_index] = replace(ln, **{name: None})
+                flags[ln.row_index].append("zero_hours_contradicted")
+    return list(known.values())
+
+
+def _without_unclear_terms(lines: list[InvoiceLine], flags: dict[int, list[str]]) -> list[InvoiceLine]:
+    """Make purchased hours unknown where only a missing commitment term decides how many of them are idle.
+
+    Overuse of one commitment does not cancel idle hours of another. A row without a named term could belong to any
+    commitment of its SKU and region, or be one of its own.
+    """
+    pools: dict[tuple[str, str], dict[str | int, list[InvoiceLine]]] = {}
+    for ln in lines:
+        if ln.service == "accelerator" and ln.line_type == "charge" and ln.pricing_model == "committed":
+            commitment = ln.term if is_named(ln.term) else ln.row_index
+            pools.setdefault((ln.sku, ln.region), {}).setdefault(commitment, []).append(ln)
+    known: dict[int, InvoiceLine] = {ln.row_index: ln for ln in lines}
+    for pool in pools.values():
+        if any(ln.purchased_qty is None or ln.used_qty is None for rows in pool.values() for ln in rows):
+            continue  # The idle hours are unknown anyway.
+        if sum(any(ln.purchased_qty for ln in rows) for rows in pool.values()) < 2:
+            continue  # Only one commitment can cover the use.
+        spare = {key: sum((ln.purchased_qty - ln.used_qty for ln in rows), ZERO) for key, rows in pool.items()}
+        for key, hours in spare.items():
+            if isinstance(key, int) and any(hours * other < ZERO for other in spare.values()):
+                known[key] = replace(known[key], purchased_qty=None)
+                flags[key].append("commitment_term_missing")
+    return list(known.values())
 
 
 def _credit_pairs(inline: list[InvoiceLine], adjustments: list[InvoiceLine]) -> dict[int, int]:

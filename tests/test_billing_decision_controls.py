@@ -8,7 +8,7 @@ import unittest
 
 from ledgerline.billing import examples as E
 from ledgerline.billing.commitments import ReductionInputs, commitment_metrics, non_accelerator_reduction_screen
-from ledgerline.billing.movability import WorkloadCandidate, assess_movability, decompose_intervals
+from ledgerline.billing.movability import IntervalRecord, WorkloadCandidate, assess_movability, decompose_intervals
 from ledgerline.billing.planning import offer_economics, plan_decision
 from ledgerline.billing.reconcile import reconcile_cash
 from test_billing_hygiene import _batch, _row
@@ -69,6 +69,47 @@ class PurchaseControls(unittest.TestCase):
         anywhere = _plan(replace(OFFER, region="global"), replace(REQUIREMENT, allowed_regions=("global",)))
         self.assertEqual(anywhere["recommendation"], DEFER)
         self.assertEqual(_plan()["recommendation"], "buy")
+
+    def test_equal_placeholders_do_not_prove_a_match(self):
+        for name in ("", "-", "N/A", "unknown", "none", "TBD", "not specified", "pending", "0", "#REF!"):
+            for offered, needed in (
+                ({"sku": name}, {"sku": name}), ({"region": name}, {"allowed_regions": (name,)}),
+                ({"region": name}, {"allowed_regions": (name, "us-east")}),
+                ({"hardware_profile": name}, {"hardware_profile": name}),
+                ({"interconnect": name}, {"interconnect": name}),
+                ({"data_policy_tags": (name,)}, {"required_policy_tags": (name,)}), ({"offer_id": name}, {}),
+            ):
+                with self.subTest(offered=offered, needed=needed):
+                    answer = _plan(replace(OFFER, **offered), replace(REQUIREMENT, **needed))
+                    self.assertEqual(answer["recommendation"], DEFER)
+        # No tags on either side is a statement: this demand needs none.
+        untagged = _plan(replace(OFFER, data_policy_tags=()), replace(REQUIREMENT, required_policy_tags=()))
+        self.assertEqual(untagged["recommendation"], "buy")
+
+    def test_spelling_does_not_hide_a_commitment_from_the_offer(self):
+        def rows(sku, region, service=""):
+            return [dict(row, sku=sku, region=region, service=service)
+                    for row in (_block(qty=1000), _row(2, used="500"))]
+
+        for sku, region in ((f" {E.H100} ", "us-east"), (E.H100, " us-east "), (E.H100.upper(), "US East")):
+            offer = replace(OFFER, sku=sku, region=region)
+            requirement = replace(REQUIREMENT, sku=sku, allowed_regions=(region,))
+            for billed in (rows(E.H100, "us-east"), rows(sku, region)):
+                with self.subTest(sku=sku, region=region, billed=billed[0]["sku"]):
+                    metrics = commitment_metrics(_batch(billed))
+                    self.assertEqual(_plan(offer, requirement, commitment_report=metrics)["recommendation"], DEFER)
+            unlisted = commitment_metrics(_batch(rows(UNLISTED, "us-east", "accelerator")))
+            answer = _plan(replace(offer, sku=UNLISTED.upper()), replace(requirement, sku=UNLISTED.upper()),
+                           commitment_report=unlisted)
+            self.assertEqual(answer["recommendation"], DEFER)
+        # A renewal is matched by the same rule.
+        metrics = commitment_metrics(_batch([_block(), _row(2, used="100")]))
+        blocked = _move(metrics, replace(EVIDENCE, contract_eligible=False))
+        for key in (KEY, (E.H100.upper(), "US East")):
+            answer = _plan(None, None, commitment_report=metrics, renewals={key: True}, movability=blocked)
+            self.assertEqual(answer["recommendation"], "reduce_at_renewal")
+        with self.assertRaisesRegex(ValueError, "two ways"):
+            _plan(None, None, commitment_report=metrics, renewals={KEY: True, (E.H100, "US East"): False})
 
     def test_nonfinite_milestones_and_money_are_refused(self):
         for bad in (float("nan"), float("inf"), False, -1):
@@ -248,10 +289,11 @@ class PurchaseControls(unittest.TestCase):
     def test_unlisted_commitment_without_usage_to_move_keeps_supported_savings(self):
         rows = [dict(_block(qty=1000), service="accelerator"), _row(2, used="400", service="accelerator"),
                 _unlisted(3, region="eu-west", pricing="committed", purchased="10", used="0", rate="2")]
-        for usage, status, savings in (([], "evidence_supported", 1600), (["0"], "evidence_supported", 1600),
-                                       (["5"], "unknown", None), ([""], "unknown", None)):
+        for usage, status, savings in (((), "evidence_supported", 1600), (("0", "0"), "evidence_supported", 1600),
+                                       (("0", "20"), "unknown", None), (("5", "20"), "unknown", None),
+                                       (("", "20"), "unknown", None)):
             with self.subTest(usage=usage):
-                extra = [_unlisted(4 + i, region="eu-west", used=qty, cost="20") for i, qty in enumerate(usage)]
+                extra = [_unlisted(4, region="eu-west", used=usage[0], cost=usage[1])] if usage else []
                 metrics = commitment_metrics(_batch(rows + extra))
                 result = _move(metrics)
                 self.assertEqual(result["status"], status)
@@ -553,6 +595,54 @@ class MovementControls(unittest.TestCase):
         self.assertEqual(_move(cm, replace(EVIDENCE, transfer_cost=D(12000)))["total_evidence_supported_avoidable"], 0)
         self.assertEqual(_move(cm)["total_evidence_supported_avoidable"], 12000)
 
+    def test_a_claim_without_a_reference_decides_nothing(self):
+        cm = commitment_metrics(E.case_a_batch())
+        for claim in ({}, {"contract_eligible": False}, {"workload_constraints_ok": False}, {"compatible_qty": D(0)}):
+            for refs in ((), ("",), ("-",), ("N/A", "synthetic:contract"), ("unknown",)):
+                with self.subTest(claim=claim, refs=refs):
+                    result = _move(cm, replace(EVIDENCE, evidence_refs=refs, **claim))
+                    self.assertIsNone(result["total_evidence_supported_avoidable"])
+                    self.assertIn("evidence_refs", " ".join(result["rows"][0]["reasons"]))
+            with self.subTest(claim=claim):
+                cited = _move(cm, replace(EVIDENCE, **claim))
+                self.assertEqual(cited["total_evidence_supported_avoidable"], 0 if claim else 12000)
+        # Intervals without overlap leave nothing to move only if the work cannot run at another time.
+        apart = E.case_a_intervals_no_overlap()
+        for allowed, refs, saving in ((False, EVIDENCE.evidence_refs, 0), (False, (), None), (False, ("N/A",), None),
+                                      (None, EVIDENCE.evidence_refs, None), (True, EVIDENCE.evidence_refs, 12000)):
+            with self.subTest(rescheduling_allowed=allowed, refs=refs):
+                ev = replace(EVIDENCE, rescheduling_allowed=allowed, evidence_refs=refs)
+                result = _move(cm, ev, intervals=apart)
+                self.assertEqual(result["total_evidence_supported_avoidable"], saving)
+                answer = _plan(commitment_report=cm, movability=result)["recommendation"]
+                self.assertEqual(answer == DEFER, saving is None)
+        silent = assess_movability(cm, billed_total=D(55500), intervals=apart)
+        self.assertEqual(_plan(commitment_report=cm, movability=silent)["recommendation"], DEFER)
+
+    def test_constraints_that_match_nothing_are_refused(self):
+        cm = commitment_metrics(E.case_a_batch())
+        unknown = WorkloadCandidate("w", *KEY, D(500), None, True)
+        self.assertIsNone(_move(cm, workloads=[unknown])["total_evidence_supported_avoidable"])
+        intervals = E.case_a_intervals_matching()
+        self.assertEqual(_move(cm, intervals=intervals)["status"], "evidence_supported")
+        for sku, region in ((E.H100.upper(), "us-east"), (E.H100, " US East ")):
+            with self.subTest(sku=sku, region=region):
+                same = _move(cm, replace(EVIDENCE, sku=sku, region=region),
+                             workloads=[replace(unknown, sku=sku, region=region)])
+                self.assertIsNone(same["total_evidence_supported_avoidable"])
+                moved = [replace(iv, sku=sku, region=region) for iv in intervals]
+                self.assertEqual(_move(cm, intervals=moved), _move(cm, intervals=intervals))
+                with self.assertRaisesRegex(ValueError, "two ways"):
+                    _move(cm, intervals=intervals[:1] + moved[1:])
+        for sku, region in ((E.H100, "us-esat"), ("h-100", "us-east"), (E.H100, "-")):
+            with self.subTest(sku=sku, region=region):
+                with self.assertRaisesRegex(ValueError, "on the invoice"):
+                    _move(cm, workloads=[replace(unknown, sku=sku, region=region)])
+                with self.assertRaisesRegex(ValueError, "on the invoice"):
+                    _move(cm, intervals=[replace(iv, sku=sku, region=region) for iv in intervals])
+        idle = [IntervalRecord("2026-11-01T00:00", E.A100, "eu-west", D(0), D(0), D(0))]
+        self.assertEqual(_move(cm, intervals=intervals + idle)["status"], "evidence_supported")
+
     def test_sub_cent_terms_conserve_money_and_preserve_each_ceiling(self):
         terms = [_block(i, 1) for i in (1, 2, 3)]
         for rate in ("0.004", "0.005", "0.009", "0.012350"):
@@ -568,7 +658,7 @@ class MovementControls(unittest.TestCase):
         self.assertEqual([r["overlap_ceiling_value"] for r in low["commitments"]], [0, D("0.01"), 0])
 
     def test_partial_movements_conserve_discounted_cents(self):
-        rng = random.Random(2243)
+        rng, undecided = random.Random(2243), 0
         for _ in range(100):
             terms = [_block(i + 1, rng.randrange(1, 12)) for i in range(rng.randrange(1, 9))]
             rate = D(rng.randrange(1, 20)) / 1000
@@ -581,11 +671,38 @@ class MovementControls(unittest.TestCase):
             cm = commitment_metrics(_batch(terms + [usage]), reserve_qty={KEY: D(rng.randrange(25))})
             result = _move(cm, ev)
             rows = result["rows"]
+            if result["total_evidence_supported_avoidable"] is None:
+                undecided += 1
+                continue
             self.assertEqual(sum(r["evidence_supported_avoidable"] for r in rows),
                              result["total_evidence_supported_avoidable"])
             self.assertIn(sum(r["incremental_costs"] for r in rows), (0, fee))
             self.assertTrue(all(0 <= r["evidence_supported_avoidable"] <= r["theoretical_ceiling_value"]
                                 for r in rows))
+        self.assertLess(undecided, 10)  # only where rounding decides
+
+    def test_rounding_of_the_remaining_charge_cannot_create_a_saving(self):
+        # 2,000 hours at $0.001006 cost $2.01. If half of them move for $1.00, the rest cost $1.01: nothing is saved.
+        fee = replace(EVIDENCE, transfer_cost=D(1))
+        for rate, billed, saving in (("0.001006", "2.01", None), ("0.001004", "2.01", None), ("0.001", "2.00", 0),
+                                     ("0.00101", "2.02", D("0.01")), ("0.00103", "2.06", D("0.03"))):
+            with self.subTest(rate=rate):
+                bill = _batch([dict(_block(qty=1000), net=""), _row(2, used="2000", rate=rate, net=billed)])
+                metrics = commitment_metrics(bill)
+                result = _move(metrics, fee, billed=D(2000))
+                self.assertEqual(result["total_evidence_supported_avoidable"], saving)
+                answer = _plan(commitment_report=metrics, movability=result)
+                self.assertEqual(answer["recommendation"], DEFER if saving is None else "buy")
+
+    def test_rounded_cents_of_many_rows_do_not_add_up_to_a_saving(self):
+        # Each tenth of an hour is billed at $0.40 and the moves cost the same $2,000 in total.
+        rows = []
+        for i in range(5000):
+            block = _row(2 * i, pricing="committed", purchased="0.1", used="0", rate="1.99999", net="0.20")
+            rows += [dict(block, term=f"{i}d"), _row(2 * i + 1, used="0.1", rate="4.00001", net="0.40")]
+        metrics = commitment_metrics(_batch(rows))
+        result = _move(metrics, replace(EVIDENCE, transfer_cost=D(2000)), billed=D(3000))
+        self.assertEqual((result["status"], result["total_evidence_supported_avoidable"]), ("evidence_supported", 0))
 
     def test_unmatched_reserve_and_excess_savings_are_refused(self):
         bill = E.case_a_batch()
@@ -685,3 +802,5 @@ class MovementControls(unittest.TestCase):
                 self.assertEqual(row["candidate_reduction"], expected)
                 if expected is None:
                     self.assertIn("unit_rate", row["missing_inputs"])
+            with self.assertRaisesRegex(ValueError, "two ways"):
+                non_accelerator_reduction_screen(bill, {(service, sku, KEY[1]): ev, (service, sku.upper(), KEY[1]): ev})

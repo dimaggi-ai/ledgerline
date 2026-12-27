@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import unittest
+from dataclasses import replace
 from decimal import Decimal as D
 
 from ledgerline.billing import examples as E
@@ -60,10 +61,14 @@ class CaseA(unittest.TestCase):
         self.assertEqual(east["interval_decomposition"]["peak_burst_qty"], D("1000"))
 
     def test_zero_overlap_no_rescheduling(self) -> None:
-        m = assess_movability(self.cm, billed_total=self.cash["net_billed"],
-                              intervals=E.case_a_intervals_no_overlap())
-        self.assertEqual(m["total_evidence_supported_avoidable"], D("0.00"))
-        self.assertEqual(m["modeled_bill_after_moves"], D("55500.00"))
+        cited = E.case_a_full_evidence()
+        uncited = [replace(ev, evidence_refs=()) for ev in cited]
+        for evidence, avoidable, bill in ((cited, D("0.00"), D("55500.00")), ((), None, None), (uncited, None, None)):
+            with self.subTest(evidence=evidence):
+                m = assess_movability(self.cm, billed_total=self.cash["net_billed"],
+                                      intervals=E.case_a_intervals_no_overlap(), evidence=evidence)
+                self.assertEqual(m["total_evidence_supported_avoidable"], avoidable)
+                self.assertEqual(m["modeled_bill_after_moves"], bill)
 
     def test_idle_value_is_never_added_to_avoided_spend(self) -> None:
         m = assess_movability(self.cm, billed_total=self.cash["net_billed"],

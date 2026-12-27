@@ -19,7 +19,9 @@ from dataclasses import dataclass
 from decimal import Decimal
 from typing import Any, Mapping, Sequence
 
-from ledgerline.billing.invoice import InvoiceBatch, InvoiceLine, UnitMismatchError, normalize_unit, sum_quantity
+from ledgerline.billing.invoice import (
+    InvoiceBatch, InvoiceLine, UnitMismatchError, normalize_unit, pool_key, sum_quantity,
+)
 from ledgerline.billing.money import ZERO, dec, usd
 
 ONE_OFF_KINDS = frozenset({"provider_one_off_credit", "provider_one_off_charge"})
@@ -140,10 +142,10 @@ def unit_ladder(
         for value in (rec.consumed_qty, rec.productive_qty, rec.queued_qty):
             if value is not None and dec(value, currency="") < ZERO:
                 raise ValueError("Scheduling quantities must be nonnegative.")
-        sched.setdefault((rec.sku, rec.region), []).append(rec)
+        sched.setdefault(pool_key(rec.sku, rec.region), []).append(rec)
     out: list[dict[str, Any]] = []
     for (service, sku, region), lines in sorted(groups.items()):
-        recs = sched.get((sku, region), [])
+        recs = sched.get(pool_key(sku, region), [])
         units = {ln.quantity_unit for ln in lines if ln.quantity_unit is not None}
         if not units and not recs:
             continue  # Pure currency lines have no quantity ladder.

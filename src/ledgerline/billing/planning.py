@@ -25,7 +25,7 @@ from dataclasses import dataclass, field
 from decimal import Decimal
 from typing import Any, Mapping, Sequence
 
-from ledgerline.billing.invoice import is_named
+from ledgerline.billing.invoice import is_named, is_stated, pool_key
 from ledgerline.billing.money import ZERO, ratio, usd
 from ledgerline.billing.movability import NET_MISMATCH_NEED, SEPARATE_CREDIT_NEED
 from ledgerline.commitments import HOURS_PER_WEEK, ReadinessCalendar, readiness_slips
@@ -43,7 +43,7 @@ def _has_text(value: Any) -> bool:
 
 
 def _valid_tags(values: Any) -> bool:
-    return isinstance(values, (tuple, list)) and all(_has_text(v) for v in values)
+    return isinstance(values, (tuple, list)) and all(is_stated(v) for v in values)
 
 
 @dataclass(frozen=True)
@@ -94,20 +94,25 @@ def _check(name: str, status: str, reasons: list[str], **metrics: Any) -> dict[s
     return {"check": name, "status": status, "reasons": reasons, "metrics": metrics}
 
 
+def _for_offer(offer: CapacityOffer, sku: str, region: str) -> bool:
+    """Whether the offer sells this SKU in this region, also if case, spaces or separators differ."""
+    return pool_key(sku, region) == pool_key(offer.sku, offer.region)
+
+
 def qualify_offer(offer: CapacityOffer, req: WorkloadRequirement) -> dict[str, Any]:
     checks: list[dict[str, Any]] = []
 
     shape_fail: list[str] = []
     shape_unknown: list[str] = []
-    if not (is_named(offer.sku) and is_named(req.sku)
-            and all(_has_text(v) for v in (offer.offer_id, offer.hardware_profile, req.hardware_profile))):
+    if not (is_stated(offer.offer_id)
+            and all(is_named(v) for v in (offer.sku, req.sku, offer.hardware_profile, req.hardware_profile))):
         shape_unknown.append("offer ID, SKU and hardware profiles must be stated")
     elif offer.sku != req.sku or offer.hardware_profile != req.hardware_profile:
         shape_fail.append(f"offer is {offer.sku}/{offer.hardware_profile}; demand needs {req.sku}/{req.hardware_profile}. "
                           "A different hardware profile is never substituted.")
-    if not _has_text(req.interconnect):
+    if not is_named(req.interconnect):
         shape_unknown.append("requirement does not state the interconnect it needs")
-    elif not _has_text(offer.interconnect):
+    elif not is_named(offer.interconnect):
         shape_unknown.append("offer does not state its interconnect")
     elif offer.interconnect != req.interconnect:
         shape_fail.append(f"interconnect {offer.interconnect} does not match required {req.interconnect}")
@@ -381,7 +386,7 @@ def plan_decision(
     reuse_status = "not_assessed"
     if movability is not None:
         reuse_status = "unknown" if unknown else "evidence_supported"
-    bounds = [v for k, v in unknown.items() if offer and k[:2] == (offer.sku, offer.region)]
+    bounds = [v for k, v in unknown.items() if offer and _for_offer(offer, *k[:2])]
     reuse_unknown_qty = None if None in bounds else sum(bounds, ZERO)
 
     scenarios = []
@@ -433,7 +438,7 @@ def plan_decision(
             changes.append("pass " + ", ".join(qualification["failed_checks"]))
         elif reuse_unknown_qty is None and econ["verdict"] == "buy_saves":
             action = "defer_pending_evidence"
-            if any((c["sku"], c["region"]) == (offer.sku, offer.region) for c in unlisted):
+            if any(_for_offer(offer, c["sku"], c["region"]) for c in unlisted):
                 reasons.append(f"the invoice has a commitment for {offer.sku} in {offer.region}, but the SKU is not in "
                                "the catalog, so its possible reuse is unknown")
                 changes.append(f"add {offer.sku} to the catalog and assess its commitments again")
@@ -451,7 +456,7 @@ def plan_decision(
                 changes.append(SEPARATE_CREDIT_NEED)
             if any(row.get("net_mismatch_rows") or NET_MISMATCH_NEED in row.get("required_telemetry", ())
                    for report in (assessments, commitments) for key, row in report.items()
-                   if key[:2] == (offer.sku, offer.region)):
+                   if _for_offer(offer, *key[:2])):
                 changes.append(NET_MISMATCH_NEED)
         elif econ["verdict"] == "buy_saves":
             if not qualification["passed"]:
@@ -483,15 +488,17 @@ def plan_decision(
 
     renewal_actions = []
     if commitment_report:
+        ending = {pool_key(*key): due is True for key, due in (renewals or {}).items()}
+        if len(ending) != len(renewals or {}):
+            raise ValueError("renewals spell one SKU or region in two ways")
         for c in commitment_report["commitments"]:
-            key = (c["sku"], c["region"])
             k3 = (c["sku"], c["region"], c["term"])
             if c["used_qty"] is None or c["committed_qty"] is None or c["break_even_utilization"] is None:
                 continue
             moved = ZERO if k3 in unknown else assessments.get(k3, {}).get("evidence_supported_qty", ZERO)
             util_after = ratio(c["used_qty"] + moved, c["committed_qty"])
             if util_after is not None and util_after < c["break_even_utilization"]:
-                due = (renewals or {}).get(key) is True
+                due = ending.get(pool_key(c["sku"], c["region"]), False)
                 pending = k3 in unknown
                 renewal_actions.append({
                     "sku": c["sku"], "region": c["region"], "term": c["term"],

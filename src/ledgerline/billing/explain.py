@@ -23,7 +23,7 @@ from decimal import Decimal
 from typing import Any, Sequence
 
 from ledgerline.billing.invoice import (
-    CurrencyMismatchError, InvoiceBatch, InvoiceLine, UnitMismatchError, require_same_grain,
+    CurrencyMismatchError, InvoiceBatch, InvoiceLine, UnitMismatchError, is_stated, require_same_grain,
 )
 from ledgerline.billing.money import ZERO, ratio, usd
 from ledgerline.billing.reconcile import ONE_OFF_KINDS, reconcile_cash
@@ -262,7 +262,7 @@ def explain_change(
         if link.period != comp_label:
             continue
         reason = None
-        if not link.evidence_ref.strip():
+        if not is_stated(link.evidence_ref):
             reason = "no evidence reference"
         elif link.driver.strip().lower() in {link.service.lower(), "", "service_label"}:
             reason = "driver is only the service label"

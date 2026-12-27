@@ -21,7 +21,7 @@ import hashlib
 import json
 from typing import Any, Mapping
 
-from ledgerline.billing.invoice import CANONICAL_FIELDS, InvoiceBatch, InvoiceLine
+from ledgerline.billing.invoice import CANONICAL_FIELDS, InvoiceBatch, InvoiceLine, is_stated, pool_key
 from ledgerline.billing.money import ZERO, rate, ratio, usd
 
 
@@ -179,13 +179,26 @@ def commitment_metrics(
         od_rate = cost / qty if qty else declared
         # A fixed charge on a zero-usage line cannot be eliminated by moving work.
         usage_lines = [ln for ln in group if ln.used_qty]
-        net = max(ZERO, min(cost, sum((ln.net_cost for ln in usage_lines), ZERO)))
-        uniform = bool(qty) and all(ln.net_cost * qty == net * ln.used_qty for ln in usage_lines)
+        net = max(ZERO, sum((ln.net_cost for ln in usage_lines), ZERO))
+        # Net costs can be rounded row by row, so the price of an hour comes from the amounts before rounding.
+        unrounded = sum((ln.gross_cost + ln.credit for ln in usage_lines), ZERO)
+        uniform = bool(qty) and all((ln.gross_cost + ln.credit) * qty == unrounded * ln.used_qty for ln in usage_lines)
+        # The smallest decimal step in which these hours are billed, at most one hour.
+        step = Decimal(1).scaleb(min([0, *(ln.used_qty.normalize().as_tuple().exponent for ln in usage_lines)]))
+        step_costs = [part * step / ln.used_qty for ln in usage_lines for part in (ln.gross_cost, ln.credit)]
+        rounding = {
+            "unrounded_spend": unrounded,
+            "charges": len(usage_lines),
+            "credited": any(ln.credit for ln in usage_lines),
+            "hour_step": step,
+            "whole_cents_per_step": all(amount == usd(amount) for amount in step_costs),
+        }
         if od_rate is None:
             spec = batch.catalog.get(key[0])
             od_rate = spec.on_demand_list_rate if spec else None
         od_summary[key] = {
             "qty": qty, "cost": cost, "net": net, "uniform": uniform, "rate": od_rate, "remaining": qty,
+            "rounding": rounding,
         }
 
     rows: list[dict[str, Any]] = []
@@ -247,6 +260,7 @@ def commitment_metrics(
                 "on_demand_gross_spend": od["cost"] if od else ZERO,
                 "on_demand_net_spend": od["net"] if od else ZERO,
                 "uniform_on_demand_pricing": od["uniform"] if od else None,
+                "on_demand_rounding": od["rounding"] if od else None,
                 "break_even_utilization": (
                     None if c_rate is None or od_rate is None else ratio(c_rate, od_rate)
                 ),
@@ -338,13 +352,15 @@ def non_accelerator_reduction_screen(
     A line is screened only when its required physical inputs are supplied; otherwise it
     is reported as ``requires_inputs`` with the exact inputs needed.
     """
-    inputs = dict(inputs or {})
+    supplied = {(service, pool_key(sku, region)): ev for (service, sku, region), ev in (inputs or {}).items()}
+    if len(supplied) != len(inputs or {}):
+        raise ValueError("inputs spell one SKU or region in two ways")
     out: list[dict[str, Any]] = []
     for ln in batch.included():
         if ln.line_type != "charge" or ln.service in ("accelerator", "adjustment"):
             continue
         needed = REQUIRED_REDUCTION_INPUTS[ln.service]
-        ev = inputs.get((ln.service, ln.sku, ln.region))
+        ev = supplied.get((ln.service, pool_key(ln.sku, ln.region)))
         missing = [n for n in needed if ev is None or getattr(ev, n) is None]
         if ev is not None:
             for name in needed:
@@ -364,7 +380,7 @@ def non_accelerator_reduction_screen(
             row.update({"status": "requires_inputs", "missing_inputs": missing, "candidate_reduction": None})
             out.append(row)
             continue
-        if not ev.evidence_refs or not all(isinstance(ref, str) and ref.strip() for ref in ev.evidence_refs):
+        if not ev.evidence_refs or not all(is_stated(ref) for ref in ev.evidence_refs):
             row.update({"status": "requires_inputs", "missing_inputs": ["evidence_refs"], "candidate_reduction": None})
             out.append(row)
             continue

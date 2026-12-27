@@ -57,7 +57,9 @@ def build_report(*, include_simulation: bool = True) -> dict[str, Any]:
         "matched_intervals": assess_movability(
             a_commit, billed_total=billed, intervals=E.case_a_intervals_matching(), evidence=E.case_a_full_evidence()
         ),
-        "zero_overlap": assess_movability(a_commit, billed_total=billed, intervals=E.case_a_intervals_no_overlap()),
+        "zero_overlap": assess_movability(
+            a_commit, billed_total=billed, intervals=E.case_a_intervals_no_overlap(), evidence=E.case_a_full_evidence()
+        ),
     }
     a_planning = {
         name: plan_decision(

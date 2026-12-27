@@ -1,6 +1,7 @@
 """Offline regressions for invoice identity, credit scope and incomplete evidence (SIMULATED)."""
 
 import unittest
+from dataclasses import replace
 from decimal import Decimal as D
 from itertools import permutations
 
@@ -9,11 +10,12 @@ from ledgerline.billing.commitments import commitment_metrics
 from ledgerline.billing.explain import decompose_accelerator_change, explain_change
 from ledgerline.billing.invoice import (
     CurrencyMismatchError, GrainMismatchError, HeaderAliasError, InvoiceError,
-    UnitMismatchError, normalize_unit, read_csv_text, sum_quantity,
+    UnitMismatchError, name_key, normalize_rows, normalize_unit, read_csv_text, sum_quantity,
 )
 from ledgerline.billing.money import MoneyParseError, dec
 from ledgerline.billing.reconcile import SchedulingRecord, reconcile_cash, unit_ladder
-from test_billing_hygiene import _batch, _row
+from ledgerline.billing.sql import load_sqlite
+from test_billing_hygiene import NOV, _batch, _row
 
 
 def _adjustment(i, amount, kind="provider_one_off_credit", **kwargs):
@@ -103,10 +105,16 @@ class InputShape(unittest.TestCase):
                 _batch(order, invoice_id="A")
         with self.assertRaises(InvoiceError):
             _batch([_row(1)], invoice_id=" ")
-        for provider in ("", " ", None):
-            with self.subTest(provider=provider), self.assertRaisesRegex(InvoiceError, "provider"):
-                _batch([_row(1)], provider=provider)
-        self.assertEqual(_batch([_row(1)], provider=" seller ").provider, "seller")
+        for name in ("", " ", None, "-", "N/A", "unknown", "Unknown provider", "not specified", "Pending", "0",
+                     "#REF!"):
+            with self.subTest(name=name):
+                with self.assertRaisesRegex(InvoiceError, "provider"):
+                    _batch([_row(1)], provider=name)
+                with self.assertRaisesRegex(InvoiceError, "invoice ID"):
+                    _batch([_row(1)], invoice_id=name)
+        for provider in ("seller of clusters", "Zones", "Cloud Providers Ltd"):
+            named = _batch([_row(1)], provider=f" {provider} ", invoice_id="unknown-17")
+            self.assertEqual((named.provider, named.invoice_id), (provider, "unknown-17"))
         corrected = _batch([block, dict(demand, invoice="A")], invoice_id="A")
         self.assertEqual(commitment_metrics(corrected)["total_overlap_ceiling_value"], D(400))
 
@@ -118,6 +126,25 @@ class InputShape(unittest.TestCase):
                 _batch([row])
         batch = _batch([_row(1), _adjustment(2, "-50")], printed="-10")
         self.assertTrue(reconcile_cash(batch)["reconciled"])
+        # A charge below zero is rounded like any other. One that its credit does not explain is refused.
+        rebated = dict(_row(4, cost="4", credits="-5.006", credit_type="provider_recurring_discount"), rate="0.4")
+        self.assertEqual(_batch([dict(rebated, net="-1.01")]).lines[0].net_cost, D("-1.01"))
+        with self.assertRaisesRegex(InvoiceError, "negative net charge"):
+            _batch([dict(rebated, net="-1.02")])
+
+    def test_credit_can_keep_the_sku_and_unit_of_its_usage(self):
+        usage = [_block(1, "0", purchased="1000"), _row(2, used="1000")]
+        for sku in (E.H100, "gpu-x900-unlisted"):
+            for unit in ("", "usd", "gpu-hour"):
+                for used in ("", "0"):
+                    with self.subTest(sku=sku, unit=unit, used=used):
+                        credit = dict(_adjustment(3, "-3000"), sku=sku, unit=unit, usage_quantity=used)
+                        batch = _batch([*usage, credit], printed="1200")
+                        self.assertTrue(reconcile_cash(batch)["reconciled"])
+                        self.assertEqual(batch.lines[2].sku, sku)
+                        self.assertEqual(commitment_metrics(batch)["separate_credit_rows"], [2])
+        with self.assertRaises(UnitMismatchError):
+            _batch([dict(_adjustment(3, "-3000"), sku=E.H100, unit="gpu-hour", usage_quantity="5")])
 
     def test_accelerator_charges_must_say_how_they_are_priced(self):
         idle, usage = _block(1, "0", purchased="1000"), _row(2, used="500")
@@ -152,7 +179,9 @@ class InputShape(unittest.TestCase):
         idle, usage = _block(1, "0", purchased="1000"), _row(2, used="500")
         unlisted = {"sku": "gpu-x900-unlisted", "service": "accelerator"}
         for region in ("", " ", "global", " Global ", "unknown", "N/A", "-", "nan", "#N/A", "(not set)", "Any", "\u200b",
-                       "Unknown region", "REGION_UNSPECIFIED", "No region", "all regions", "multi-region", "various"):
+                       "Unknown region", "REGION_UNSPECIFIED", "No region", "all regions", "multi-region", "various",
+                       "No regions", "All US regions", "Global (multi-region)", "Location not specified", "0", "#REF!",
+                       "To be determined", "not yet known"):
             for name, row in (
                 ("idle commitment", idle), ("usage", usage), ("unlisted commitment", dict(idle, **unlisted)),
                 ("unlisted usage", dict(usage, **unlisted)),
@@ -173,7 +202,8 @@ class InputShape(unittest.TestCase):
 
     def test_accelerator_charges_must_name_their_sku(self):
         idle, usage = _block(1, "0", purchased="1000", service="accelerator"), _row(2, used="500", service="accelerator")
-        for sku in ("-", "N/A", "nan", "unknown", "Unknown SKU", "SKU_UNSPECIFIED", "Others"):
+        for sku in ("-", "N/A", "nan", "unknown", "Unknown SKU", "SKU_UNSPECIFIED", "Others", "All SKUs",
+                    "Unknown SKUs", "No SKUs", "unknown GPU", "pending", "0.0"):
             for name, row in (("idle commitment", idle), ("usage", usage),
                               ("free commitment, hours missing", dict(idle, committed_qty="", rate="", amount="0"))):
                 with self.subTest(sku=sku, refused=name), self.assertRaisesRegex(InvoiceError, "SKU"):
@@ -183,14 +213,41 @@ class InputShape(unittest.TestCase):
                               ("another service", _row(4, pricing="", unit="gb-month", service="storage"))):
                 with self.subTest(sku=sku, accepted=name):
                     self.assertEqual(len(_batch([dict(row, sku=sku)]).lines), 1)
+        with self.assertRaisesRegex(InvoiceError, "SKU is missing"):
+            _batch([_row(3, sku="", used="0", service="accelerator")])
 
     def test_real_names_are_not_taken_for_placeholders(self):
-        for region in ("us-east", "eastus", "RegionOne", "region-1", "NO", "nairobi", "global-1"):
+        for region in ("us-east", "eastus", "RegionOne", "region-1", "NO", "nairobi", "global-1", "Region-S",
+                       "Region-R", "Region NO", "Zone 0", "us-east-0"):
             with self.subTest(region=region):
                 self.assertEqual(_batch([_row(1, used="500", region=region)]).lines[0].region, region)
-        for sku in ("all-flash-gpu", "sku-1", "A100"):
+        for sku in ("all-flash-gpu", "sku-1", "SKU-S", "A100"):
             with self.subTest(sku=sku):
                 self.assertEqual(_batch([_row(1, used="500", service="accelerator", sku=sku)]).lines[0].sku, sku)
+
+    def test_one_name_in_two_spellings_is_one_name(self):
+        block, usage = _block(1, "0", purchased="400"), _row(2, used="400")
+        for sku, spelled, kept in ((E.H100, f" {E.H100.upper()} ", E.H100), ("GPU X900", "gpu_x900", "GPU X900")):
+            rows = [dict(block, sku=sku, region="US East", service="accelerator"),
+                    dict(usage, sku=spelled, region=" us-east", service="accelerator")]
+            with self.subTest(sku=sku):
+                batch = _batch(rows)
+                self.assertEqual({(ln.sku, ln.region) for ln in batch.lines}, {(kept, "US East")})
+                metrics = commitment_metrics(batch)
+                pool = (metrics["commitments"] + metrics["unlisted_commitments"])[0]
+                self.assertEqual(pool["same_sku_region_on_demand_qty"], 400)
+        # A catalog may list both spellings, but not with different meanings.
+        def with_second_entry(spec):
+            catalog = {**E.CATALOG, E.H100.upper(): spec}
+            return normalize_rows([dict(usage, sku=E.H100.upper())], invoice_id="I", provider="synthetic",
+                                  catalog=catalog, billing_period_start=NOV[0], billing_period_end=NOV[1],
+                                  default_currency="USD")
+
+        self.assertEqual(with_second_entry(replace(E.CATALOG[E.H100], sku=E.H100.upper())).lines[0].sku, E.H100)
+        with self.assertRaisesRegex(InvoiceError, "differently"):
+            with_second_entry(E.CATALOG["vcpu-general"])
+        for name, other in (("6538Y", "6538Y+"), ("us-east1", "us-east-1"), ("\u0926\u093f\u0932", "\u0926\u0932")):
+            self.assertNotEqual(name_key(name), name_key(other))
 
     def test_accelerators_cannot_be_filed_under_another_service(self):
         blank = {"committed_qty": "", "usage_quantity": "", "unit": "", "rate": ""}
@@ -206,7 +263,8 @@ class InputShape(unittest.TestCase):
         # 1.111 hours at $4.10 cost $4.5551.
         for net, kept, flag in (
             ("4.5551", "4.5551", None), ("4.56", "4.56", None), ("", "4.5551", None),
-            ("4.5551000000000004", "4.5551", "net_noise_removed"), ("4.555099", "4.5551", "net_noise_removed"),
+            ("4.5551000000000004", "4.5551", "net_noise_removed"), ("4.555099", "4.555099", "line_net_mismatch"),
+            ("4.5600000000000005", "4.56", "net_noise_removed"), ("4.555", "4.555", None),
             ("4.5550", "4.5550", "line_net_mismatch"), ("4.5556", "4.5556", "line_net_mismatch"),
             ("4.55", "4.55", "line_net_mismatch"), ("4.57", "4.57", "line_net_mismatch"),
         ):
@@ -214,9 +272,14 @@ class InputShape(unittest.TestCase):
                 batch = _batch([_row(1, used="1.111", rate="4.1", net=net)])
                 self.assertEqual(batch.lines[0].net_cost, D(kept))
                 self.assertEqual([f for f in batch.status[0].flags if "net" in f], [flag] if flag else [])
-        # Noise in many rows does not add up to a cent.
+        # A small gap on many rows adds up to a cent, so each row is flagged and keeps its billed amount.
         many = _batch([_row(i, used="1", rate="4", net="4.0000009", line_id=f"N{i}", term=str(i)) for i in range(6000)])
-        self.assertEqual(sum(ln.net_cost for ln in many.lines), D(24000))
+        self.assertEqual(sum(ln.net_cost for ln in many.lines), D("24000.0054"))
+        self.assertTrue(all("line_net_mismatch" in status.flags for status in many.status.values()))
+        # Billed cents stay as they are, however close the amount before rounding is.
+        for used, rate, net in (("0.1", "1.99999", "0.20"), ("0.1", "4.00001", "0.40"), ("1", "1.005", "1.00")):
+            batch = _batch([_row(1, used=used, rate=rate, net=net)])
+            self.assertEqual((batch.lines[0].net_cost, batch.status[0].flags), (D(net), ()))
 
     def test_numbers_reject_sign_and_grouping_ambiguity(self):
         for value in ("(-12.50)", "(+12.50)", "1,25", "1 2", "1,00,000", "12$3", "$€1", "-$-3", "1_234"):
@@ -257,6 +320,50 @@ class QuantityCoverage(unittest.TestCase):
         mixed = _batch([_block(1, "10"), _block(2, "20", purchased="")])
         self.assertIsNone(unit_ladder(mixed)[0]["purchased"])
         self.assertEqual(unit_ladder(mixed)[0]["consumed"], D(30))
+
+    def test_zero_hours_that_the_invoice_contradicts_are_unknown(self):
+        block, usage = _block(1, "400", purchased="1000"), _row(2, used="500")
+        fee = dict(block, line_id="L3", committed_qty="0", usage_quantity="0", rate="")
+        fixed = _row(4, used="0", rate="", cost="75")
+        for name, rows, purchased, used in (
+            ("usage at a stated rate", [block, usage, _row(3, used="0", cost="2000")], 1000, None),
+            ("no usage row states hours", [block, fixed], 1000, None),
+            ("fixed charge next to usage", [block, usage, fixed], 1000, 500),
+            ("no usage and no cost", [block, _row(2, used="0")], 1000, 0),
+            ("commitment at a stated rate", [block, dict(fee, rate="2"), usage], None, 500),
+            ("no row states purchased hours", [fee, usage], None, 500),
+            ("free commitment in use", [dict(block, committed_qty="0", amount="0"), usage], None, 500),
+            ("fee next to purchased hours", [block, fee, usage], 1000, 500),
+            ("nothing bought", [dict(fee, amount="0"), usage], 0, 500),
+        ):
+            with self.subTest(name=name):
+                batch = _batch(rows)
+                row = commitment_metrics(batch)["commitments"][0]
+                self.assertEqual((row["committed_qty"], row["same_sku_region_on_demand_qty"]), (purchased, used))
+                self.assertEqual(bool(batch.flagged("zero_hours_contradicted")), None in (purchased, used))
+                self.assertEqual(reconcile_cash(batch)["net_billed"], sum(line.net_cost for line in batch.lines))
+
+    def test_a_missing_term_that_decides_the_idle_hours_makes_them_unknown(self):
+        def rows(*commitments):
+            return [dict(_block(i, used, purchased=bought, term=term), amount=str(2 * int(bought)))
+                    for i, (term, bought, used) in enumerate(commitments, 1)] + [_row(9, used="50")]
+        for name, commitments, idle in (
+            ("two named terms", [("1y", "100", "200"), ("3y", "100", "0")], [0, 100]),
+            ("one term in two spellings", [("1y", "100", "200"), (" 1Y ", "100", "0")], [0]),
+            ("no terms", [("", "100", "200"), ("", "100", "0")], [None]),
+            ("placeholders", [("-", "100", "200"), ("-", "100", "0")], [None]),
+            ("one term is missing", [("1y", "100", "0"), ("N/A", "100", "200")], [100, None]),
+            ("a single purchase and its use", [("", "100", "0"), ("", "0", "60")], [40]),
+            ("idle hours on every row", [("N/A", "100", "80"), ("N/A", "100", "0")], [120]),
+            ("a single commitment", [("unknown", "100", "60")], [40]),
+        ):
+            with self.subTest(name=name):
+                batch = _batch(rows(*commitments))
+                metrics = commitment_metrics(batch)["commitments"]
+                self.assertEqual([row["paid_idle_qty"] for row in metrics], idle)
+                self.assertEqual(bool(batch.flagged("commitment_term_missing")), None in idle)
+                self.assertEqual(reconcile_cash(batch)["net_billed"], sum(line.net_cost for line in batch.lines))
+                load_sqlite([batch]).close()
 
     def test_binary_units_are_not_decimal_aliases(self):
         for binary, decimal, sku in (("GiB", "GB", "egress-interregion"), ("TiB", "TB", "egress-internet"),

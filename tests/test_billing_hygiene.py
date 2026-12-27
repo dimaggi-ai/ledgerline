@@ -236,7 +236,8 @@ class MovabilityRules(unittest.TestCase):
         self.assertEqual(m["modeled_bill_after_moves"], D("55500.00"))
 
     def test_contract_ineligible_blocks(self) -> None:
-        ev = [MoveEvidence(E.H100, "us-east", "billing_discount", False, True, D(3000), D(3000), True, D(0), D(0))]
+        ev = [MoveEvidence(E.H100, "us-east", "billing_discount", False, True, D(3000), D(3000), True, D(0), D(0),
+                           ("synthetic:contract",))]
         m = assess_movability(self._east(), billed_total=D("55500"), evidence=ev)
         self.assertEqual(m["total_evidence_supported_avoidable"], D("0.00"))
 

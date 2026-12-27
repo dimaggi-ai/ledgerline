@@ -17,11 +17,12 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta, timezone
-from decimal import Decimal
+from decimal import ROUND_CEILING, ROUND_FLOOR, Decimal
 from typing import Any, Mapping, Sequence
 
 from ledgerline.billing.commitments import _nonnegative
-from ledgerline.billing.money import ZERO, usd
+from ledgerline.billing.invoice import is_stated, pool_key
+from ledgerline.billing.money import CENT, ZERO, usd
 
 COMMITMENT_KINDS = ("physical_reservation", "billing_discount")
 
@@ -158,6 +159,26 @@ class _Move:
     costs: Decimal = ZERO
 
 
+def _remaining_bill(pool: Mapping[str, Any], od_qty: Decimal, take: Decimal) -> tuple[Decimal, Decimal]:
+    """Lowest and highest bill for the hours that stay on demand.
+
+    The provider rounds what is left of each charge again, and the invoice does not say how. Hours are assumed to
+    move in the steps in which they are billed.
+    """
+    kept = od_qty - take
+    if not kept:
+        return ZERO, ZERO
+    od = pool["on_demand_rounding"]
+    bill = max(ZERO, od["unrounded_spend"] * kept / od_qty)
+    step = min(od["hour_step"], Decimal(1).scaleb(take.normalize().as_tuple().exponent))
+    if od["whole_cents_per_step"] and step == od["hour_step"]:
+        return bill, bill
+    # A charge can round its gross cost and its credit. Each one moves the total by up to a cent.
+    amounts = min(od["charges"], kept / step) * (2 if od["credited"] else 1)
+    spread = CENT * (amounts - 1)
+    return max(ZERO, bill.quantize(CENT, ROUND_FLOOR) - spread), bill.quantize(CENT, ROUND_CEILING) + spread
+
+
 def _decide_pool(
     terms: list[Mapping[str, Any]], ev: MoveEvidence | None,
     iv: Mapping[str, Decimal] | None, candidates: list[WorkloadCandidate],
@@ -173,6 +194,8 @@ def _decide_pool(
 
     reasons = []
     timing = None
+    cited = (ev is not None and isinstance(ev.evidence_refs, (tuple, list)) and bool(ev.evidence_refs)
+             and all(is_stated(ref) for ref in ev.evidence_refs))
     if iv is not None:
         # A sample can show a collision, but cannot establish zero opportunity.
         for observed, expected in (
@@ -189,8 +212,8 @@ def _decide_pool(
     if ev and ev.rescheduling_allowed is True:
         timing = ceiling
         reasons.append("rescheduling allowed: on-demand work may shift into idle intervals")
-    elif ev and ev.rescheduling_allowed is None and timing is not None and timing < ceiling:
-        timing = None  # Unverified rescheduling could change the result.
+    elif timing is not None and timing < ceiling and not (cited and ev.rescheduling_allowed is False):
+        timing = None  # Work that may be rescheduled could still use the other idle hours.
 
     checks = {
         "timing": None if timing is None else timing > 0,
@@ -201,12 +224,12 @@ def _decide_pool(
         "workload_constraints_ok": None if ev is None else ev.workload_constraints_ok,
     }
     blocked = [name for name, value in checks.items() if value is False]
-    if blocked:
+    if blocked and cited:
         return _Move(ZERO, checks, reasons + [f"blocked by evidence: {blocked}"])
     missing = [name for name, value in checks.items() if value is None]
     if ev:
         missing.extend(name for name in ("switching_cost_per_unit", "transfer_cost") if getattr(ev, name) is None)
-        if not ev.evidence_refs or not all(isinstance(ref, str) and ref.strip() for ref in ev.evidence_refs):
+        if not cited:
             missing.append("evidence_refs")
     for w in candidates:
         if w.on_demand_qty and (w.placement_compatible is None or w.constraints_ok is None):
@@ -224,12 +247,17 @@ def _decide_pool(
         return _Move(None, checks, reasons + ["need workload-level rates to price a subset of mixed-rate usage"])
     # Compute before distributing to terms. Premature rounding of a unit rate
     # can push supported savings above both the invoice and the ceiling.
-    avoided = usd(terms[0]["on_demand_net_spend"] * take / od_qty)
-    costs = usd(ev.switching_cost_per_unit * take + ev.transfer_cost)
-    # A wrong net cost cannot show that nothing would be saved.
-    if costs >= avoided and not terms[0]["net_mismatch_rows"]:
+    billed = terms[0]["on_demand_net_spend"]
+    low, high = _remaining_bill(terms[0], od_qty, take)
+    fees = ev.switching_cost_per_unit * take + ev.transfer_cost
+    costs = fees.quantize(CENT, ROUND_CEILING)
+    gross = usd(terms[0]["on_demand_gross_spend"] * take / od_qty)
+    # A wrong net cost cannot show that nothing would be saved. The caller makes that move unknown.
+    if min(gross, (billed - high).quantize(CENT, ROUND_FLOOR)) > costs or terms[0]["net_mismatch_rows"]:
+        return _Move(take, checks, reasons, min(gross, usd(billed - high)), costs)
+    if billed - low <= fees:
         return _Move(ZERO, checks, reasons + ["switching and transfer costs leave no net savings"])
-    return _Move(take, checks, reasons, avoided, costs)
+    return _Move(None, checks, reasons + ["the saving is smaller than what rounding to cents could change"])
 
 
 def _allocate_terms(
@@ -318,7 +346,7 @@ def assess_movability(
         billed_total = Decimal(billed_total)
     if not isinstance(billed_total, Decimal) or not billed_total.is_finite():
         raise ValueError("billed_total must be a finite Decimal amount")
-    ev_index = {(e.sku, e.region): e for e in evidence}
+    ev_index = {pool_key(e.sku, e.region): e for e in evidence}
     if len(ev_index) != len(evidence):
         raise ValueError("At most one MoveEvidence record per SKU and region.")
     for ev in evidence:
@@ -327,6 +355,17 @@ def assess_movability(
         intervals, period_start=date.fromisoformat(commitment_report["billing_period_start"]),
         period_end=date.fromisoformat(commitment_report["billing_period_end"]),
     )
+    iv_index = {pool_key(*key): view for key, view in interval_view.items()}
+    if len(iv_index) != len(interval_view):
+        raise ValueError("intervals spell one SKU or region in two ways")
+    # A constraint that matches nothing would be dropped, and the move would look free of it.
+    billed_pairs = {pool_key(c["sku"], c["region"]) for part in
+                    ("commitments", "unlisted_commitments", "on_demand_without_commitment")
+                    for c in commitment_report[part]}
+    for (sku, region), view in interval_view.items():
+        if pool_key(sku, region) not in billed_pairs and any(
+                view[name] for name in ("on_demand_qty", "committed_cap_qty", "committed_used_qty")):
+            raise ValueError(f"intervals for {sku} in {region} match nothing on the invoice")
     wl_index: dict[tuple[str, str], list[WorkloadCandidate]] = {}
     seen = set()
     for w in workloads:
@@ -338,7 +377,9 @@ def assess_movability(
         for flag in (w.placement_compatible, w.constraints_ok):
             if flag is not None and type(flag) is not bool:
                 raise ValueError("workload flags must be true, false or unknown")
-        wl_index.setdefault((w.sku, w.region), []).append(w)
+        if w.on_demand_qty and pool_key(w.sku, w.region) not in billed_pairs:
+            raise ValueError(f"workload {w.workload_id}: {w.sku} in {w.region} matches nothing on the invoice")
+        wl_index.setdefault(pool_key(w.sku, w.region), []).append(w)
 
     groups: dict[tuple[str, str], list[Mapping[str, Any]]] = {}
     for c in commitment_report["commitments"]:
@@ -351,8 +392,8 @@ def assess_movability(
         terms.sort(key=lambda t: t["term"])
         if len({t["term"] for t in terms}) != len(terms):
             raise ValueError(f"duplicate commitment term for {key}")
-        ev, iv = ev_index.get(key), interval_view.get(key)
-        candidates = sorted(wl_index.get(key, []), key=lambda w: w.workload_id)
+        ev, iv = ev_index.get(pool_key(*key)), iv_index.get(pool_key(*key))
+        candidates = sorted(wl_index.get(pool_key(*key), []), key=lambda w: w.workload_id)
         move = _decide_pool(terms, ev, iv, candidates)
         needs = _required_telemetry(*key) if move.qty is None else []
         if credit_rows and move.qty != ZERO:
