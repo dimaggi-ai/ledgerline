@@ -54,7 +54,7 @@ NOV = (dt.date(2026, 11, 1), dt.date(2026, 11, 30))
 
 
 def _batch(rows, printed=None, **kw):
-    return normalize_rows(rows, invoice_id=kw.pop("invoice_id", "INV-T"), provider="synthetic",
+    return normalize_rows(rows, invoice_id=kw.pop("invoice_id", "INV-T"), provider=kw.pop("provider", "synthetic"),
                           billing_period_start=NOV[0], billing_period_end=NOV[1], printed_total=printed,
                           catalog=E.CATALOG, default_currency="USD", **kw)
 

@@ -353,18 +353,23 @@ class PlacementAdapterHonestyAndConservationTests(unittest.TestCase):
             admission_previews={"job-a": _refused_admission(), "job-b": _refused_admission()},
         )
         self.assertFalse(res.move_evidence.workload_constraints_ok)
+        # The jobs do fit, so the evidence keeps their hours and names admission as the reason.
+        self.assertEqual(res.move_evidence.compatible_qty, res.compatible_qty)
+        self.assertGreater(res.compatible_qty, 0)
         batch = E.case_a_batch()
         commit = commitment_metrics(batch)
         billed = reconcile_cash(batch)["net_billed"]
-        mov = assess_movability(
-            commit,
-            billed_total=billed,
-            intervals=E.case_a_intervals_matching(),
-            evidence=[res.move_evidence],
-            workloads=res.workloads,
-        )
-        self.assertEqual(mov["status"], "evidence_supported")
-        self.assertEqual(mov["total_evidence_supported_avoidable"], Decimal("0.00"))
+        for workloads in (res.workloads, ()):
+            mov = assess_movability(
+                commit,
+                billed_total=billed,
+                intervals=E.case_a_intervals_matching(),
+                evidence=[res.move_evidence],
+                workloads=workloads,
+            )
+            self.assertEqual(mov["status"], "evidence_supported")
+            self.assertEqual(mov["total_evidence_supported_avoidable"], Decimal("0.00"))
+            self.assertIn("blocked by evidence: ['workload_constraints_ok']", mov["rows"][0]["reasons"])
 
     def test_mixed_placeable_admissions_moves_only_passing_job(self) -> None:
         binding = PlacementBillingBinding(

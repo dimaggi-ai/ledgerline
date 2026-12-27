@@ -2,6 +2,7 @@
 
 from dataclasses import replace
 from decimal import Decimal as D
+from itertools import combinations, product
 import random
 import unittest
 
@@ -59,6 +60,14 @@ class PurchaseControls(unittest.TestCase):
         blank = _plan(replace(OFFER, region="", data_policy_tags=("",)),
                       replace(REQUIREMENT, allowed_regions=("",), required_policy_tags=("",)))
         self.assertEqual(blank["recommendation"], DEFER)
+        # A placeholder names nothing either, so no commitment could be found for it.
+        for name in ("-", "N/A", "nan", "unknown"):
+            for offered, needed in (({"region": name}, {"allowed_regions": (name,)}), ({"sku": name}, {"sku": name})):
+                with self.subTest(offered=offered):
+                    answer = _plan(replace(OFFER, **offered), replace(REQUIREMENT, **needed))
+                    self.assertEqual(answer["recommendation"], DEFER)
+        anywhere = _plan(replace(OFFER, region="global"), replace(REQUIREMENT, allowed_regions=("global",)))
+        self.assertEqual(anywhere["recommendation"], DEFER)
         self.assertEqual(_plan()["recommendation"], "buy")
 
     def test_nonfinite_milestones_and_money_are_refused(self):
@@ -163,13 +172,13 @@ class PurchaseControls(unittest.TestCase):
         self.assertEqual(actual["renewal_actions"][0]["action"], "reduce_at_renewal")
 
     def test_missing_assessment_changes_effective_status_even_when_verdict_holds(self):
-        incomplete = {"rows": [], "status": "evidence_supported"}
         for qty, expected_bound, expected_status, action in (
             ("0", 0, "evidence_supported", "buy"), ("100", 100, "unknown", "buy"),
             ("400", 400, "unknown", DEFER), ("", None, "unknown", DEFER),
         ):
             with self.subTest(usage=qty):
                 metrics = commitment_metrics(_batch([_block(qty=1000), _row(2, used=qty, cost=None if qty else "400")]))
+                incomplete = {"rows": [], "status": "evidence_supported", "source_sha256": metrics["source_sha256"]}
                 result = _plan(movability=incomplete, commitment_report=metrics)
                 self.assertEqual(result["reuse_status"], expected_status)
                 self.assertEqual(result["unverified_reuse_qty"], expected_bound)
@@ -333,8 +342,8 @@ class MovementControls(unittest.TestCase):
             ("stated twice, counted once", [block, inline, separate], 1000, []),
             ("adjustment line", [block, usage, separate], None, [2]),
             ("charge line with zero usage", [block, usage, _row(3, used="0", **discount)], None, [2]),
-            ("charge line without a quantity",
-             [block, usage, _row(3, pricing="", used="", unit="", rate="", cost="0", **discount)], None, [2]),
+            ("charge line without a label",
+             [block, usage, _row(3, pricing="", purchased="0", used="0", cost="0", **discount)], None, [2]),
             ("charge line of another service",
              [block, usage, _row(3, sku="managed-sandbox", pricing="", used="", unit="", rate="", cost="0", **discount)],
              None, [2]),
@@ -413,6 +422,51 @@ class MovementControls(unittest.TestCase):
             self.assertEqual(answer["recommendation"], DEFER)
             self.assertIn(need, answer["what_would_change_it"])
 
+    def test_movement_from_another_provider_is_refused(self):
+        rows = [_row(1, pricing="committed", purchased="2000", used="1000", rate="2"), _row(2, used="1000")]
+        ours, theirs = (commitment_metrics(_batch(rows, provider=name)) for name in ("seller-b", "seller-a"))
+        not_eligible = replace(EVIDENCE, contract_eligible=False)
+        self.assertEqual(_plan(commitment_report=ours)["recommendation"], DEFER)
+        self.assertEqual(_plan(commitment_report=ours, movability=_move(ours, not_eligible))["recommendation"], "buy")
+        with self.assertRaisesRegex(ValueError, "assess movability again"):
+            _plan(commitment_report=ours, movability=_move(theirs, not_eligible))
+
+    def test_movement_without_rows_must_match_the_invoice_too(self):
+        old = commitment_metrics(_batch([_unlisted(1, pricing="committed", purchased="1000", used="0", rate="2")]))
+        current = commitment_metrics(_batch([_row(1, used="1000")]))
+        stale, fresh = (assess_movability(report, billed_total=D(4000)) for report in (old, current))
+        self.assertEqual((stale["rows"], fresh["rows"]), ([], []))
+        self.assertEqual(_plan(commitment_report=current, movability=fresh)["recommendation"], "buy")
+        with self.assertRaisesRegex(ValueError, "assess movability again"):
+            _plan(commitment_report=current, movability=stale)
+
+    def test_missing_fields_never_turn_a_deferral_into_a_purchase(self):
+        def decide(rows):
+            try:
+                return _plan(commitment_report=commitment_metrics(_batch(rows)))["recommendation"]
+            except ValueError:
+                return "refused"
+
+        fields = ("sku", "region", "service", "pricing", "committed_qty", "usage_quantity")
+        seen = set()
+        for purchased, used, block_cost, usage_cost in product(("2000", ""), ("1000", "0", ""), (None, "0"), (None, "0")):
+            if not purchased and block_cost is None:
+                continue  # Without hours or an amount the cost is unknown and the import is refused.
+            block = _row(1, service="accelerator", pricing="committed", purchased=purchased, used=used, rate="2",
+                         cost=block_cost)
+            usage = _row(2, service="accelerator", used="1000", cost=usage_cost)
+            self.assertEqual(decide([block, usage]), DEFER)
+            for which, size in product((0, 1), (1, 2)):
+                for names in combinations(fields, size):
+                    for blanks in product(("", "-", "unknown"), repeat=size):
+                        rows = [block, usage]
+                        rows[which] = dict(rows[which], **dict(zip(names, blanks)))
+                        answer = decide(rows)
+                        seen.add(answer)
+                        if answer == "buy":
+                            self.fail(f"row {which} with {dict(zip(names, blanks))} buys; full rows {[block, usage]}")
+        self.assertEqual(seen, {DEFER, "refused"})
+
     def test_net_costs_that_only_agree_in_total_support_no_saving(self):
         discount = {"credits": "-3000", "credit_type": "provider_recurring_discount", "credit_id": "D"}
         block, usage = _row(1, pricing="committed", purchased="1000", used="0"), _row(2, used="1000", **discount)
@@ -458,6 +512,25 @@ class MovementControls(unittest.TestCase):
                      movability=priced, commitment_report=wrong)
         self.assertEqual(west["recommendation"], "buy")
         self.assertNotIn("net cost", " ".join(west["what_would_change_it"]))
+
+    def test_fractions_of_a_cent_cannot_add_up_to_a_saving(self):
+        def bill(block_net, usage_net):
+            return _batch([
+                *(_row(i, pricing="committed", term=f"{i}y", purchased="500", used="0", net=block_net) for i in (1, 2)),
+                *(_row(i, used="500", net=usage_net, credits="-1500", credit_type="provider_recurring_discount",
+                       credit_id=f"D{i}") for i in (3, 4))])
+
+        wrong, corrected = bill("1999.996", "500.004"), bill("2000", "500")
+        for batch, listed in ((wrong, [(0, D("1999.996"), 2000), (1, D("1999.996"), 2000), (2, D("500.004"), 500),
+                                       (3, D("500.004"), 500)]), (corrected, [])):
+            cash = reconcile_cash(batch)
+            self.assertEqual((cash["net_billed"], cash["line_identity_gap"]), (5000, 0))
+            self.assertEqual([(r["row_index"], r["net_cost"], r["gross_plus_credit"]) for r in cash["net_mismatch_lines"]],
+                             listed)
+        fee = replace(EVIDENCE, transfer_cost=D(1000))
+        for batch, status, saving in ((wrong, "unknown", None), (corrected, "evidence_supported", 0)):
+            result = _move(commitment_metrics(batch), fee, billed=D(5000))
+            self.assertEqual((result["status"], result["total_evidence_supported_avoidable"]), (status, saving))
 
     def test_price_with_full_precision_and_discount_bound(self):
         for credits, expected in (("", "12.35"), ("-1.27", "11.08")):

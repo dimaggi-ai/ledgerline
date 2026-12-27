@@ -25,6 +25,7 @@ from dataclasses import dataclass, field
 from decimal import Decimal
 from typing import Any, Mapping, Sequence
 
+from ledgerline.billing.invoice import is_named
 from ledgerline.billing.money import ZERO, ratio, usd
 from ledgerline.billing.movability import NET_MISMATCH_NEED, SEPARATE_CREDIT_NEED
 from ledgerline.commitments import HOURS_PER_WEEK, ReadinessCalendar, readiness_slips
@@ -98,7 +99,8 @@ def qualify_offer(offer: CapacityOffer, req: WorkloadRequirement) -> dict[str, A
 
     shape_fail: list[str] = []
     shape_unknown: list[str] = []
-    if not all(_has_text(v) for v in (offer.offer_id, offer.sku, req.sku, offer.hardware_profile, req.hardware_profile)):
+    if not (is_named(offer.sku) and is_named(req.sku)
+            and all(_has_text(v) for v in (offer.offer_id, offer.hardware_profile, req.hardware_profile))):
         shape_unknown.append("offer ID, SKU and hardware profiles must be stated")
     elif offer.sku != req.sku or offer.hardware_profile != req.hardware_profile:
         shape_fail.append(f"offer is {offer.sku}/{offer.hardware_profile}; demand needs {req.sku}/{req.hardware_profile}. "
@@ -120,7 +122,7 @@ def qualify_offer(offer: CapacityOffer, req: WorkloadRequirement) -> dict[str, A
     else:
         checks.append(_check("shape_fit", "pass", ["SKU, hardware profile and interconnect match; fabric qualified"]))
 
-    if not (_has_text(offer.region) and _valid_tags(req.allowed_regions) and req.allowed_regions
+    if not (is_named(offer.region) and _valid_tags(req.allowed_regions) and req.allowed_regions
             and _valid_tags(req.required_policy_tags) and _valid_tags(offer.data_policy_tags)):
         checks.append(_check("region_compliance", "unknown", ["region or policy identifiers missing or invalid"]))
     else:
@@ -368,7 +370,7 @@ def plan_decision(
     # A movement report on its own must say which commitments were left out of it.
     unlisted = _unlisted(movability, required=commitment_report is None) + _unlisted(commitment_report, required=True)
     unknown = _unverified_reuse(movability, assessments, commitments)
-    if assessments and commitment_report is not None:
+    if movability is not None and commitment_report is not None:
         source = movability.get("source_sha256")
         if not source or source != commitment_report.get("source_sha256"):
             raise ValueError("the movement report was not made from this commitment report, so the invoice or its "

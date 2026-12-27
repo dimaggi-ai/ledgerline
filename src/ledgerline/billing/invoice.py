@@ -108,8 +108,14 @@ SERVICE_UNITS: dict[str, frozenset[str]] = {
     "adjustment": frozenset({"usd"}),
 }
 
-# What an export writes when it does not say where the usage ran.
-_NO_REGION = frozenset({"", "global", "unknown", "unassigned", "unspecified", "none", "null", "n/a"})
+# What an export writes when it does not name one SKU or region. Only letters and digits are compared, so "-" reads
+# as blank and "N/A" as "na".
+_NO_NAME = frozenset({"", "all", "any", "blank", "empty", "global", "missing", "mixed", "multi", "multiple", "na", "nan",
+                      "nil", "none", "notapplicable", "notavailable", "notprovided", "notset", "notspecified", "null",
+                      "other", "others", "tbd", "unassigned", "undefined", "unknown", "unspecified", "various"})
+
+# Largest gap between a net cost and its parts that counts as floating-point noise in the export.
+_NET_NOISE = Decimal("0.000001")
 
 DEFAULT_GRAIN = ("invoice_id", "period_start", "period_end", "region", "sku", "pricing_model", "term")
 
@@ -144,6 +150,15 @@ class AnnualizationBlocked(InvoiceError):
 
 def _norm_header(name: str) -> str:
     return re.sub(r"[^a-z0-9/]+", "_", name.strip().lower()).strip("_")
+
+
+def is_named(value: Any) -> bool:
+    """False if the text names no single SKU or region: it is blank, or a placeholder such as "-", "N/A" or "global"."""
+    text = "".join(ch for ch in value.casefold() if ch.isalnum()) if isinstance(value, str) else ""
+    # "Unknown region" and "SKU_UNSPECIFIED" say no more than "unknown". "No" alone can be Norway.
+    for word in ("noregion", "nosku", "regions", "region", "sku"):
+        text = text.replace(word, "")
+    return text not in _NO_NAME
 
 
 def _norm_token(value: str) -> str:
@@ -334,6 +349,9 @@ def normalize_rows(
     if not isinstance(invoice_id, str) or not invoice_id.strip():
         raise InvoiceError("A batch needs an invoice ID.")
     invoice_id = invoice_id.strip()
+    if not isinstance(provider, str) or not provider.strip():
+        raise InvoiceError("A batch needs a provider, because two providers can use the same invoice ID.")
+    provider = provider.strip()
     if billing_period_end < billing_period_start:
         raise InvoiceError("billing_period_end precedes billing_period_start.")
     if not rows:
@@ -405,6 +423,9 @@ def normalize_rows(
             raise UnitMismatchError(f"row {idx}: unit {unit} is not valid for service {service}.")
         if unit is None and (purchased is not None or used is not None):
             raise UnitMismatchError(f"row {idx}: quantity without a unit.")
+        if (line_type == "charge" and spec is not None and service != spec.service
+                and "accelerator" in (service, spec.service)):
+            raise InvoiceError(f"row {idx}: SKU {sku} is {spec.service} in the catalog, but the row says {service}.")
         region = (canon.get("region") or "").strip() or "global"
         gross = opt_dec(canon.get("gross_cost"), field=f"row {idx} gross_cost", currency=currency)
         billed = purchased if pricing == "committed" else used
@@ -418,26 +439,37 @@ def normalize_rows(
         if line_type == "charge" and gross < ZERO:
             raise InvoiceError(f"row {idx}: negative gross charge. Record reversals as adjustments.")
         if service == "accelerator":
-            # The label separates commitments from usage that could move onto them. Guessing it can hide either one.
-            if pricing == "none" and (purchased or used or gross):
-                raise InvoiceError(f"row {idx}: accelerator charge without a pricing model "
-                                   "(committed, on_demand or spot).")
+            # Only a row that states no hours and no cost can be ignored. A missing quantity is unknown, except
+            # that a row labelled as usage without a purchased quantity has bought nothing in advance.
+            nothing_bought = purchased == ZERO or (purchased is None and pricing in ("on_demand", "spot"))
+            if not (nothing_bought and used == ZERO and gross == ZERO):
+                # The label separates commitments from usage that could move onto them. Guessing it can hide either one.
+                if pricing == "none":
+                    raise InvoiceError(f"row {idx}: accelerator charge without a pricing model "
+                                       "(committed, on_demand or spot).")
+                # Commitments serve their own SKU and region only, so an unnamed one would hide a possible match.
+                if not is_named(sku):
+                    raise InvoiceError(f"row {idx}: accelerator charge without a named SKU.")
+                if not is_named(canon.get("region")):
+                    raise InvoiceError(f"row {idx}: accelerator charge without a named region.")
             if pricing != "committed" and (purchased or ZERO) > (used or ZERO):
                 raise InvoiceError(f"row {idx}: purchased quantity above use on a row whose pricing model is "
                                    f"{pricing}, not committed.")
-            # Commitments serve their own region only, so an unnamed region would hide a possible match.
-            if region.casefold() in _NO_REGION and (purchased or used or gross):
-                raise InvoiceError(f"row {idx}: accelerator charge without a named region.")
         credit = opt_dec(canon.get("credit"), field=f"row {idx} credit", currency=currency) or ZERO
         if credit > 0:
             credit = -credit
             row_flags.append("credit_sign_normalized")
         net = opt_dec(canon.get("net_cost"), field=f"row {idx} net_cost", currency=currency)
+        exact_net = gross + credit
         if net is None:
-            net = gross + credit
-        elif usd(net) != usd(gross + credit):
+            net = exact_net
+        elif net != exact_net and abs(net - exact_net) <= _NET_NOISE:
+            net = exact_net  # Dropped on each row, so it cannot add up over many rows.
+            row_flags.append("net_noise_removed")
+        elif net not in (exact_net, usd(exact_net)):
+            # Invoices bill in cents, so a rounded net cost is right. Any other fraction of a cent can add up.
             row_flags.append("line_net_mismatch")
-        if line_type == "charge" and net < ZERO and net != gross + credit:
+        if line_type == "charge" and net < ZERO and net != exact_net:
             raise InvoiceError(f"row {idx}: negative net charge without a matching inline credit.")
         p_start = _parse_date(canon["period_start"], "period_start") if canon.get("period_start") else billing_period_start
         p_end = _parse_date(canon["period_end"], "period_end") if canon.get("period_end") else billing_period_end

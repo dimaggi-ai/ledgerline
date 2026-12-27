@@ -127,14 +127,14 @@ def _separate_credit_rows(batch: InvoiceBatch) -> list[int]:
 
 
 def _source_sha256(batch: InvoiceBatch, report: Mapping[str, Any]) -> str:
-    """Fingerprint of the invoice rows and of the metrics made from them with the given catalog and reserves."""
+    """Fingerprint of the provider, the invoice rows and the metrics made with the given catalog and reserves."""
     def plain(value: Any) -> str:
         # By value: 4 and 4.00 describe the same invoice.
         return str(value.normalize()) if isinstance(value, Decimal) else value.isoformat()
 
     rows = [[batch.status[ln.row_index].include, *(getattr(ln, name) for name in CANONICAL_FIELDS)]
             for ln in batch.lines]
-    material = json.dumps([rows, report], sort_keys=True, separators=(",", ":"), default=plain)
+    material = json.dumps([batch.provider, rows, report], sort_keys=True, separators=(",", ":"), default=plain)
     return hashlib.sha256(material.encode()).hexdigest()
 
 
