@@ -39,6 +39,7 @@ To refresh the examples after verifying a change, run `PYTHONPATH=src python3 -m
 ## Interpreting missing evidence
 
 - Import one invoice at a time. Keep source identifiers and the declared unit on each row. Binary and decimal units differ. Resolve ambiguous duplicate and credit flags before relying on the totals.
+- Label each accelerator charge `committed`, `on_demand` or `spot`. The import is refused if a charge with hours or cost has no label, or if a row that is not labelled `committed` states a purchased quantity above its use. Either one could hide an idle commitment or usage that could move onto it.
 - A missing usage quantity can leave recorded GPU-hours, paid idle or overlap unknown. Check `totals_complete` and `totals_note` before using an aggregate. An incomplete aggregate covers only known rows. A zero denominator produces a null ratio.
 - A commitment whose SKU is not in the catalog stays in the cash totals and is listed under `unlisted_commitments`. It marks the commitment totals and its region incomplete. If the same SKU and region also has on-demand usage, the avoidable total is unknown. A purchase of that SKU in that region is deferred until the SKU is in the catalog and the commitment is assessed again.
 - A credit or discount on its own invoice row does not say which usage it reduces. While the bill has one (`separate_credit_rows`), any saving above zero is unknown. If the provider says which usage it applies to, put the credit on that usage row.

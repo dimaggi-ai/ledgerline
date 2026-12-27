@@ -115,6 +115,31 @@ class InputShape(unittest.TestCase):
         batch = _batch([_row(1), _adjustment(2, "-50")], printed="-10")
         self.assertTrue(reconcile_cash(batch)["reconciled"])
 
+    def test_accelerator_charges_must_say_how_they_are_priced(self):
+        idle, usage = _block(1, "0", purchased="1000"), _row(2, used="500")
+        unlisted = {"sku": "gpu-x900-unlisted", "service": "accelerator"}
+        for name, row in (
+            ("commitment without a label", dict(idle, pricing="")),
+            ("commitment labelled none", dict(idle, pricing="none")),
+            ("commitment labelled on demand", dict(idle, pricing="on_demand")),
+            ("commitment labelled spot, use missing", dict(idle, pricing="spot", usage_quantity="")),
+            ("unlisted commitment without a label", dict(idle, pricing="", **unlisted)),
+            ("unlisted commitment labelled on demand", dict(idle, pricing="on_demand", **unlisted)),
+            ("usage without a label", dict(usage, pricing="")),
+            ("cost without a label or a quantity", dict(usage, pricing="", usage_quantity="", unit="", rate="")),
+        ):
+            with self.subTest(refused=name), self.assertRaisesRegex(InvoiceError, "pricing model"):
+                _batch([row])
+        for name, row in (
+            ("idle commitment", idle),
+            ("purchased and all used", dict(usage, committed_qty="500")),
+            ("used beyond the purchase", dict(usage, committed_qty="400")),
+            ("no hours and no cost", _row(3, pricing="", used="0")),
+            ("another service", _row(4, sku="storage-tier2-object", pricing="", unit="gb-month")),
+        ):
+            with self.subTest(accepted=name):
+                self.assertEqual(len(_batch([row]).lines), 1)
+
     def test_numbers_reject_sign_and_grouping_ambiguity(self):
         for value in ("(-12.50)", "(+12.50)", "1,25", "1 2", "1,00,000", "12$3", "$€1", "-$-3", "1_234"):
             with self.subTest(value=value), self.assertRaises(MoneyParseError):

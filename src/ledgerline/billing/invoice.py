@@ -413,6 +413,14 @@ def normalize_rows(
             row_flags.append("rate_times_quantity_mismatch")
         if line_type == "charge" and gross < ZERO:
             raise InvoiceError(f"row {idx}: negative gross charge. Record reversals as adjustments.")
+        if service == "accelerator":
+            # The label separates commitments from usage that could move onto them. Guessing it can hide either one.
+            if pricing == "none" and (purchased or used or gross):
+                raise InvoiceError(f"row {idx}: accelerator charge without a pricing model "
+                                   "(committed, on_demand or spot).")
+            if pricing != "committed" and (purchased or ZERO) > (used or ZERO):
+                raise InvoiceError(f"row {idx}: purchased quantity above use on a row whose pricing model is "
+                                   f"{pricing}, not committed.")
         credit = opt_dec(canon.get("credit"), field=f"row {idx} credit", currency=currency) or ZERO
         if credit > 0:
             credit = -credit
