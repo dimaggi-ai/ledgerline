@@ -76,7 +76,7 @@
       </div>`;
     }).join('');
     mount.innerHTML = `
-      <p class="card-desc">SIMULATED · Python engine · USD · Balanced · 104 weeks · Seed 42 · Parameters ${data.parameter_date} · Model
+      <p class="card-desc">Python engine · USD · Balanced · 104 weeks · Seed 42 · Parameters ${data.parameter_date} · Model
         <code title="${data.model_sha256}">${data.model_sha256.slice(0, 12)}</code></p>
       <p class="card-desc"><strong>Engine scenario</strong> · ${row.shocks.map(id => id.replaceAll('_', ' ')).join(' · ') || 'Baseline'}</p>
       <p class="card-desc">Only the six shock switches select this fixed study. The commitment slider and other browser inputs do not change it.</p>

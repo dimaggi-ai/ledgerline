@@ -37,7 +37,7 @@ for (let mask = 0; mask < 64; mask++) {
   const key = ids.filter(id => switches[id]).sort().join(',') || 'baseline';
   const row = data.cases[key];
   const html = render(switches, data);
-  assert.match(html, /SIMULATED/);
+  assert.match(html, /<p class="card-desc">Python engine · USD · Balanced · 104 weeks · Seed 42 · Parameters /);
   const amounts = [...html.matchAll(/data-cause="(\w+)" data-cents="(-?\d+)"[^]*?<span>([^<]+)<\/span>/g)];
   assert.equal(amounts.length, 7);
   let sum = 0;
