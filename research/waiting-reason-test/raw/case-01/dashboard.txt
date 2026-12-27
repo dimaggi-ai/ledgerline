@@ -1,0 +1,172 @@
+===== dashboard page /workload/c01/job-train-b-a4e04
+DASHBOARD
+WORKLOADS
+LOCAL QUEUES
+CLUSTER QUEUES
+COHORTS
+RESOURCE FLAVORS
+Workload Detail: c01/job-train-b-a4e04
+
+Queue Name:main → cq-c01
+
+Priority: N/A
+
+Priority Class Name: N/A
+
+Owner Reference:
+
+API Version: batch/v1
+
+Kind: Job
+
+Name: train-b
+
+UID: 91a6779f-b8ad-46a5-a912-d0e527fc24bd
+
+Pod Sets Count: 1
+
+Pod Count: 1
+
+Events
+Timestamp	Type	Reason	Message
+2026-12-22@07:49:01 UTC	Warning	WaitingForQuota	couldn't assign flavors to pod set main: insufficient unused quota for nvidia.com/gpu in flavor gpu-c01, 8 more needed
+
+===== dashboard page /local-queue/c01/main
+DASHBOARD
+WORKLOADS
+LOCAL QUEUES
+CLUSTER QUEUES
+COHORTS
+RESOURCE FLAVORS
+Local Queue Detail: main
+
+Name: main
+
+Namespace: c01
+
+UID: 8f2bccde-b27e-4838-8a0a-8e83533e6642
+
+Creation Timestamp: 22/12/2026, 10:48:01
+
+Cluster Queue:cq-c01
+
+Admitted Workloads: 1
+
+Pending Workloads: 1
+
+Reserving Workloads: 1
+
+Conditions
+Type	Status	Reason	Last Transition Time
+Active	True	Ready	22/12/2026, 10:48:26
+Flavor Usage
+Flavor Name	Resource	Total
+gpu-c01	cpu	16
+memory	64Gi
+nvidia.com/gpu	8
+Flavors Reservation
+Flavor Name	Resource	Total
+gpu-c01	cpu	16
+memory	64Gi
+nvidia.com/gpu	8
+Admitted Workloads
+Name	Status
+job-train-b-a4e04	Pending
+job-train-a-abe1f	Admitted
+
+===== dashboard page /cluster-queue/cq-c01
+DASHBOARD
+WORKLOADS
+LOCAL QUEUES
+CLUSTER QUEUES
+COHORTS
+RESOURCE FLAVORS
+Cluster Queue Detail: cq-c01
+
+Name: cq-c01
+
+UID: 0c80cbe4-dab6-4e7e-9fed-38b5b51cdeb9
+
+Creation Timestamp: 22/12/2026, 10:48:26
+
+Cohort: -
+
+Admitted Workloads: 1
+
+Reserving Workloads: 1
+
+Pending Workloads: 1
+
+Flavor Fungibility
+
+When Can Borrow: MayStopSearch
+
+When Can Preempt: TryNextFlavor
+
+Preemption Settings
+
+Reclaim Within Cohort: Never
+
+Borrow Within Cohort: Never
+
+Within ClusterQueue: Never
+
+Resource Quotas & Usage
+Show Reservation
+Flavor	Resource	Nominal Quota	Usage	Borrowed	Borrowing Limit	Lending Limit	Utilization
+gpu-c01	nvidia.com/gpu	8	8	0			
+100%
+
+cpu	2000	16	0			
+1%
+
+memory	20000Gi	64Gi	0			
+0%
+Local Queues Using This Cluster Queue
+Queue Name	Flavor	Resource	Reservation	Usage
+c01/main	gpu-c01	cpu	16	16
+memory	64Gi	64Gi
+nvidia.com/gpu	8	8
+
+===== dashboard page /resource-flavor/gpu-c01
+DASHBOARD
+WORKLOADS
+LOCAL QUEUES
+CLUSTER QUEUES
+COHORTS
+RESOURCE FLAVORS
+Resource Flavor Detail: gpu-c01
+Flavor Details
+
+Node Labels
+
+nvidia.com/gpu.product: NVIDIA-H100-80GB-HBM3
+pool: c01
+
+Node Taints
+
+None
+
+Tolerations
+
+None
+
+Queues Using This Flavor 
+1
+Cluster Queue Name	Resource	Nominal Quota
+cq-c01	nvidia.com/gpu	8
+cpu	2k
+memory	20000Gi
+Nodes Matching This Flavor 
+2
+Show Labels
+Node Name	Taints
+gpu-c01-n1	
+
+—
+
+
+gpu-c01-n2	
+
+—
+

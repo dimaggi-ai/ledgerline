@@ -1,0 +1,1246 @@
+{
+ "apiVersion": "v1",
+ "kind": "List",
+ "items": [
+  {
+   "apiVersion": "kueue.x-k8s.io/v1beta2",
+   "kind": "Topology",
+   "metadata": {
+    "name": "fabric-host"
+   },
+   "spec": {
+    "levels": [
+     {
+      "nodeLabel": "example.com/fabric"
+     },
+     {
+      "nodeLabel": "kubernetes.io/hostname"
+     }
+    ]
+   }
+  },
+  {
+   "apiVersion": "v1",
+   "kind": "Namespace",
+   "metadata": {
+    "name": "c01"
+   }
+  },
+  {
+   "apiVersion": "kueue.x-k8s.io/v1beta2",
+   "kind": "ResourceFlavor",
+   "metadata": {
+    "name": "gpu-c01"
+   },
+   "spec": {
+    "nodeLabels": {
+     "pool": "c01",
+     "nvidia.com/gpu.product": "NVIDIA-H100-80GB-HBM3"
+    },
+    "topologyName": "fabric-host"
+   }
+  },
+  {
+   "apiVersion": "kueue.x-k8s.io/v1beta2",
+   "kind": "ClusterQueue",
+   "metadata": {
+    "name": "cq-c01"
+   },
+   "spec": {
+    "namespaceSelector": {
+     "matchLabels": {
+      "kubernetes.io/metadata.name": "c01"
+     }
+    },
+    "resourceGroups": [
+     {
+      "coveredResources": [
+       "nvidia.com/gpu",
+       "cpu",
+       "memory"
+      ],
+      "flavors": [
+       {
+        "name": "gpu-c01",
+        "resources": [
+         {
+          "name": "nvidia.com/gpu",
+          "nominalQuota": 8
+         },
+         {
+          "name": "cpu",
+          "nominalQuota": 2000
+         },
+         {
+          "name": "memory",
+          "nominalQuota": "20000Gi"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "apiVersion": "kueue.x-k8s.io/v1beta2",
+   "kind": "LocalQueue",
+   "metadata": {
+    "name": "main",
+    "namespace": "c01"
+   },
+   "spec": {
+    "clusterQueue": "cq-c01"
+   }
+  },
+  {
+   "apiVersion": "v1",
+   "kind": "Namespace",
+   "metadata": {
+    "name": "c02"
+   }
+  },
+  {
+   "apiVersion": "kueue.x-k8s.io/v1beta2",
+   "kind": "ResourceFlavor",
+   "metadata": {
+    "name": "gpu-c02"
+   },
+   "spec": {
+    "nodeLabels": {
+     "pool": "c02",
+     "nvidia.com/gpu.product": "NVIDIA-H100-80GB-HBM3"
+    },
+    "topologyName": "fabric-host"
+   }
+  },
+  {
+   "apiVersion": "kueue.x-k8s.io/v1beta2",
+   "kind": "ClusterQueue",
+   "metadata": {
+    "name": "cq-c02"
+   },
+   "spec": {
+    "namespaceSelector": {
+     "matchLabels": {
+      "kubernetes.io/metadata.name": "c02"
+     }
+    },
+    "resourceGroups": [
+     {
+      "coveredResources": [
+       "nvidia.com/gpu",
+       "cpu",
+       "memory"
+      ],
+      "flavors": [
+       {
+        "name": "gpu-c02",
+        "resources": [
+         {
+          "name": "nvidia.com/gpu",
+          "nominalQuota": 16
+         },
+         {
+          "name": "cpu",
+          "nominalQuota": 2000
+         },
+         {
+          "name": "memory",
+          "nominalQuota": "20000Gi"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "apiVersion": "kueue.x-k8s.io/v1beta2",
+   "kind": "LocalQueue",
+   "metadata": {
+    "name": "main",
+    "namespace": "c02"
+   },
+   "spec": {
+    "clusterQueue": "cq-c02"
+   }
+  },
+  {
+   "apiVersion": "v1",
+   "kind": "Namespace",
+   "metadata": {
+    "name": "c03"
+   }
+  },
+  {
+   "apiVersion": "kueue.x-k8s.io/v1beta2",
+   "kind": "ResourceFlavor",
+   "metadata": {
+    "name": "gpu-c03"
+   },
+   "spec": {
+    "nodeLabels": {
+     "pool": "c03",
+     "nvidia.com/gpu.product": "NVIDIA-H100-80GB-HBM3"
+    },
+    "topologyName": "fabric-host"
+   }
+  },
+  {
+   "apiVersion": "kueue.x-k8s.io/v1beta2",
+   "kind": "ClusterQueue",
+   "metadata": {
+    "name": "cq-c03"
+   },
+   "spec": {
+    "namespaceSelector": {
+     "matchLabels": {
+      "kubernetes.io/metadata.name": "c03"
+     }
+    },
+    "resourceGroups": [
+     {
+      "coveredResources": [
+       "nvidia.com/gpu",
+       "cpu",
+       "memory"
+      ],
+      "flavors": [
+       {
+        "name": "gpu-c03",
+        "resources": [
+         {
+          "name": "nvidia.com/gpu",
+          "nominalQuota": 32
+         },
+         {
+          "name": "cpu",
+          "nominalQuota": 2000
+         },
+         {
+          "name": "memory",
+          "nominalQuota": "20000Gi"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "apiVersion": "kueue.x-k8s.io/v1beta2",
+   "kind": "LocalQueue",
+   "metadata": {
+    "name": "main",
+    "namespace": "c03"
+   },
+   "spec": {
+    "clusterQueue": "cq-c03"
+   }
+  },
+  {
+   "apiVersion": "v1",
+   "kind": "Namespace",
+   "metadata": {
+    "name": "c04"
+   }
+  },
+  {
+   "apiVersion": "kueue.x-k8s.io/v1beta2",
+   "kind": "ResourceFlavor",
+   "metadata": {
+    "name": "gpu-c04"
+   },
+   "spec": {
+    "nodeLabels": {
+     "pool": "c04",
+     "nvidia.com/gpu.product": "NVIDIA-H100-80GB-HBM3"
+    },
+    "topologyName": "fabric-host"
+   }
+  },
+  {
+   "apiVersion": "kueue.x-k8s.io/v1beta2",
+   "kind": "ClusterQueue",
+   "metadata": {
+    "name": "cq-c04"
+   },
+   "spec": {
+    "namespaceSelector": {
+     "matchLabels": {
+      "kubernetes.io/metadata.name": "c04"
+     }
+    },
+    "resourceGroups": [
+     {
+      "coveredResources": [
+       "nvidia.com/gpu",
+       "cpu",
+       "memory"
+      ],
+      "flavors": [
+       {
+        "name": "gpu-c04",
+        "resources": [
+         {
+          "name": "nvidia.com/gpu",
+          "nominalQuota": 16
+         },
+         {
+          "name": "cpu",
+          "nominalQuota": 2000
+         },
+         {
+          "name": "memory",
+          "nominalQuota": "20000Gi"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "apiVersion": "kueue.x-k8s.io/v1beta2",
+   "kind": "LocalQueue",
+   "metadata": {
+    "name": "main",
+    "namespace": "c04"
+   },
+   "spec": {
+    "clusterQueue": "cq-c04"
+   }
+  },
+  {
+   "apiVersion": "v1",
+   "kind": "Namespace",
+   "metadata": {
+    "name": "c05"
+   }
+  },
+  {
+   "apiVersion": "kueue.x-k8s.io/v1beta2",
+   "kind": "ResourceFlavor",
+   "metadata": {
+    "name": "gpu-c05"
+   },
+   "spec": {
+    "nodeLabels": {
+     "pool": "c05",
+     "nvidia.com/gpu.product": "NVIDIA-H100-80GB-HBM3"
+    },
+    "topologyName": "fabric-host"
+   }
+  },
+  {
+   "apiVersion": "kueue.x-k8s.io/v1beta2",
+   "kind": "ClusterQueue",
+   "metadata": {
+    "name": "cq-c05"
+   },
+   "spec": {
+    "namespaceSelector": {
+     "matchLabels": {
+      "kubernetes.io/metadata.name": "c05"
+     }
+    },
+    "resourceGroups": [
+     {
+      "coveredResources": [
+       "nvidia.com/gpu",
+       "cpu",
+       "memory"
+      ],
+      "flavors": [
+       {
+        "name": "gpu-c05",
+        "resources": [
+         {
+          "name": "nvidia.com/gpu",
+          "nominalQuota": 8,
+          "borrowingLimit": 8
+         },
+         {
+          "name": "cpu",
+          "nominalQuota": 2000
+         },
+         {
+          "name": "memory",
+          "nominalQuota": "20000Gi"
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "cohortName": "cohort-c05"
+   }
+  },
+  {
+   "apiVersion": "kueue.x-k8s.io/v1beta2",
+   "kind": "LocalQueue",
+   "metadata": {
+    "name": "main",
+    "namespace": "c05"
+   },
+   "spec": {
+    "clusterQueue": "cq-c05"
+   }
+  },
+  {
+   "apiVersion": "kueue.x-k8s.io/v1beta2",
+   "kind": "ClusterQueue",
+   "metadata": {
+    "name": "cq-c05-b"
+   },
+   "spec": {
+    "namespaceSelector": {
+     "matchLabels": {
+      "kubernetes.io/metadata.name": "c05"
+     }
+    },
+    "resourceGroups": [
+     {
+      "coveredResources": [
+       "nvidia.com/gpu",
+       "cpu",
+       "memory"
+      ],
+      "flavors": [
+       {
+        "name": "gpu-c05",
+        "resources": [
+         {
+          "name": "nvidia.com/gpu",
+          "nominalQuota": 32
+         },
+         {
+          "name": "cpu",
+          "nominalQuota": 2000
+         },
+         {
+          "name": "memory",
+          "nominalQuota": "20000Gi"
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "cohortName": "cohort-c05"
+   }
+  },
+  {
+   "apiVersion": "v1",
+   "kind": "Namespace",
+   "metadata": {
+    "name": "c06"
+   }
+  },
+  {
+   "apiVersion": "kueue.x-k8s.io/v1beta2",
+   "kind": "ResourceFlavor",
+   "metadata": {
+    "name": "gpu-c06"
+   },
+   "spec": {
+    "nodeLabels": {
+     "pool": "c06",
+     "nvidia.com/gpu.product": "NVIDIA-H100-80GB-HBM3"
+    },
+    "topologyName": "fabric-host"
+   }
+  },
+  {
+   "apiVersion": "kueue.x-k8s.io/v1beta2",
+   "kind": "ClusterQueue",
+   "metadata": {
+    "name": "cq-c06"
+   },
+   "spec": {
+    "namespaceSelector": {
+     "matchLabels": {
+      "kubernetes.io/metadata.name": "c06"
+     }
+    },
+    "resourceGroups": [
+     {
+      "coveredResources": [
+       "nvidia.com/gpu",
+       "cpu",
+       "memory"
+      ],
+      "flavors": [
+       {
+        "name": "gpu-c06",
+        "resources": [
+         {
+          "name": "nvidia.com/gpu",
+          "nominalQuota": 8
+         },
+         {
+          "name": "cpu",
+          "nominalQuota": 2000
+         },
+         {
+          "name": "memory",
+          "nominalQuota": "20000Gi"
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "stopPolicy": "Hold"
+   }
+  },
+  {
+   "apiVersion": "kueue.x-k8s.io/v1beta2",
+   "kind": "LocalQueue",
+   "metadata": {
+    "name": "main",
+    "namespace": "c06"
+   },
+   "spec": {
+    "clusterQueue": "cq-c06"
+   }
+  },
+  {
+   "apiVersion": "v1",
+   "kind": "Namespace",
+   "metadata": {
+    "name": "c07"
+   }
+  },
+  {
+   "apiVersion": "kueue.x-k8s.io/v1beta2",
+   "kind": "ResourceFlavor",
+   "metadata": {
+    "name": "gpu-c07"
+   },
+   "spec": {
+    "nodeLabels": {
+     "pool": "c07",
+     "nvidia.com/gpu.product": "NVIDIA-H100-80GB-HBM3"
+    },
+    "topologyName": "fabric-host"
+   }
+  },
+  {
+   "apiVersion": "kueue.x-k8s.io/v1beta2",
+   "kind": "ClusterQueue",
+   "metadata": {
+    "name": "cq-c07"
+   },
+   "spec": {
+    "namespaceSelector": {
+     "matchLabels": {
+      "kubernetes.io/metadata.name": "c07"
+     }
+    },
+    "resourceGroups": [
+     {
+      "coveredResources": [
+       "nvidia.com/gpu",
+       "cpu",
+       "memory"
+      ],
+      "flavors": [
+       {
+        "name": "gpu-c07",
+        "resources": [
+         {
+          "name": "nvidia.com/gpu",
+          "nominalQuota": 16
+         },
+         {
+          "name": "cpu",
+          "nominalQuota": 2000
+         },
+         {
+          "name": "memory",
+          "nominalQuota": "20000Gi"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "apiVersion": "kueue.x-k8s.io/v1beta2",
+   "kind": "LocalQueue",
+   "metadata": {
+    "name": "main",
+    "namespace": "c07"
+   },
+   "spec": {
+    "clusterQueue": "cq-c07"
+   }
+  },
+  {
+   "apiVersion": "v1",
+   "kind": "Namespace",
+   "metadata": {
+    "name": "c08"
+   }
+  },
+  {
+   "apiVersion": "kueue.x-k8s.io/v1beta2",
+   "kind": "ResourceFlavor",
+   "metadata": {
+    "name": "gpu-c08"
+   },
+   "spec": {
+    "nodeLabels": {
+     "pool": "c08",
+     "nvidia.com/gpu.product": "NVIDIA-H100-80GB-HBM3"
+    },
+    "topologyName": "fabric-host"
+   }
+  },
+  {
+   "apiVersion": "kueue.x-k8s.io/v1beta2",
+   "kind": "ClusterQueue",
+   "metadata": {
+    "name": "cq-c08"
+   },
+   "spec": {
+    "namespaceSelector": {
+     "matchLabels": {
+      "kubernetes.io/metadata.name": "c08"
+     }
+    },
+    "resourceGroups": [
+     {
+      "coveredResources": [
+       "nvidia.com/gpu",
+       "cpu",
+       "memory"
+      ],
+      "flavors": [
+       {
+        "name": "gpu-c08",
+        "resources": [
+         {
+          "name": "nvidia.com/gpu",
+          "nominalQuota": 24
+         },
+         {
+          "name": "cpu",
+          "nominalQuota": 2000
+         },
+         {
+          "name": "memory",
+          "nominalQuota": "20000Gi"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "apiVersion": "kueue.x-k8s.io/v1beta2",
+   "kind": "LocalQueue",
+   "metadata": {
+    "name": "main",
+    "namespace": "c08"
+   },
+   "spec": {
+    "clusterQueue": "cq-c08"
+   }
+  },
+  {
+   "apiVersion": "v1",
+   "kind": "Namespace",
+   "metadata": {
+    "name": "c09"
+   }
+  },
+  {
+   "apiVersion": "kueue.x-k8s.io/v1beta2",
+   "kind": "ResourceFlavor",
+   "metadata": {
+    "name": "gpu-c09"
+   },
+   "spec": {
+    "nodeLabels": {
+     "pool": "c09",
+     "nvidia.com/gpu.product": "NVIDIA-H100-80GB-HBM3"
+    },
+    "topologyName": "fabric-host"
+   }
+  },
+  {
+   "apiVersion": "kueue.x-k8s.io/v1beta2",
+   "kind": "ClusterQueue",
+   "metadata": {
+    "name": "cq-c09"
+   },
+   "spec": {
+    "namespaceSelector": {
+     "matchLabels": {
+      "kubernetes.io/metadata.name": "c09"
+     }
+    },
+    "resourceGroups": [
+     {
+      "coveredResources": [
+       "nvidia.com/gpu",
+       "cpu",
+       "memory"
+      ],
+      "flavors": [
+       {
+        "name": "gpu-c09",
+        "resources": [
+         {
+          "name": "nvidia.com/gpu",
+          "nominalQuota": 16
+         },
+         {
+          "name": "cpu",
+          "nominalQuota": 2000
+         },
+         {
+          "name": "memory",
+          "nominalQuota": "20000Gi"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "apiVersion": "kueue.x-k8s.io/v1beta2",
+   "kind": "LocalQueue",
+   "metadata": {
+    "name": "main",
+    "namespace": "c09"
+   },
+   "spec": {
+    "clusterQueue": "cq-c09"
+   }
+  },
+  {
+   "apiVersion": "v1",
+   "kind": "Namespace",
+   "metadata": {
+    "name": "c10"
+   }
+  },
+  {
+   "apiVersion": "kueue.x-k8s.io/v1beta2",
+   "kind": "ResourceFlavor",
+   "metadata": {
+    "name": "gpu-c10"
+   },
+   "spec": {
+    "nodeLabels": {
+     "pool": "c10",
+     "nvidia.com/gpu.product": "NVIDIA-H100-80GB-HBM3"
+    }
+   }
+  },
+  {
+   "apiVersion": "kueue.x-k8s.io/v1beta2",
+   "kind": "ClusterQueue",
+   "metadata": {
+    "name": "cq-c10"
+   },
+   "spec": {
+    "namespaceSelector": {
+     "matchLabels": {
+      "kubernetes.io/metadata.name": "c10"
+     }
+    },
+    "resourceGroups": [
+     {
+      "coveredResources": [
+       "nvidia.com/gpu",
+       "cpu",
+       "memory"
+      ],
+      "flavors": [
+       {
+        "name": "gpu-c10",
+        "resources": [
+         {
+          "name": "nvidia.com/gpu",
+          "nominalQuota": 16
+         },
+         {
+          "name": "cpu",
+          "nominalQuota": 2000
+         },
+         {
+          "name": "memory",
+          "nominalQuota": "20000Gi"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "apiVersion": "kueue.x-k8s.io/v1beta2",
+   "kind": "LocalQueue",
+   "metadata": {
+    "name": "main",
+    "namespace": "c10"
+   },
+   "spec": {
+    "clusterQueue": "cq-c10"
+   }
+  },
+  {
+   "apiVersion": "v1",
+   "kind": "Namespace",
+   "metadata": {
+    "name": "c11"
+   }
+  },
+  {
+   "apiVersion": "kueue.x-k8s.io/v1beta2",
+   "kind": "ResourceFlavor",
+   "metadata": {
+    "name": "gpu-c11"
+   },
+   "spec": {
+    "nodeLabels": {
+     "pool": "c11",
+     "nvidia.com/gpu.product": "NVIDIA-H100-80GB-HBM3"
+    }
+   }
+  },
+  {
+   "apiVersion": "kueue.x-k8s.io/v1beta2",
+   "kind": "ClusterQueue",
+   "metadata": {
+    "name": "cq-c11"
+   },
+   "spec": {
+    "namespaceSelector": {
+     "matchLabels": {
+      "kubernetes.io/metadata.name": "c11"
+     }
+    },
+    "resourceGroups": [
+     {
+      "coveredResources": [
+       "nvidia.com/gpu",
+       "cpu",
+       "memory"
+      ],
+      "flavors": [
+       {
+        "name": "gpu-c11",
+        "resources": [
+         {
+          "name": "nvidia.com/gpu",
+          "nominalQuota": 16
+         },
+         {
+          "name": "cpu",
+          "nominalQuota": 2000
+         },
+         {
+          "name": "memory",
+          "nominalQuota": "20000Gi"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "apiVersion": "kueue.x-k8s.io/v1beta2",
+   "kind": "LocalQueue",
+   "metadata": {
+    "name": "main",
+    "namespace": "c11"
+   },
+   "spec": {
+    "clusterQueue": "cq-c11"
+   }
+  },
+  {
+   "apiVersion": "v1",
+   "kind": "Namespace",
+   "metadata": {
+    "name": "c12"
+   }
+  },
+  {
+   "apiVersion": "kueue.x-k8s.io/v1beta2",
+   "kind": "ResourceFlavor",
+   "metadata": {
+    "name": "gpu-c12"
+   },
+   "spec": {
+    "nodeLabels": {
+     "pool": "c12",
+     "nvidia.com/gpu.product": "NVIDIA-H100-80GB-HBM3"
+    }
+   }
+  },
+  {
+   "apiVersion": "kueue.x-k8s.io/v1beta2",
+   "kind": "ClusterQueue",
+   "metadata": {
+    "name": "cq-c12"
+   },
+   "spec": {
+    "namespaceSelector": {
+     "matchLabels": {
+      "kubernetes.io/metadata.name": "c12"
+     }
+    },
+    "resourceGroups": [
+     {
+      "coveredResources": [
+       "nvidia.com/gpu",
+       "cpu",
+       "memory"
+      ],
+      "flavors": [
+       {
+        "name": "gpu-c12",
+        "resources": [
+         {
+          "name": "nvidia.com/gpu",
+          "nominalQuota": 16
+         },
+         {
+          "name": "cpu",
+          "nominalQuota": 2000
+         },
+         {
+          "name": "memory",
+          "nominalQuota": "20000Gi"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "apiVersion": "kueue.x-k8s.io/v1beta2",
+   "kind": "LocalQueue",
+   "metadata": {
+    "name": "main",
+    "namespace": "c12"
+   },
+   "spec": {
+    "clusterQueue": "cq-c12"
+   }
+  },
+  {
+   "apiVersion": "v1",
+   "kind": "Namespace",
+   "metadata": {
+    "name": "c13"
+   }
+  },
+  {
+   "apiVersion": "kueue.x-k8s.io/v1beta2",
+   "kind": "ResourceFlavor",
+   "metadata": {
+    "name": "gpu-c13"
+   },
+   "spec": {
+    "nodeLabels": {
+     "pool": "c13",
+     "nvidia.com/gpu.product": "NVIDIA-H100-80GB-HBM3"
+    }
+   }
+  },
+  {
+   "apiVersion": "kueue.x-k8s.io/v1beta2",
+   "kind": "ClusterQueue",
+   "metadata": {
+    "name": "cq-c13"
+   },
+   "spec": {
+    "namespaceSelector": {
+     "matchLabels": {
+      "kubernetes.io/metadata.name": "c13"
+     }
+    },
+    "resourceGroups": [
+     {
+      "coveredResources": [
+       "nvidia.com/gpu",
+       "cpu",
+       "memory"
+      ],
+      "flavors": [
+       {
+        "name": "gpu-c13",
+        "resources": [
+         {
+          "name": "nvidia.com/gpu",
+          "nominalQuota": 16
+         },
+         {
+          "name": "cpu",
+          "nominalQuota": 2000
+         },
+         {
+          "name": "memory",
+          "nominalQuota": "20000Gi"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "apiVersion": "kueue.x-k8s.io/v1beta2",
+   "kind": "LocalQueue",
+   "metadata": {
+    "name": "main",
+    "namespace": "c13"
+   },
+   "spec": {
+    "clusterQueue": "cq-c13"
+   }
+  },
+  {
+   "apiVersion": "v1",
+   "kind": "Namespace",
+   "metadata": {
+    "name": "c14"
+   }
+  },
+  {
+   "apiVersion": "kueue.x-k8s.io/v1beta2",
+   "kind": "ResourceFlavor",
+   "metadata": {
+    "name": "gpu-c14"
+   },
+   "spec": {
+    "nodeLabels": {
+     "pool": "c14",
+     "nvidia.com/gpu.product": "NVIDIA-H100-80GB-HBM3"
+    }
+   }
+  },
+  {
+   "apiVersion": "kueue.x-k8s.io/v1beta2",
+   "kind": "ClusterQueue",
+   "metadata": {
+    "name": "cq-c14"
+   },
+   "spec": {
+    "namespaceSelector": {
+     "matchLabels": {
+      "kubernetes.io/metadata.name": "c14"
+     }
+    },
+    "resourceGroups": [
+     {
+      "coveredResources": [
+       "nvidia.com/gpu",
+       "cpu",
+       "memory"
+      ],
+      "flavors": [
+       {
+        "name": "gpu-c14",
+        "resources": [
+         {
+          "name": "nvidia.com/gpu",
+          "nominalQuota": 16
+         },
+         {
+          "name": "cpu",
+          "nominalQuota": 2000
+         },
+         {
+          "name": "memory",
+          "nominalQuota": "20000Gi"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "apiVersion": "kueue.x-k8s.io/v1beta2",
+   "kind": "LocalQueue",
+   "metadata": {
+    "name": "main",
+    "namespace": "c14"
+   },
+   "spec": {
+    "clusterQueue": "cq-c14"
+   }
+  },
+  {
+   "apiVersion": "v1",
+   "kind": "Namespace",
+   "metadata": {
+    "name": "c15"
+   }
+  },
+  {
+   "apiVersion": "kueue.x-k8s.io/v1beta2",
+   "kind": "ResourceFlavor",
+   "metadata": {
+    "name": "gpu-c15"
+   },
+   "spec": {
+    "nodeLabels": {
+     "pool": "c15",
+     "nvidia.com/gpu.product": "NVIDIA-H100-80GB-HBM3"
+    }
+   }
+  },
+  {
+   "apiVersion": "kueue.x-k8s.io/v1beta2",
+   "kind": "ClusterQueue",
+   "metadata": {
+    "name": "cq-c15"
+   },
+   "spec": {
+    "namespaceSelector": {
+     "matchLabels": {
+      "kubernetes.io/metadata.name": "c15"
+     }
+    },
+    "resourceGroups": [
+     {
+      "coveredResources": [
+       "nvidia.com/gpu",
+       "cpu",
+       "memory"
+      ],
+      "flavors": [
+       {
+        "name": "gpu-c15",
+        "resources": [
+         {
+          "name": "nvidia.com/gpu",
+          "nominalQuota": 32
+         },
+         {
+          "name": "cpu",
+          "nominalQuota": 2000
+         },
+         {
+          "name": "memory",
+          "nominalQuota": "20000Gi"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "apiVersion": "kueue.x-k8s.io/v1beta2",
+   "kind": "LocalQueue",
+   "metadata": {
+    "name": "main",
+    "namespace": "c15"
+   },
+   "spec": {
+    "clusterQueue": "cq-c15"
+   }
+  },
+  {
+   "apiVersion": "v1",
+   "kind": "Namespace",
+   "metadata": {
+    "name": "c16"
+   }
+  },
+  {
+   "apiVersion": "kueue.x-k8s.io/v1beta2",
+   "kind": "ResourceFlavor",
+   "metadata": {
+    "name": "gpu-c16"
+   },
+   "spec": {
+    "nodeLabels": {
+     "pool": "c16",
+     "nvidia.com/gpu.product": "NVIDIA-H100-80GB-HBM3"
+    }
+   }
+  },
+  {
+   "apiVersion": "kueue.x-k8s.io/v1beta2",
+   "kind": "ClusterQueue",
+   "metadata": {
+    "name": "cq-c16"
+   },
+   "spec": {
+    "namespaceSelector": {
+     "matchLabels": {
+      "kubernetes.io/metadata.name": "c16"
+     }
+    },
+    "resourceGroups": [
+     {
+      "coveredResources": [
+       "nvidia.com/gpu",
+       "cpu",
+       "memory"
+      ],
+      "flavors": [
+       {
+        "name": "gpu-c16",
+        "resources": [
+         {
+          "name": "nvidia.com/gpu",
+          "nominalQuota": 24
+         },
+         {
+          "name": "cpu",
+          "nominalQuota": 2000
+         },
+         {
+          "name": "memory",
+          "nominalQuota": "20000Gi"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "apiVersion": "kueue.x-k8s.io/v1beta2",
+   "kind": "LocalQueue",
+   "metadata": {
+    "name": "main",
+    "namespace": "c16"
+   },
+   "spec": {
+    "clusterQueue": "cq-c16"
+   }
+  }
+ ]
+}

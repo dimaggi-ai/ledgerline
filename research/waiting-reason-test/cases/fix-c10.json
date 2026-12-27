@@ -1,0 +1,38 @@
+{
+ "apiVersion": "v1",
+ "kind": "List",
+ "items": [
+  {
+   "apiVersion": "v1",
+   "kind": "Node",
+   "metadata": {
+    "name": "gpu-c10-n3",
+    "labels": {
+     "kubernetes.io/hostname": "gpu-c10-n3",
+     "kubernetes.io/os": "linux",
+     "pool": "c10",
+     "example.com/fabric": "fabric-c10",
+     "nvidia.com/gpu.product": "NVIDIA-H100-80GB-HBM3",
+     "type": "kwok"
+    },
+    "annotations": {
+     "kwok.x-k8s.io/node": "fake"
+    }
+   },
+   "status": {
+    "allocatable": {
+     "cpu": "96",
+     "memory": "768Gi",
+     "nvidia.com/gpu": "8",
+     "pods": "110"
+    },
+    "capacity": {
+     "cpu": "96",
+     "memory": "768Gi",
+     "nvidia.com/gpu": "8",
+     "pods": "110"
+    }
+   }
+  }
+ ]
+}

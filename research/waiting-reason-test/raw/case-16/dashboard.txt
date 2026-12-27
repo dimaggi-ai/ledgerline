@@ -1,0 +1,173 @@
+===== dashboard page /workload/c16/job-train-b-979b8
+DASHBOARD
+WORKLOADS
+LOCAL QUEUES
+CLUSTER QUEUES
+COHORTS
+RESOURCE FLAVORS
+Workload Detail: c16/job-train-b-979b8
+
+Queue Name:main → cq-c16
+
+Priority: N/A
+
+Priority Class Name: N/A
+
+Owner Reference:
+
+API Version: batch/v1
+
+Kind: Job
+
+Name: train-b
+
+UID: 45e8bb5f-ebdc-442c-8e16-3139b6e20865
+
+Pod Sets Count: 1
+
+Pod Count: 1
+
+Events
+Timestamp	Type	Reason	Message
+2026-12-22@07:49:01 UTC	Normal	Admitted	Admitted by ClusterQueue cq-c16, wait time since reservation was 1s
+2026-12-22@07:49:01 UTC	Normal	QuotaReserved	Quota reserved in ClusterQueue cq-c16, wait time since queued was 1s
+
+===== dashboard page /local-queue/c16/main
+DASHBOARD
+WORKLOADS
+LOCAL QUEUES
+CLUSTER QUEUES
+COHORTS
+RESOURCE FLAVORS
+Local Queue Detail: main
+
+Name: main
+
+Namespace: c16
+
+UID: 9e75b21b-f464-4847-8713-72d5f6205b24
+
+Creation Timestamp: 22/12/2026, 10:48:01
+
+Cluster Queue:cq-c16
+
+Admitted Workloads: 2
+
+Pending Workloads: 0
+
+Reserving Workloads: 2
+
+Conditions
+Type	Status	Reason	Last Transition Time
+Active	True	Ready	22/12/2026, 10:48:27
+Flavor Usage
+Flavor Name	Resource	Total
+gpu-c16	cpu	48
+memory	192Gi
+nvidia.com/gpu	24
+Flavors Reservation
+Flavor Name	Resource	Total
+gpu-c16	cpu	48
+memory	192Gi
+nvidia.com/gpu	24
+Admitted Workloads
+Name	Status
+job-train-b-979b8	Admitted
+job-train-a-a8214	Admitted
+
+===== dashboard page /cluster-queue/cq-c16
+DASHBOARD
+WORKLOADS
+LOCAL QUEUES
+CLUSTER QUEUES
+COHORTS
+RESOURCE FLAVORS
+Cluster Queue Detail: cq-c16
+
+Name: cq-c16
+
+UID: ed42ba33-1139-4e9b-bf66-9b32b0dc3cc3
+
+Creation Timestamp: 22/12/2026, 10:48:27
+
+Cohort: -
+
+Admitted Workloads: 2
+
+Reserving Workloads: 2
+
+Pending Workloads: 0
+
+Flavor Fungibility
+
+When Can Borrow: MayStopSearch
+
+When Can Preempt: TryNextFlavor
+
+Preemption Settings
+
+Reclaim Within Cohort: Never
+
+Borrow Within Cohort: Never
+
+Within ClusterQueue: Never
+
+Resource Quotas & Usage
+Show Reservation
+Flavor	Resource	Nominal Quota	Usage	Borrowed	Borrowing Limit	Lending Limit	Utilization
+gpu-c16	nvidia.com/gpu	24	24	0			
+100%
+
+cpu	2000	48	0			
+2%
+
+memory	20000Gi	192Gi	0			
+1%
+Local Queues Using This Cluster Queue
+Queue Name	Flavor	Resource	Reservation	Usage
+c16/main	gpu-c16	cpu	48	48
+memory	192Gi	192Gi
+nvidia.com/gpu	24	24
+
+===== dashboard page /resource-flavor/gpu-c16
+DASHBOARD
+WORKLOADS
+LOCAL QUEUES
+CLUSTER QUEUES
+COHORTS
+RESOURCE FLAVORS
+Resource Flavor Detail: gpu-c16
+Flavor Details
+
+Node Labels
+
+nvidia.com/gpu.product: NVIDIA-H100-80GB-HBM3
+pool: c16
+
+Node Taints
+
+None
+
+Tolerations
+
+None
+
+Queues Using This Flavor 
+1
+Cluster Queue Name	Resource	Nominal Quota
+cq-c16	nvidia.com/gpu	24
+cpu	2k
+memory	20000Gi
+Nodes Matching This Flavor 
+2
+Show Labels
+Node Name	Taints
+gpu-c16-n1	
+
+—
+
+
+gpu-c16-n2	
+
+—
+

@@ -11,6 +11,9 @@ requires-python = ">=3.10"
 license = { text = "Apache-2.0" }
 dependencies = ["numpy>=1.26"]
 
+[project.optional-dependencies]
+figures = ["matplotlib==3.10.7", "numpy==2.3.3", "Pillow==11.3.0"]
+
 [project.scripts]
 ledgerline = "ledgerline.cli:main"
 

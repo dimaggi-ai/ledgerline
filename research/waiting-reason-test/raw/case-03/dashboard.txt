@@ -1,0 +1,185 @@
+===== dashboard page /workload/c03/job-train-b-bda7f
+DASHBOARD
+WORKLOADS
+LOCAL QUEUES
+CLUSTER QUEUES
+COHORTS
+RESOURCE FLAVORS
+Workload Detail: c03/job-train-b-bda7f
+
+Queue Name:main → cq-c03
+
+Priority: N/A
+
+Priority Class Name: N/A
+
+Owner Reference:
+
+API Version: batch/v1
+
+Kind: Job
+
+Name: train-b
+
+UID: f39d5df3-dab2-4a03-98fd-6d552bf5bb6f
+
+Pod Sets Count: 1
+
+Pod Count: 1
+
+Events
+Timestamp	Type	Reason	Message
+2026-12-22@07:49:01 UTC	Warning	WaitingForQuota	couldn't assign flavors to pod set main: topology "fabric-host" doesn't allow to fit any of 1 pod(s); all pods must fit in a single "example.com/fabric" topology domain. Total nodes: 4; excluded: resource "nvidia.com/gpu": 4
+
+===== dashboard page /local-queue/c03/main
+DASHBOARD
+WORKLOADS
+LOCAL QUEUES
+CLUSTER QUEUES
+COHORTS
+RESOURCE FLAVORS
+Local Queue Detail: main
+
+Name: main
+
+Namespace: c03
+
+UID: 62044ad6-a72a-4f8b-a788-c421fa53a8ed
+
+Creation Timestamp: 22/12/2026, 10:48:01
+
+Cluster Queue:cq-c03
+
+Admitted Workloads: 4
+
+Pending Workloads: 1
+
+Reserving Workloads: 4
+
+Conditions
+Type	Status	Reason	Last Transition Time
+Active	True	Ready	22/12/2026, 10:48:26
+Flavor Usage
+Flavor Name	Resource	Total
+gpu-c03	cpu	64
+memory	256Gi
+nvidia.com/gpu	20
+Flavors Reservation
+Flavor Name	Resource	Total
+gpu-c03	cpu	64
+memory	256Gi
+nvidia.com/gpu	20
+Admitted Workloads
+Name	Status
+job-train-a2-66691	Admitted
+job-train-a1-4fd98	Admitted
+job-train-b-bda7f	Pending
+job-train-a4-b1519	Admitted
+job-train-a3-90d16	Admitted
+
+===== dashboard page /cluster-queue/cq-c03
+DASHBOARD
+WORKLOADS
+LOCAL QUEUES
+CLUSTER QUEUES
+COHORTS
+RESOURCE FLAVORS
+Cluster Queue Detail: cq-c03
+
+Name: cq-c03
+
+UID: 50eccfe6-ab60-4e9a-aebc-db5fc9c12eba
+
+Creation Timestamp: 22/12/2026, 10:48:26
+
+Cohort: -
+
+Admitted Workloads: 4
+
+Reserving Workloads: 4
+
+Pending Workloads: 1
+
+Flavor Fungibility
+
+When Can Borrow: MayStopSearch
+
+When Can Preempt: TryNextFlavor
+
+Preemption Settings
+
+Reclaim Within Cohort: Never
+
+Borrow Within Cohort: Never
+
+Within ClusterQueue: Never
+
+Resource Quotas & Usage
+Show Reservation
+Flavor	Resource	Nominal Quota	Usage	Borrowed	Borrowing Limit	Lending Limit	Utilization
+gpu-c03	nvidia.com/gpu	32	20	0			
+63%
+
+cpu	2000	64	0			
+3%
+
+memory	20000Gi	256Gi	0			
+1%
+Local Queues Using This Cluster Queue
+Queue Name	Flavor	Resource	Reservation	Usage
+c03/main	gpu-c03	cpu	64	64
+memory	256Gi	256Gi
+nvidia.com/gpu	20	20
+
+===== dashboard page /resource-flavor/gpu-c03
+DASHBOARD
+WORKLOADS
+LOCAL QUEUES
+CLUSTER QUEUES
+COHORTS
+RESOURCE FLAVORS
+Resource Flavor Detail: gpu-c03
+Flavor Details
+
+Node Labels
+
+nvidia.com/gpu.product: NVIDIA-H100-80GB-HBM3
+pool: c03
+
+Node Taints
+
+None
+
+Tolerations
+
+None
+
+Queues Using This Flavor 
+1
+Cluster Queue Name	Resource	Nominal Quota
+cq-c03	nvidia.com/gpu	32
+cpu	2k
+memory	20000Gi
+Nodes Matching This Flavor 
+4
+Show Labels
+Node Name	Taints
+gpu-c03-n1	
+
+—
+
+
+gpu-c03-n2	
+
+—
+
+
+gpu-c03-n3	
+
+—
+
+
+gpu-c03-n4	
+
+—
+
