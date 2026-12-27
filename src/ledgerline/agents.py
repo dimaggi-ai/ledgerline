@@ -157,7 +157,7 @@ class AuditTrail:
             },
             sort_keys=True,
             separators=(",", ":"),
-        ).encode("utf-8")
+         allow_nan=False).encode("utf-8")
         return hashlib.sha256(payload).hexdigest()
 
     def record(
@@ -303,6 +303,10 @@ class PolicyFirewall:
             raise ValueError(f"Duplicate proposal_id '{proposal.proposal_id}'.")
 
         self._validate_proposal_numerics(proposal)
+        if not math.isfinite(proposal.pnl_impact_usd):
+            raise PolicyFirewallViolation(
+                f"PolicyFirewall refused non-finite pnl_impact_usd on '{proposal.proposal_id}'."
+            )
 
         is_always_human_action = proposal.action_type in ALWAYS_HUMAN_APPROVAL_ACTIONS
         exceeds_high_impact = abs(proposal.pnl_impact_usd) > self.high_impact_usd_threshold

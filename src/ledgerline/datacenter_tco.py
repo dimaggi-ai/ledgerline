@@ -94,13 +94,13 @@ class DataCenterSiteSpec:
         if self.pue < 1.0:
             raise PhysicalEnvelopeError(f"pue must be >= 1.0 (got {self.pue})")
         _require_finite_positive("max_rack_density_kw", self.max_rack_density_kw)
-        if not isinstance(self.available_rack_slots, int) or self.available_rack_slots <= 0:
+        if isinstance(self.available_rack_slots, bool) or not isinstance(self.available_rack_slots, int) or self.available_rack_slots <= 0:
             raise PhysicalEnvelopeError(f"available_rack_slots must be int > 0 (got {self.available_rack_slots})")
-        if not isinstance(self.rack_u_height, int) or self.rack_u_height < 42:
+        if isinstance(self.rack_u_height, bool) or not isinstance(self.rack_u_height, int) or self.rack_u_height < 42:
             raise PhysicalEnvelopeError(f"rack_u_height must be int >= 42 (got {self.rack_u_height})")
         _require_finite_positive("electricity_usd_per_kwh", self.electricity_usd_per_kwh)
         _require_finite_positive("gpu_kw_per_accelerator", self.gpu_kw_per_accelerator)
-        if not isinstance(self.gpus_per_rack, int) or self.gpus_per_rack <= 0:
+        if isinstance(self.gpus_per_rack, bool) or not isinstance(self.gpus_per_rack, int) or self.gpus_per_rack <= 0:
             raise PhysicalEnvelopeError(f"gpus_per_rack must be int > 0 (got {self.gpus_per_rack})")
 
     @property
