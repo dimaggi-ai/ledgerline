@@ -17,9 +17,11 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from decimal import Decimal
+import hashlib
+import json
 from typing import Any, Mapping
 
-from ledgerline.billing.invoice import InvoiceBatch, InvoiceLine
+from ledgerline.billing.invoice import CANONICAL_FIELDS, InvoiceBatch, InvoiceLine
 from ledgerline.billing.money import ZERO, rate, ratio, usd
 
 
@@ -105,16 +107,35 @@ def _unlisted_commitments(batch: InvoiceBatch) -> list[dict[str, Any]]:
 
 
 def _separate_credit_rows(batch: InvoiceBatch) -> list[int]:
-    """Rows that lower the bill without naming the accelerator usage they belong to."""
-    return [
-        ln.row_index
-        for ln in batch.included()
-        if ln.net_cost < ZERO
-        and (
-            ln.line_type != "charge"
-            or (ln.service == "accelerator" and ln.pricing_model != "committed" and not ln.used_qty)
-        )
-    ]
+    """Rows that credit more than the charges they name, so the rest lowers some other spend.
+
+    A usage row names the usage of its SKU and region. Adjustments, commitments and charges
+    without usage name none, whatever service they are filed under.
+    """
+    net = {ln.row_index: ln.net_cost for ln in batch.included()}
+    for ln in batch.flagged("line_net_mismatch"):
+        if ln.row_index in net:  # The stated net cost must not hide a credit on the same row.
+            net[ln.row_index] = min(ln.net_cost, ln.gross_cost + ln.credit)
+    usage = [ln for ln in batch.included()
+             if ln.line_type == "charge" and ln.pricing_model != "committed" and ln.used_qty]
+    total: dict[tuple[str, str, str], Decimal] = {}
+    for ln in usage:
+        key = (ln.service, ln.sku, ln.region)
+        total[key] = total.get(key, ZERO) + net[ln.row_index]
+    covered = {ln.row_index for ln in usage if total[(ln.service, ln.sku, ln.region)] >= ZERO}
+    return [row for row, amount in net.items() if amount < ZERO and row not in covered]
+
+
+def _source_sha256(batch: InvoiceBatch, report: Mapping[str, Any]) -> str:
+    """Fingerprint of the invoice rows and of the metrics made from them with the given catalog and reserves."""
+    def plain(value: Any) -> str:
+        # By value: 4 and 4.00 describe the same invoice.
+        return str(value.normalize()) if isinstance(value, Decimal) else value.isoformat()
+
+    rows = [[batch.status[ln.row_index].include, *(getattr(ln, name) for name in CANONICAL_FIELDS)]
+            for ln in batch.lines]
+    material = json.dumps([rows, report], sort_keys=True, separators=(",", ":"), default=plain)
+    return hashlib.sha256(material.encode()).hexdigest()
 
 
 def commitment_metrics(
@@ -129,7 +150,10 @@ def commitment_metrics(
     lines = [ln for ln in _supported_charges(batch) if ln.service == "accelerator"]
     committed: dict[tuple[str, str, str], list[InvoiceLine]] = {}
     on_demand: dict[tuple[str, str], list[InvoiceLine]] = {}
+    net_mismatch: dict[tuple[str, str], list[int]] = {}
     for ln in lines:
+        if "line_net_mismatch" in batch.status[ln.row_index].flags:
+            net_mismatch.setdefault((ln.sku, ln.region), []).append(ln.row_index)
         for name in ("used_qty", "purchased_qty", "unit_rate", "gross_cost"):
             value = getattr(ln, name)
             if value is not None:
@@ -229,6 +253,7 @@ def commitment_metrics(
                 "same_sku_region_on_demand_qty": od_qty,
                 "overlap_ceiling_qty": overlap_qty,
                 "overlap_ceiling_value": overlap_value,
+                "net_mismatch_rows": net_mismatch.get((sku, region), []),
             }
         )
 
@@ -286,7 +311,7 @@ def commitment_metrics(
                      + ", ".join(sorted({c["sku"] for c in unlisted})))
     total_idle = sum((r["paid_idle_value"] for r in rows if r["paid_idle_value"] is not None), ZERO)
     total_ceiling = sum((r["overlap_ceiling_value"] for r in rows if r["overlap_ceiling_value"] is not None), ZERO)
-    return {
+    report = {
         "billing_period_start": batch.billing_period_start.isoformat(),
         "billing_period_end": batch.billing_period_end.isoformat(),
         "commitments": rows,
@@ -300,6 +325,8 @@ def commitment_metrics(
         "totals_note": "; ".join(notes) or None,
         "boundary_rule": "overlap counted only within the same billing SKU and region; no hardware substitution",
     }
+    report["source_sha256"] = _source_sha256(batch, report)
+    return report
 
 
 def non_accelerator_reduction_screen(

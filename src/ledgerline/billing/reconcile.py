@@ -92,6 +92,13 @@ def reconcile_cash(batch: InvoiceBatch) -> dict[str, Any]:
         "adjustments": usd(adjustment_total),
         "net_billed": usd(net_billed),
         "line_identity_gap": usd(identity_gap),
+        # Errors on two rows can cancel out in the gap, so each row is listed.
+        "net_mismatch_lines": [
+            {"row_index": ln.row_index, "source_id": ln.source_id, "net_cost": usd(ln.net_cost),
+             "gross_plus_credit": usd(ln.gross_cost + ln.credit)}
+            for ln in batch.included()
+            if "line_net_mismatch" in batch.status[ln.row_index].flags
+        ],
         "printed_total": None if printed is None else usd(printed),
         "unreconciled_residual": None if residual is None else usd(residual),
         "reconciled": residual is not None and usd(residual) == 0,

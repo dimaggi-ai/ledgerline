@@ -140,6 +140,24 @@ class InputShape(unittest.TestCase):
             with self.subTest(accepted=name):
                 self.assertEqual(len(_batch([row]).lines), 1)
 
+    def test_accelerator_charges_must_name_their_region(self):
+        idle, usage = _block(1, "0", purchased="1000"), _row(2, used="500")
+        unlisted = {"sku": "gpu-x900-unlisted", "service": "accelerator"}
+        for region in ("", " ", "global", " Global ", "unknown", "N/A"):
+            for name, row in (
+                ("idle commitment", idle), ("usage", usage), ("unlisted commitment", dict(idle, **unlisted)),
+                ("unlisted usage", dict(usage, **unlisted)),
+                ("cost without a quantity", dict(usage, usage_quantity="", unit="", rate="")),
+            ):
+                with self.subTest(region=region, refused=name), self.assertRaisesRegex(InvoiceError, "region"):
+                    _batch([dict(row, region=region)])
+            for name, row in (
+                ("no hours and no cost", _row(3, used="0")), ("adjustment", _adjustment(4, "-50")),
+                ("another service", _row(5, sku="managed-sandbox", pricing="", unit="session-hour")),
+            ):
+                with self.subTest(region=region, accepted=name):
+                    self.assertEqual(len(_batch([dict(row, region=region)]).lines), 1)
+
     def test_numbers_reject_sign_and_grouping_ambiguity(self):
         for value in ("(-12.50)", "(+12.50)", "1,25", "1 2", "1,00,000", "12$3", "$€1", "-$-3", "1_234"):
             with self.subTest(value=value), self.assertRaises(MoneyParseError):

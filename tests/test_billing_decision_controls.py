@@ -253,6 +253,40 @@ class PurchaseControls(unittest.TestCase):
                                  [("eu-west", False), ("us-east", True)])
                 self.assertEqual(_plan(commitment_report=metrics, movability=result)["reuse_status"], "unknown")
 
+    def test_movement_from_another_version_of_the_invoice_is_refused(self):
+        discount = {"credits": "-3000", "credit_type": "provider_recurring_discount", "credit_id": "D"}
+        block, usage = _row(1, pricing="committed", purchased="2000", used="1000", rate="2"), _row(2, used="1000")
+        inline = dict(usage, **discount)
+        first = commitment_metrics(_batch([block, inline]))
+        movement = _move(first, billed=D(5000))
+        for version, rows in (
+            ("discount moved to its own row", [block, usage, _adj(3, "-3000", "D", "provider_recurring_discount")]),
+            ("larger discount on the usage row", [block, dict(inline, credits="-3900")]),
+            ("discount moved to the commitment row", [dict(block, **discount), usage]),
+            ("another service added", [block, inline, _row(3, sku="vcpu-general", pricing="", unit="vcpu-hour")]),
+        ):
+            revised = commitment_metrics(_batch(rows))
+            self.assertEqual(revised["total_overlap_ceiling_value"], first["total_overlap_ceiling_value"])
+            with self.subTest(version=version), self.assertRaisesRegex(ValueError, "assess movability again"):
+                _plan(movability=movement, commitment_report=revised)
+        # Importing the same rows again is not another version, even if the export writes its numbers differently.
+        for rows in ([block, inline], [block, dict(inline, credits="-3000.00", usage_quantity="1000.0")]):
+            answer = _plan(movability=movement, commitment_report=commitment_metrics(_batch(rows)))
+            self.assertEqual(answer["recommendation"], "buy")
+
+    def test_reports_without_a_shared_invoice_fingerprint_are_refused(self):
+        metrics = commitment_metrics(E.case_a_batch())
+        movement = _move(metrics)
+        def unmarked(report):
+            return {k: v for k, v in report.items() if k != "source_sha256"}
+        for name, mixed in (("movement", (unmarked(movement), metrics)), ("commitments", (movement, unmarked(metrics))),
+                            ("both", (unmarked(movement), unmarked(metrics)))):
+            with self.subTest(unmarked=name), self.assertRaisesRegex(ValueError, "assess movability again"):
+                _plan(movability=mixed[0], commitment_report=mixed[1])
+        # Either report still works alone.
+        self.assertEqual(_plan(movability=unmarked(movement))["recommendation"], "buy")
+        self.assertEqual(_plan(commitment_report=unmarked(metrics))["recommendation"], DEFER)
+
     def test_break_even_requires_a_reachable_crossing(self):
         for rate, threshold, delta, phrase in (
             (5, None, 1000, "unreachable"), (4, 1000, 0, "ties"), (2, 500, -2000, "above"),
@@ -301,6 +335,13 @@ class MovementControls(unittest.TestCase):
             ("charge line with zero usage", [block, usage, _row(3, used="0", **discount)], None, [2]),
             ("charge line without a quantity",
              [block, usage, _row(3, pricing="", used="", unit="", rate="", cost="0", **discount)], None, [2]),
+            ("charge line of another service",
+             [block, usage, _row(3, sku="managed-sandbox", pricing="", used="", unit="", rate="", cost="0", **discount)],
+             None, [2]),
+            ("charge line whose SKU is not in the catalog",
+             [dict(block, service=""), dict(usage, service=""),
+              _row(3, sku="account-discount", service="managed_service", pricing="", used="", unit="usd", rate="",
+                   cost="0", **discount)], None, [2]),
         ):
             with self.subTest(discount=name):
                 bill = _batch(rows)
@@ -311,6 +352,37 @@ class MovementControls(unittest.TestCase):
                 self.assertEqual(result["rows"][0]["evidence_supported_avoidable"], savings)
                 self.assertEqual(result["status"], "unknown" if credit_rows else "evidence_supported")
                 self.assertEqual(result["separate_credit_rows"], credit_rows)
+
+    def test_credit_beyond_the_charges_it_names_leaves_the_saving_unknown(self):
+        def credited(row, amount):
+            return dict(row, credits=amount, credit_type="provider_recurring_discount", credit_id=f"C{amount}")
+        def storage(i, qty):
+            return _row(i, sku="storage-tier2-object", pricing="", used=qty, unit="gb-month", rate="1")
+        block, usage = _row(1, pricing="committed", purchased="1000", used="0", rate="1"), _row(2, used="1000")
+        # Large enough that no saving exceeds the net bill, which is refused anyway.
+        other = _row(9, sku="vcpu-general", pricing="", used="100000", unit="vcpu-hour", rate="1")
+        for name, rows, savings, credit_rows in (
+            ("commitment", [credited(block, "-3000"), usage], None, [0]),
+            ("usage in another region", [block, usage, credited(_row(3, region="us-west"), "-3000")], None, [2]),
+            ("storage", [block, usage, credited(storage(3, "100"), "-3000")], None, [2]),
+            ("service row that states a net cost of zero",
+             [block, usage, credited(_row(3, sku="managed-sandbox", pricing="", used="", unit="", rate="", cost="0",
+                                          net="0"), "-3000")], None, [2]),
+            ("storage that states a net cost of zero",
+             [block, usage, credited(dict(storage(3, "100"), net="0"), "-3000")], None, [2]),
+            ("usage, covered by the same SKU and region",
+             [block, credited(_row(2, used="500"), "-3000"), _row(3, used="500")], 1000, []),
+            ("storage, covered by the same SKU and region",
+             [block, usage, credited(storage(3, "100"), "-3000"), storage(4, "5000")], 4000, []),
+            ("storage, within its own charge", [block, usage, credited(storage(3, "5000"), "-3000")], 4000, []),
+        ):
+            with self.subTest(credit=name):
+                bill = _batch([{"net": "", **row} for row in rows + [other]])
+                metrics = commitment_metrics(bill)
+                result = _move(metrics, billed=reconcile_cash(bill)["net_billed"])
+                self.assertEqual(metrics["separate_credit_rows"], credit_rows)
+                self.assertEqual(result["total_evidence_supported_avoidable"], savings)
+                self.assertEqual(result["status"], "unknown" if credit_rows else "evidence_supported")
 
     def test_separate_credit_leaves_zero_savings_and_other_lines_alone(self):
         block, usage = _row(1, pricing="committed", purchased="1000", used="0"), _row(2, used="1000")
@@ -340,6 +412,52 @@ class MovementControls(unittest.TestCase):
             answer = _plan(movability=result, commitment_report=metrics)
             self.assertEqual(answer["recommendation"], DEFER)
             self.assertIn(need, answer["what_would_change_it"])
+
+    def test_net_costs_that_only_agree_in_total_support_no_saving(self):
+        discount = {"credits": "-3000", "credit_type": "provider_recurring_discount", "credit_id": "D"}
+        block, usage = _row(1, pricing="committed", purchased="1000", used="0"), _row(2, used="1000", **discount)
+        need = "the correct net cost of each row whose net cost is not its gross cost plus credit"
+        bill = _batch([dict(block, net="1000"), dict(usage, net="4000")])
+        cash, metrics = reconcile_cash(bill), commitment_metrics(bill)
+        self.assertEqual((cash["net_billed"], cash["line_identity_gap"]), (5000, 0))
+        self.assertEqual([(r["row_index"], r["net_cost"], r["gross_plus_credit"]) for r in cash["net_mismatch_lines"]],
+                         [(0, 1000, 4000), (1, 4000, 1000)])
+        full, partial = _move(metrics, billed=D(5000)), assess_movability(metrics, billed_total=D(5000))
+        self.assertEqual(full["rows"][0]["required_telemetry"], [need])
+        self.assertIn(need, partial["rows"][0]["required_telemetry"])
+        self.assertGreater(len(partial["rows"][0]["required_telemetry"]), 1)
+        for result in (full, partial):
+            self.assertEqual((result["status"], result["total_evidence_supported_avoidable"]), ("unknown", None))
+            self.assertIn("invoice rows [0, 1]", result["rows"][0]["reasons"][-1])
+        for reports in ({"movability": full, "commitment_report": metrics}, {"movability": full},
+                        {"commitment_report": metrics}):
+            with self.subTest(reports=sorted(reports)):
+                answer = _plan(**reports)
+                self.assertEqual(answer["recommendation"], DEFER)
+                self.assertIn(need, answer["what_would_change_it"])
+        corrected = _batch([dict(block, net="4000"), dict(usage, net="1000")])
+        self.assertEqual(reconcile_cash(corrected)["net_mismatch_lines"], [])
+        self.assertEqual(_move(commitment_metrics(corrected), billed=D(5000))["total_evidence_supported_avoidable"], 1000)
+
+    def test_wrong_net_cost_blocks_only_the_savings_that_depend_on_it(self):
+        block = _row(1, pricing="committed", purchased="1000", used="0", net="4000")
+        usage = _row(2, used="1000", net="4000")
+        elsewhere = _batch([block, usage, _row(3, region="us-west", used="10", net="35"),
+                            _row(4, sku="storage-tier2-object", pricing="", unit="gb-month", net="35")])
+        metrics = commitment_metrics(elsewhere)
+        self.assertEqual(_move(metrics)["total_evidence_supported_avoidable"], 4000)
+        self.assertEqual([r["row_index"] for r in reconcile_cash(elsewhere)["net_mismatch_lines"]], [2, 3])
+        wrong = commitment_metrics(_batch([block, dict(usage, net="0")]))
+        blocked = _move(wrong, replace(EVIDENCE, contract_eligible=False))
+        self.assertEqual((blocked["total_evidence_supported_avoidable"], blocked["status"]), (0, "evidence_supported"))
+        # Fees above a wrong net cost do not show that nothing would be saved.
+        priced = _move(wrong, replace(EVIDENCE, switching_cost_per_unit=D(1)))
+        self.assertEqual((priced["total_evidence_supported_avoidable"], priced["status"]), (None, "unknown"))
+        # A purchase in another region does not need this correction.
+        west = _plan(replace(OFFER, region="us-west"), replace(REQUIREMENT, allowed_regions=("us-west",)),
+                     movability=priced, commitment_report=wrong)
+        self.assertEqual(west["recommendation"], "buy")
+        self.assertNotIn("net cost", " ".join(west["what_would_change_it"]))
 
     def test_price_with_full_precision_and_discount_bound(self):
         for credits, expected in (("", "12.35"), ("-1.27", "11.08")):

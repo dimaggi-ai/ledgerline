@@ -391,20 +391,25 @@ class PlacementAdapterHonestyAndConservationTests(unittest.TestCase):
         by_id = {w.workload_id: w for w in res.workloads}
         self.assertTrue(by_id["job-a"].constraints_ok)
         self.assertFalse(by_id["job-b"].constraints_ok)
+        self.assertEqual(res.total_requested_qty, Decimal(2000))
 
         batch = E.case_a_batch()
         commit = commitment_metrics(batch)
         billed = reconcile_cash(batch)["net_billed"]
-        mov = assess_movability(
-            commit,
-            billed_total=billed,
-            intervals=E.case_a_intervals_matching(),
-            evidence=[res.move_evidence],
-            workloads=res.workloads,
-        )
         # Only job-a (1,200h @ $4 = $4,800) moves; job-b (800h) is blocked by admission refusal.
-        self.assertEqual(mov["status"], "evidence_supported")
-        self.assertEqual(mov["total_evidence_supported_avoidable"], Decimal("4800.00"))
+        # The job list is optional, so the evidence has to leave job-b out by itself.
+        for jobs in ({"workloads": res.workloads}, {}):
+            with self.subTest(job_list_supplied=bool(jobs)):
+                mov = assess_movability(
+                    commit,
+                    billed_total=billed,
+                    intervals=E.case_a_intervals_matching(),
+                    evidence=[res.move_evidence],
+                    **jobs,
+                )
+                self.assertEqual(mov["status"], "evidence_supported")
+                self.assertEqual(mov["rows"][0]["evidence_supported_qty"], Decimal(1200))
+                self.assertEqual(mov["total_evidence_supported_avoidable"], Decimal("4800.00"))
 
     def test_chips_per_billing_unit_scaling(self) -> None:
         binding = PlacementBillingBinding(

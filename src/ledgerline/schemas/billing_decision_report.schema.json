@@ -128,6 +128,7 @@
         "one_off_adjustments_removed": {"type": "number"},
         "excluded_lines": {"type": "array"},
         "ambiguous_duplicates": {"type": "array"},
+        "net_mismatch_lines": {"type": "array"},
         "partial": {"type": "boolean"},
         "line_identity_gap": {"type": "number", "minimum": 0, "maximum": 0}
       }
@@ -150,8 +151,13 @@
     },
     "separate_credit_rows": {
       "type": "array",
-      "description": "Invoice rows that lower the bill without naming the usage they reduce.",
+      "description": "Invoice rows that credit more than the charges they name, so the rest lowers some other spend.",
       "items": {"type": "integer", "minimum": 0}
+    },
+    "source_sha256": {
+      "type": "string",
+      "description": "Fingerprint of the invoice rows and reserves that the report was made from.",
+      "minLength": 64
     },
     "commitments": {
       "type": "object",
@@ -159,6 +165,7 @@
       "properties": {
         "unlisted_commitments": {"$ref": "#/$defs/unlisted_commitments"},
         "separate_credit_rows": {"$ref": "#/$defs/separate_credit_rows"},
+        "source_sha256": {"$ref": "#/$defs/source_sha256"},
         "totals_complete": {"type": "boolean"},
         "totals_note": {"type": ["string", "null"]},
         "commitments": {
@@ -171,7 +178,8 @@
               "paid_idle_value": {"type": ["number", "null"], "minimum": 0},
               "paid_idle_qty": {"type": ["number", "null"], "minimum": 0},
               "break_even_utilization": {"$ref": "#/$defs/money"},
-              "overlap_ceiling_value": {"type": ["number", "null"], "minimum": 0}
+              "overlap_ceiling_value": {"type": ["number", "null"], "minimum": 0},
+              "net_mismatch_rows": {"type": "array", "items": {"type": "integer", "minimum": 0}}
             }
           }
         },
@@ -186,6 +194,7 @@
       "properties": {
         "unlisted_commitments": {"$ref": "#/$defs/unlisted_commitments"},
         "separate_credit_rows": {"$ref": "#/$defs/separate_credit_rows"},
+        "source_sha256": {"$ref": "#/$defs/source_sha256"},
         "totals_complete": {"type": "boolean"},
         "totals_note": {"type": ["string", "null"]},
         "status": {"enum": ["unknown", "evidence_supported"]},

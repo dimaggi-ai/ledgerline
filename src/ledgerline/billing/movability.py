@@ -118,6 +118,7 @@ def decompose_intervals(
 
 
 SEPARATE_CREDIT_NEED = "which usage each credit or discount on its own invoice row applies to"
+NET_MISMATCH_NEED = "the correct net cost of each row whose net cost is not its gross cost plus credit"
 
 
 def _required_telemetry(sku: str, region: str) -> list[str]:
@@ -225,7 +226,8 @@ def _decide_pool(
     # can push supported savings above both the invoice and the ceiling.
     avoided = usd(terms[0]["on_demand_net_spend"] * take / od_qty)
     costs = usd(ev.switching_cost_per_unit * take + ev.transfer_cost)
-    if costs >= avoided:
+    # A wrong net cost cannot show that nothing would be saved.
+    if costs >= avoided and not terms[0]["net_mismatch_rows"]:
         return _Move(ZERO, checks, reasons + ["switching and transfer costs leave no net savings"])
     return _Move(take, checks, reasons, avoided, costs)
 
@@ -356,8 +358,14 @@ def assess_movability(
         if credit_rows and move.qty != ZERO:
             # The credit may already have paid for the usage that would move.
             move = _Move(None, move.checks, move.reasons + [
-                f"credits or discounts on their own invoice rows {credit_rows} may lower the spend that a move avoids"])
+                f"credits or discounts on invoice rows {credit_rows} exceed the charges they name and may lower "
+                f"the spend that a move avoids"])
             needs.append(SEPARATE_CREDIT_NEED)
+        mismatched = terms[0]["net_mismatch_rows"]
+        if mismatched and move.qty != ZERO:
+            move = _Move(None, move.checks, move.reasons + [
+                f"the net cost on invoice rows {mismatched} is not their gross cost plus credit"])
+            needs.append(NET_MISMATCH_NEED)
         rows.extend(_allocate_terms(terms, move, needs, ev, iv, candidates))
         if move.qty is None:
             any_unknown = True
@@ -373,6 +381,7 @@ def assess_movability(
         "rows": rows,
         "unlisted_commitments": commitment_report["unlisted_commitments"],
         "separate_credit_rows": credit_rows,
+        "source_sha256": commitment_report["source_sha256"],
         "total_paid_idle_value": commitment_report["total_paid_idle_value"],
         "total_theoretical_ceiling": commitment_report["total_overlap_ceiling_value"],
         "totals_complete": commitment_report["totals_complete"],

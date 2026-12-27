@@ -26,7 +26,7 @@ from decimal import Decimal
 from typing import Any, Mapping, Sequence
 
 from ledgerline.billing.money import ZERO, ratio, usd
-from ledgerline.billing.movability import SEPARATE_CREDIT_NEED
+from ledgerline.billing.movability import NET_MISMATCH_NEED, SEPARATE_CREDIT_NEED
 from ledgerline.commitments import HOURS_PER_WEEK, ReadinessCalendar, readiness_slips
 
 RECOMMENDATIONS = ("hold", "buy", "reduce_at_renewal", "defer_pending_evidence")
@@ -368,6 +368,11 @@ def plan_decision(
     # A movement report on its own must say which commitments were left out of it.
     unlisted = _unlisted(movability, required=commitment_report is None) + _unlisted(commitment_report, required=True)
     unknown = _unverified_reuse(movability, assessments, commitments)
+    if assessments and commitment_report is not None:
+        source = movability.get("source_sha256")
+        if not source or source != commitment_report.get("source_sha256"):
+            raise ValueError("the movement report was not made from this commitment report, so the invoice or its "
+                             "reserves may have changed in between; assess movability again")
     # Nothing bounds the reuse of a commitment whose SKU is not in the catalog.
     unknown.update({(c["sku"], c["region"], c.get("term")): None for c in unlisted})
     # The supplied rows can be complete in isolation yet omit a commitment with possible reuse.
@@ -442,6 +447,10 @@ def plan_decision(
             changes.append("interval telemetry and placement evidence for the unverified reuse")
             if any(r and r.get("separate_credit_rows") for r in (movability, commitment_report)):
                 changes.append(SEPARATE_CREDIT_NEED)
+            if any(row.get("net_mismatch_rows") or NET_MISMATCH_NEED in row.get("required_telemetry", ())
+                   for report in (assessments, commitments) for key, row in report.items()
+                   if key[:2] == (offer.sku, offer.region)):
+                changes.append(NET_MISMATCH_NEED)
         elif econ["verdict"] == "buy_saves":
             if not qualification["passed"]:
                 action = "defer_pending_evidence" if not qualification["failed_checks"] else "hold"

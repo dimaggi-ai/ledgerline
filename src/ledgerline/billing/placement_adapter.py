@@ -441,6 +441,11 @@ def adapt_placement_preview(
     else:
         pool_constraints_ok = False
 
+    # A refused job does not move, so the evidence leaves its hours out for callers that do not pass the job list on.
+    # If every job is refused, pool_constraints_ok blocks the move and the evidence still shows what the block holds.
+    movable_qty = compatible_qty
+    if pool_constraints_ok is not False:
+        movable_qty -= sum((w.on_demand_qty for w in placeable_workloads if w.constraints_ok is False), Decimal(0))
     digest = _canonical_sha256(preview, binding, admissions if admission_previews is not None else None)
     refs = tuple(dict.fromkeys((*binding.evidence_refs, f"placement-adapter:v1:{digest[:16]}")))
 
@@ -450,7 +455,7 @@ def adapt_placement_preview(
         commitment_kind=binding.commitment_kind,
         contract_eligible=binding.contract_eligible,
         rescheduling_allowed=binding.rescheduling_allowed,
-        compatible_qty=compatible_qty,
+        compatible_qty=movable_qty,
         hardware_available_qty=binding.hardware_available_qty,
         workload_constraints_ok=pool_constraints_ok,
         switching_cost_per_unit=binding.switching_cost_per_unit,

@@ -108,6 +108,9 @@ SERVICE_UNITS: dict[str, frozenset[str]] = {
     "adjustment": frozenset({"usd"}),
 }
 
+# What an export writes when it does not say where the usage ran.
+_NO_REGION = frozenset({"", "global", "unknown", "unassigned", "unspecified", "none", "null", "n/a"})
+
 DEFAULT_GRAIN = ("invoice_id", "period_start", "period_end", "region", "sku", "pricing_model", "term")
 
 
@@ -402,6 +405,7 @@ def normalize_rows(
             raise UnitMismatchError(f"row {idx}: unit {unit} is not valid for service {service}.")
         if unit is None and (purchased is not None or used is not None):
             raise UnitMismatchError(f"row {idx}: quantity without a unit.")
+        region = (canon.get("region") or "").strip() or "global"
         gross = opt_dec(canon.get("gross_cost"), field=f"row {idx} gross_cost", currency=currency)
         billed = purchased if pricing == "committed" else used
         if gross is None:
@@ -421,6 +425,9 @@ def normalize_rows(
             if pricing != "committed" and (purchased or ZERO) > (used or ZERO):
                 raise InvoiceError(f"row {idx}: purchased quantity above use on a row whose pricing model is "
                                    f"{pricing}, not committed.")
+            # Commitments serve their own region only, so an unnamed region would hide a possible match.
+            if region.casefold() in _NO_REGION and (purchased or used or gross):
+                raise InvoiceError(f"row {idx}: accelerator charge without a named region.")
         credit = opt_dec(canon.get("credit"), field=f"row {idx} credit", currency=currency) or ZERO
         if credit > 0:
             credit = -credit
@@ -445,7 +452,7 @@ def normalize_rows(
                 period_end=p_end,
                 currency=currency,
                 service=service,
-                region=(canon.get("region") or "global").strip(),
+                region=region,
                 sku=sku,
                 pricing_model=pricing,
                 term=(canon.get("term") or "").strip(),
