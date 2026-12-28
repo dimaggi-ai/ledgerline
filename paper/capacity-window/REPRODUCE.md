@@ -51,3 +51,13 @@ Daily sums are rounded to 6 decimals before weekly aggregation.
 [Capacity Window instructions](../../research/capacity-window/README.md#run-it)
 to regenerate the simulation database and reports. Compare tracked results
 with the pinned baseline. No trace is used in that simulation.
+
+**DERIVED · test scope.** The [GitHub workflow](../../.github/workflows/ci.yml)
+does not run this paper's tests. Run the paper-specific discovery command
+above separately. Green repository CI alone cannot verify these scores.
+
+**SIMULATED · added after scoring.** Run
+`python3 paper/capacity-window/check_adapter.py` from the root to reproduce
+the additional generator sensitivities. It creates disposable copies of
+the source and prints the generator WAPE row and paired system comparison
+for each growth specification. The original checkout stays unchanged.

@@ -59,3 +59,11 @@ the new calculations, but are exploratory because the primary scores are known.
   Omit affected weeks from histories and targets, keeping time fixed.
   This heuristic cannot certify full coverage. A low-volume day may be real.
   With no eligible pairs report unavailable. Publish daily hours and row counts.
+
+## SIMULATED · 2026-12-28 second amendment — added after scoring
+
+A peer reported additional simulation sensitivities before this replication.
+Change only the generator exponent in disposable source copies. Compare
+plain h and matched D(h) with the original h D(39)/39. Report generator
+52-week WAPE and the same drivers firm-only minus balanced generator
+comparison. These are post-hoc robustness checks, not independent holdouts.

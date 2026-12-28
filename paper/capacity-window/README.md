@@ -21,7 +21,7 @@ already do. The lower modeled cost came with **higher cash spending**.
 
 **DERIVED** — We also test whether recent growth predicts allocated hours in
 a public inference trace. Repeating the last week beat both growth methods
-at the near horizons. This checks a forecast input. It cannot tell us
+at 1 and 4 weeks. This checks a forecast input. It cannot tell us
 what a reservation was worth.
 
 ## The deadline that sets the price
