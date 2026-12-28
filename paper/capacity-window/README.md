@@ -21,7 +21,7 @@ already do. The lower modeled cost came with **higher cash spending**.
 
 **DERIVED** — We also test whether recent growth predicts allocated hours in
 a public inference trace. Repeating the last week beat both growth methods
-at every tested horizon. This checks a forecast input. It cannot tell us
+at the near horizons. This checks a forecast input. It cannot tell us
 what a reservation was worth.
 
 ## The deadline that sets the price
@@ -141,7 +141,20 @@ recent week. Trend extrapolates fitted log growth with weekly damping.
 The generator applies Ledgerline's mixed-inference median shape and
 constant equivalent growth to the same fit. The secondary control holds
 the fitted level flat. Literal persistence differs from the simulation's
-“last value”, which estimates level from multiple observations.
+“last value”. The [fit](../../src/ledgerline/capacity_window/forecast.py)
+moves the last 4 usable log observations to the cutoff using fitted growth,
+then exponentiates their mean to obtain L. The [study](../../src/ledgerline/capacity_window/study.py)
+switches off future growth for that baseline. Our flat L control uses the
+same point construction on a shorter fit, without sampled noise.
+
+**DERIVED · adapter limitation, added after scoring.** In both the trace
+and the simulation the generator spreads damped growth over 39 weeks.
+At horizons of 1 and 13 weeks the multipliers on fitted log growth are
+0.23 and 2.95 versus 0.90 and 6.71 for the trend. This dampens short-term
+response and can help or hurt depending on growth. The simulated comparison
+therefore tests that configured adapter. The additional plain host control
+uses the same shape with undamped growth. We did not test forecast bands
+on the trace.
 
 **DERIVED · each cell shows WAPE / signed bias / wins against persistence.**
 Divide the sum of absolute errors and the sum of signed forecast-minus-actual
@@ -150,19 +163,44 @@ requires strictly smaller absolute error at that origin. [Full scores](scores.js
 
 | Method | 1 week · 16 pairs | 4 weeks · 14 pairs | 13 weeks · 5 pairs |
 |---|---:|---:|---:|
-| Persistence | **4.85%** / +2.09% / — | **7.37%** / +6.07% / — | **23.35%** / +23.35% / — |
+| Persistence | **4.85%** / +2.09% / — | **7.37%** / +6.07% / — | 23.35% / +23.35% / — |
 | Short trend | 6.50% / +3.08% / 5 | 11.69% / +6.40% / 4 | 32.57% / +32.57% / 2 |
 | Ledgerline generator | 6.05% / +3.42% / 7 | 9.78% / +6.91% / 4 | 28.46% / +28.46% / 1 |
+| Plain host (added after scoring) | 6.58% / +3.03% / 4 | 12.57% / +5.84% / 5 | 39.99% / +39.11% / 2 |
 | Fitted level | 5.92% / +3.54% / 8 | 9.63% / +7.54% / 3 | 26.86% / +26.86% / 2 |
 
-**DERIVED** — Repeating the last observation had the lowest WAPE at every
-horizon. Even the fitted level beat both growth methods on aggregate error.
-At 13 weeks every method overpredicted across the scored origins. Only 5
-overlapping comparisons from one fleet support that column. Different
+**DERIVED** — At 1 and 4 weeks persistence had lower WAPE than the original
+growth methods. At 13 weeks there are only 5 overlapping pairs. We report
+the numbers without ranking the methods or drawing conclusions there. Different
 horizons cover different target weeks. These scores do not establish a
 general ranking or a deterioration rate. No launch calendar, approval dates
 or contract prices are available. This test cannot evaluate the drivers
 forecast, 26-week or longer decisions, or the value of a reservation.
+
+### Coverage sensitivity · added after scoring
+
+**DERIVED** — We found 0 segments outside the finite, nonnegative bounds
+with GPU-hours ≤ 24 × GPU count. No observed internal day fell below half
+the median row count of its neighbors within 3 days. We excluded days 0
+and 181 as potentially partial, dropping their weeks without shifting
+dates. Day 172 remains missing. This screen does not establish completeness.
+[Daily hours and segment counts](observed.json) are keyed by relative day.
+
+**DERIVED · WAPE after excluding boundary weeks.** All scores and signed
+biases are in [scores.json](scores.json).
+
+| Method | 1 week · 15 pairs | 4 weeks · 12 pairs | 13 weeks · 3 pairs |
+|---|---:|---:|---:|
+| Persistence | 4.62% | 6.41% | 21.96% |
+| Short trend | 6.29% | 10.52% | 35.80% |
+| Ledgerline generator | 5.95% | 8.69% | 32.28% |
+| Plain host | 6.36% | 11.44% | 40.71% |
+| Fitted level | 5.87% | 8.59% | 31.01% |
+
+**DERIVED** — At 1 and 4 weeks removing damping increased host WAPE
+both with and without the boundary weeks. The adapter reduced the modeled
+growth response, but here that helped the generator on absolute error.
+The trace cannot tell us whether the same holds in the simulated world.
 
 ## Decision implications
 

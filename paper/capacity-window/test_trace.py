@@ -62,3 +62,30 @@ class TraceTests(unittest.TestCase):
                 wins = '—' if name == 'persistence' else item['wins']
                 cell = f"{item['wape_pct']:.2f}% / {item['bias_pct']:+.2f}% / {wins}"
                 self.assertIn(cell, text.replace('**', ''))
+
+    def test_sensitivity_and_plain_host(self):
+        import math
+        from score_trace import excluded
+        from ledgerline.capacity_window.study import host_shape
+        counts = {str(i): 100 for i in self.days}
+        counts['40'] = 49
+        counts['80'] = 50
+        data = {'daily_rows': counts, 'rows': sum(counts.values()), 'violations': {'90': 1}}
+        self.assertEqual(excluded(data), [0, 40, 90, 181])
+        self.assertIsNone(score({}, 13)['scores'])
+        h = 4
+        out = predict([math.exp(i/100) for i in range(8)], h)
+        self.assertAlmostEqual(out['plain_host'], math.exp(.11)*host_shape('inference_mixed')[1, h-1])
+
+    def test_published_sensitivity(self):
+        import json
+        from pathlib import Path
+        from score_trace import excluded
+        root = Path(__file__).parent
+        obs = json.loads((root / 'observed.json').read_text())
+        series = weekly({int(k): v for k,v in obs['daily'].items()})
+        expected = json.loads((root / 'scores.json').read_text())
+        self.assertEqual(excluded(obs), expected['excluded_days_sensitivity'])
+        clean = {i:v for i,v in series.items() if i not in {d//7 for d in excluded(obs)}}
+        for h in (1, 4, 13):
+            self.assertEqual(score(clean, h), expected['sensitivity'][str(h)])

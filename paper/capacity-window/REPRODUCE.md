@@ -3,7 +3,9 @@
 **DERIVED · environment and procedure.** Run from the repository root in a
 fresh Python 3.12 environment. The empirical [plan](PLAN.md) was committed
 as [7d9125e](https://github.com/dimaggi-ai/ledgerline/commit/7d9125ef13508ab7580e00fb98d25a6f144408e0)
-before scoring. Start with the published daily aggregates to check the arithmetic.
+before primary scoring. The first script and results were committed together.
+The [dated amendment and revised scorer](https://github.com/dimaggi-ai/ledgerline/commit/8dfa18ca57f8bae93dee84c013dd335060c3828e)
+were committed after primary scoring and before the new calculations. Start with the published daily aggregates to check the arithmetic.
 
 ```sh
 python3 -m pip install numpy==2.3.3 duckdb==1.4.3
@@ -24,7 +26,7 @@ research uses. We assume no permission to republish records.
 empty temporary directory on a filesystem supporting sparse files. Keep it
 outside the checkout. This requires internet access. The logical archive and
 partial Parquet files together exceed 20 GB. Only the index, shard tails,
-and compressed day and gpu_hours chunks need to travel over the network.
+and compressed day, gpu_count and gpu_hours chunks need to travel over the network.
 
 ```sh
 set -eu

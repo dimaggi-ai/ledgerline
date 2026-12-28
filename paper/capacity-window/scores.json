@@ -27,6 +27,138 @@
     "23": 12162910.511109,
     "25": 11371244.244445
   },
+  "excluded_days_sensitivity": [
+    0,
+    181
+  ],
+  "sensitivity": {
+    "1": {
+      "pairs": 15,
+      "origins": [
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22
+      ],
+      "scores": {
+        "persistence": {
+          "wape_pct": 4.619375,
+          "bias_pct": 1.650607,
+          "wins": 0
+        },
+        "trend": {
+          "wape_pct": 6.290615,
+          "bias_pct": 2.609963,
+          "wins": 5
+        },
+        "generator": {
+          "wape_pct": 5.953784,
+          "bias_pct": 3.132529,
+          "wins": 6
+        },
+        "plain_host": {
+          "wape_pct": 6.35997,
+          "bias_pct": 2.533226,
+          "wins": 4
+        },
+        "level": {
+          "wape_pct": 5.870871,
+          "bias_pct": 3.311176,
+          "wins": 7
+        }
+      }
+    },
+    "4": {
+      "pairs": 12,
+      "origins": [
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19
+      ],
+      "scores": {
+        "persistence": {
+          "wape_pct": 6.408118,
+          "bias_pct": 4.908578,
+          "wins": 0
+        },
+        "trend": {
+          "wape_pct": 10.520411,
+          "bias_pct": 4.413054,
+          "wins": 4
+        },
+        "generator": {
+          "wape_pct": 8.694043,
+          "bias_pct": 5.369663,
+          "wins": 4
+        },
+        "plain_host": {
+          "wape_pct": 11.435071,
+          "bias_pct": 3.668618,
+          "wins": 4
+        },
+        "level": {
+          "wape_pct": 8.585671,
+          "bias_pct": 6.178053,
+          "wins": 2
+        }
+      }
+    },
+    "13": {
+      "pairs": 3,
+      "origins": [
+        8,
+        9,
+        10
+      ],
+      "scores": {
+        "persistence": {
+          "wape_pct": 21.962877,
+          "bias_pct": 21.962877,
+          "wins": 0
+        },
+        "trend": {
+          "wape_pct": 35.801052,
+          "bias_pct": 35.801052,
+          "wins": 1
+        },
+        "generator": {
+          "wape_pct": 32.275943,
+          "bias_pct": 32.275943,
+          "wins": 0
+        },
+        "plain_host": {
+          "wape_pct": 40.708863,
+          "bias_pct": 40.708863,
+          "wins": 1
+        },
+        "level": {
+          "wape_pct": 31.009567,
+          "bias_pct": 31.009567,
+          "wins": 0
+        }
+      }
+    }
+  },
   "by_horizon": {
     "1": {
       "pairs": 16,
@@ -63,6 +195,11 @@
           "wape_pct": 6.047883,
           "bias_pct": 3.424067,
           "wins": 7
+        },
+        "plain_host": {
+          "wape_pct": 6.584868,
+          "bias_pct": 3.02593,
+          "wins": 4
         },
         "level": {
           "wape_pct": 5.92465,
@@ -105,6 +242,11 @@
           "bias_pct": 6.905503,
           "wins": 4
         },
+        "plain_host": {
+          "wape_pct": 12.570362,
+          "bias_pct": 5.84429,
+          "wins": 5
+        },
         "level": {
           "wape_pct": 9.625853,
           "bias_pct": 7.540755,
@@ -136,6 +278,11 @@
           "wape_pct": 28.45798,
           "bias_pct": 28.45798,
           "wins": 1
+        },
+        "plain_host": {
+          "wape_pct": 39.988791,
+          "bias_pct": 39.105257,
+          "wins": 2
         },
         "level": {
           "wape_pct": 26.862233,
