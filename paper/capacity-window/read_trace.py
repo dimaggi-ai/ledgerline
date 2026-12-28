@@ -1,4 +1,4 @@
-"""Fetch only the two needed columns of the stored ZIP. Never extract archive paths."""
+"""Fetch only the three needed columns of the stored ZIP. Never extract archive paths."""
 import concurrent.futures
 import hashlib
 import json
@@ -95,14 +95,15 @@ def main():
             groups = db.execute("""
                 SELECT row_group_id,
                        count(*) FILTER (WHERE path_in_schema = 'day'),
-                       count(*) FILTER (WHERE path_in_schema = 'gpu_hours')
+                       count(*) FILTER (WHERE path_in_schema = 'gpu_hours'),
+                       count(*) FILTER (WHERE path_in_schema = 'gpu_count')
                 FROM parquet_metadata(?) GROUP BY row_group_id
             """, [str(path)]).fetchall()
-            if not groups or any((days, hours) != (1, 1) for _, days, hours in groups):
+            if not groups or any((days, hours, counts) != (1, 1, 1) for _, days, hours, counts in groups):
                 raise ValueError("Missing or duplicate column")
             rows = db.execute("""
                 SELECT coalesce(dictionary_page_offset, data_page_offset), total_compressed_size
-                FROM parquet_metadata(?) WHERE path_in_schema IN ('day','gpu_hours')
+                FROM parquet_metadata(?) WHERE path_in_schema IN ('day','gpu_hours','gpu_count')
                 ORDER BY 1
             """, [str(path)]).fetchall()
             for offset, size in rows:
@@ -115,14 +116,18 @@ def main():
                 f.write(chunk)
     rows = db.execute("""
         SELECT day, count(*), fsum(gpu_hours),
-               count(*) FILTER (WHERE gpu_hours IS NULL OR NOT isfinite(gpu_hours) OR gpu_hours < 0)
+               count(*) FILTER (WHERE gpu_hours IS NULL OR NOT isfinite(gpu_hours) OR gpu_hours < 0
+                    OR gpu_count IS NULL OR NOT isfinite(gpu_count) OR gpu_count < 0
+                    OR gpu_hours > 24 * gpu_count)
         FROM read_parquet(?) GROUP BY day ORDER BY day
     """, [list(dict.fromkeys(str(job[1]) for job in jobs))]).fetchall()
     if (len(hashes) != 61 or {r[0] for r in rows} != set(range(182)) - {172}
-            or sum(r[1] for r in rows) != 145083117 or any(r[3] for r in rows)):
+            or sum(r[1] for r in rows) != 145083117):
         raise ValueError("Unexpected coverage or hours")
-    print(json.dumps({'classes': {'etag': 'EXTERNAL', 'rows': 'EXTERNAL', 'footer_and_columns_sha256': 'DERIVED', 'daily': 'DERIVED'}, 'etag': ETAG, 'rows': sum(r[1] for r in rows),
+    print(json.dumps({'classes': {'etag': 'EXTERNAL', 'rows': 'EXTERNAL', 'footer_and_columns_sha256': 'DERIVED', 'daily': 'DERIVED', 'daily_rows': 'DERIVED', 'violations': 'DERIVED'}, 'etag': ETAG, 'rows': sum(r[1] for r in rows),
                       'footer_and_columns_sha256': {str(k): v.hexdigest() for k,v in hashes.items()},
+                      'daily_rows': {str(d): n for d,n,_,_ in rows},
+                      'violations': {str(d): k for d,_,_,k in rows if k},
                       'daily': {str(d): round(total, 6) for d, _, total, _ in rows}}, indent=2))
 
 

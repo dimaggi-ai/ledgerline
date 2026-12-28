@@ -34,3 +34,28 @@ No independence claims, interval inference or extrapolation to 26+ weeks.
 Allocation is supply-capped, not latent need, delivered tokens or fabric-qualified
 capacity. No launch calendar, approval timing, prices or purchase outcomes are
 observed. Neither drivers nor reservation economics can be tested here.
+
+## DERIVED · 2026-12-28 amendment — added after scoring
+
+The primary horizon counts are 16, 14 and 5 pairs. Report the 13-week
+column descriptively only, without ranking or conclusions. No forecast
+bands were tested. Before the plan commit we had inspected release docs,
+schema, published counts, the missing day, archive headers, sample bytes
+and ZIP layout, and had begun partial downloads. We had not computed daily
+or weekly totals or trace scores. Prior simulation results were known.
+The original plan preceded trace scoring. The original scorer and results
+were committed together at 4fb1ef4. This amendment and revised code precede
+the new calculations, but are exploratory because the primary scores are known.
+
+* Keep all original scores visible. Add a secondary host control, identical
+  except for undamped growth L exp(g h) times the same median shape.
+* Fetch gpu_count. Check finite nonnegative counts and finite hours within
+  [0, 24 × gpu_count] per segment, without tolerance. Report violations.
+  Preserve raw primary aggregates. In a separate sensitivity omit entire
+  weeks containing any invalid segment. Never clip hours or impute days.
+* In that sensitivity also exclude boundary days 0 and 181 regardless
+  of volume. Flag internal days whose segment count is below half the
+  median of other observed days within 3 calendar days either side.
+  Omit affected weeks from histories and targets, keeping time fixed.
+  This heuristic cannot certify full coverage. A low-volume day may be real.
+  With no eligible pairs report unavailable. Publish daily hours and row counts.

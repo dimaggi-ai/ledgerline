@@ -1,6 +1,7 @@
 """Rolling forecasts against observed allocations. See PLAN.md for scope."""
 import json
 import math
+from statistics import median
 from pathlib import Path
 import sys
 
@@ -28,6 +29,7 @@ def predict(history, h):
         'persistence': history[-1],
         'trend': fit.level * math.exp(fit.growth * reach(h)),
         'generator': fit.level * math.exp(fit.growth * h * reach(39)/39) * shape,
+        'plain_host': fit.level * math.exp(fit.growth * h) * shape,
         'level': fit.level,
     }
 
@@ -40,6 +42,8 @@ def score(series, h):
             continue
         pairs.append((origin, series[origin+h], predict(history, h)))
     total = math.fsum(y for _, y, _ in pairs)
+    if not pairs:
+        return {'pairs': 0, 'origins': [], 'scores': None}
     if total <= 0:
         raise ValueError('undefined WAPE')
     results = {}
@@ -53,8 +57,24 @@ def score(series, h):
     return {'pairs': len(pairs), 'origins': [i for i, _, _ in pairs], 'scores': results}
 
 
+def excluded(data):
+    counts = {int(k): v for k,v in data['daily_rows'].items()}
+    if set(counts) != set(range(182)) - {172} or sum(counts.values()) != data['rows']:
+        raise ValueError('row coverage')
+    drop = {0, 181} | set(map(int, data['violations']))
+    for day, n in counts.items():
+        nearby = [m for d,m in counts.items() if 0 < abs(day-d) <= 3]
+        if n < median(nearby)/2:
+            drop.add(day)
+    return sorted(drop)
+
+
 if __name__ == '__main__':
     data = json.loads(Path(sys.argv[1]).read_text())
     series = weekly({int(k): v for k, v in data['daily'].items()})
+    drop = excluded(data)
+    clean = {k:v for k,v in series.items() if k not in {d//7 for d in drop}}
     print(json.dumps({'class': 'DERIVED', 'weekly_gpu_hours': series,
+                      'excluded_days_sensitivity': drop,
+                      'sensitivity': {h: score(clean, h) for h in (1, 4, 13)},
                       'by_horizon': {h: score(series, h) for h in (1, 4, 13)}}, indent=2))
