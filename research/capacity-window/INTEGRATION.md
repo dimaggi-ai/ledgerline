@@ -95,16 +95,18 @@ On 26 December 2026, on one Linux machine with four cores.
 | the package installed into an empty environment and run from there | the same twelve files |
 | `snapshot.html` in Chromium, light, dark and phone width | nothing overflows, no errors, no network requests |
 
-Not run: Ledgerline's automated checks on GitHub, which start with a pull request or a push to `main`. The same steps pass here on Python 3.12. The new SQL on DuckDB or BigQuery. Anything on real measurements, because there are none.
+Ledgerline's automated checks on GitHub first ran on this work on 28 December 2026, and they passed. They don't run the paper's own tests.
+
+Not run: the new SQL on DuckDB or BigQuery, and the planner on real measurements, because there are none. The [paper](../../paper/capacity-window/README.md) scores simple forecasts, and no purchase decision, on a public trace.
 
 ## Problems found in Ledgerline
 
-None of these was changed. All were reproduced on revision `b9ed9c3`.
+This project changed none of these. All were reproduced on revision `b9ed9c3`, and the line numbers refer to it. The first two have since changed in pull request 16.
 
 | Where | What happens |
 |---|---|
-| `commitments.py:244` | The fit gate averages demand over the contract. 512 devices needed in one week of four are rejected, and 0, 0, 0, 2,048 pass |
-| `simulation.py:1083` | The gates only advise. All 8 baseline tranches fail one and are bought anyway |
+| `commitments.py:244` | The fit gate averages demand over the contract. 512 devices needed in one week of four are rejected, and 0, 0, 0, 2,048 pass. Since then the second case is rejected too, for idle weeks, and the gate reports the peak week and its shortfall |
+| `simulation.py:1083` | The gates only advise. All 8 baseline tranches fail one and are bought anyway. Since then host CPU is sized per family and all 8 pass, but the gates still only advise |
 | `simulation.py:1083` | Those gates see realized demand to the end of the horizon, so they know more than a planner would |
 | `simulation.py:794` | "Actual" demand is the forecast's own median with 4.5% noise, so forecast error is small by construction |
 | `simulation.py:783` | A take-or-pay contract costs nothing while its vendor is late, though no relief clause says so |
