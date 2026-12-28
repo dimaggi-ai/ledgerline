@@ -20,7 +20,7 @@ of drivers plus firm-only over a balanced benchmark came mostly from buying more
 already do. The lower modeled cost came with **higher cash spending**.
 
 **DERIVED** — We also test whether recent growth predicts allocated hours in
-a public inference trace. Repeating the last week beat both growth methods
+a public inference trace. Repeating the last week beat the growth models
 at 1 and 4 weeks. This checks a forecast input. It cannot tell us
 what a reservation was worth.
 
@@ -30,8 +30,8 @@ what a reservation was worth.
 A run needs 512 connected devices in week 78. The last exercise week is
 the earlier of contractual expiry (week 5) and need less delivery lead
 (78 − 73 = 5). Approval probability is 60%. Waiting after approval costs
-an expected $160,000 because spot at $120,000 and a missed run at $200,000
-are equally likely. Before approval, waiting therefore costs $96,000.
+an expected \$160,000 because spot at \$120,000 and a missed run at \$200,000
+are equally likely. Before approval, waiting therefore costs \$96,000.
 
 **SIMULATED · expected USD, including missed work**
 
@@ -52,17 +52,17 @@ q must exceed 26/36 (about 72.2%) to win strictly. At equality the
 buyer is indifferent. This threshold belongs to these terms only.
 
 **SIMULATED** — Timing matters again if delivery fails. At 10% late-delivery
-risk, early warning with a spot fallback costs $79,600 to reserve. Discover
-the failure on the day and it costs $82,000. A hard $100,000 cash limit
-also rules out the timely reservation because exercise can cost $110,000
+risk, early warning with a spot fallback costs \$79,600 to reserve. Discover
+the failure on the day and it costs \$82,000. A hard \$100,000 cash limit
+also rules out the timely reservation because exercise can cost \$110,000
 including the premium.
 
 **SIMULATED** — [Two sites](../../research/capacity-window/results/decision_record.md).
 The largest installed island at the eligible site holds 256 devices. Loose
 devices cannot substitute for a connected block of 512. With approval
-expected in week 9, the reservation costs $11.82M in expectation ($11.64M
-cash plus $0.18M shortfall loss) versus $14.06M firm. Exercising commits the buyer to
-$16.11M in total cash payments over time. Moving the answer 5 weeks to week 14 crosses the week 13
+expected in week 9, the reservation costs \$11.82M in expectation (\$11.64M
+cash plus \$0.18M shortfall loss) versus \$14.06M firm. Exercising commits the buyer to
+\$16.11M in total cash payments over time. Moving the answer 5 weeks to week 14 crosses the week 13
 deadline by just 1 week and makes firm preferable. A planner needs the
 answer date, a deliverable topology and the peak cash requirement.
 
@@ -88,18 +88,18 @@ bootstrap intervals. Negative favors the change.** [Comparison table](../../rese
 | Further change, drivers firm-only → reservation rule | +0.00 | +0.00 to +0.01 | Protocol |
 
 **SIMULATED** — The full path ends with firm-only. Rounding affects the sum.
-Holding balanced coverage fixed instead gives the forecast a −$8.59M
-effect. Attribution depends on order. Cash rose from $48.4M to $62.9M
-while estimated shortfall loss fell from $60.2M to $31.6M. The model prices
+Holding balanced coverage fixed instead gives the forecast a −\$8.59M
+effect. Attribution depends on order. Cash rose from \$48.4M to \$62.9M
+while estimated shortfall loss fell from \$60.2M to \$31.6M. The model prices
 unserved work at 2.5 times firm price, treating research and serving alike.
 An organization with different penalties should recompute the entire ranking.
 
 **SIMULATED** — The [unrounded comparison in dollars](../../research/capacity-window/results/summary.json)
-is +$3,610.88 per world (interval $0 to +$10,832.64). Only 0.008 blocks
+is +\$3,610.88 per world (interval \$0 to +\$10,832.64). Only 0.008 blocks
 per world were reserved on average with drivers, versus 2.858 with the
 generator. This mostly compares two rules that
 made the same choice. Cutting premium and strike together from 0.125 and
-1.25 times firm to 0.02 and 1.00 produced −$2.39M (−$3.63M to −$1.27M).
+1.25 times firm to 0.02 and 1.00 produced −\$2.39M (−\$3.63M to −\$1.27M).
 That joint change cannot isolate a premium effect. In a pool, other
 jobs can absorb spare firm capacity if a run is canceled. The [single-run
 comparison](../../research/capacity-window/results/policy_comparison.md#one-run-one-block)
@@ -107,11 +107,11 @@ instead leaves unused capacity stranded. Across 400 simulated problems with
 correct inputs, the decision rule cost 0.740 times firm versus 0.829 for
 buying firm when likely. The cases differ in more than pooling, so the
 contrast does not identify a causal pooling effect. Under surge, aggressive
-coverage cost $139.1M versus $143.1M firm-only on the same drivers forecast.
+coverage cost \$139.1M versus \$143.1M firm-only on the same drivers forecast.
 
 **SIMULATED** — There are 120 worlds but only 20 independent seed groups,
 each replayed under 6 regimes. Resampling worlds gave a misleading interval
-of −$2.63M to −$0.13M for firm-only against aggressive. Resampling whole
+of −\$2.63M to −\$0.13M for firm-only against aggressive. Resampling whole
 seeds includes zero, so the protocol favors the simpler aggressive mix.
 This is an unresolved difference, not proof of equal cost. The simulation
 protocol reports its own timing without a prior commit to establish it.
@@ -122,6 +122,21 @@ At 52 weeks the drivers forecast missed by 20.5% WAPE versus 31.1% for
 the generator. At 78 weeks its WAPE was 30.1%, bias −25.9%, and the nominal
 80% band covered 56%. An improving relative score can still leave the
 buyer systematically short.
+
+**SIMULATED · added after scoring.** A [replication with the same worlds](check_adapter.py)
+changes only the generator's growth exponent. The final column compares
+drivers firm-only against that generator with balanced coverage, in millions
+of USD per world with 95% seed intervals.
+
+| Generator growth | 52-week WAPE | System cost difference |
+|---|---:|---:|
+| Original constant equivalent | 31.1% | −14.16 (−18.59 to −10.05) |
+| Plain growth | 80.9% | −27.00 (−33.04 to −20.28) |
+| Same weekly fade as trend | 30.9% | −13.89 (−18.26 to −9.78) |
+
+**SIMULATED** — Undamped growth makes the comparator substantially weaker.
+Matching the fade narrows the system difference slightly. These comparisons
+change the forecast used by the benchmark and do not measure reservation value.
 
 ## What a public inference trace can tell us
 
@@ -147,7 +162,7 @@ then exponentiates their mean to obtain L. The [study](../../src/ledgerline/capa
 switches off future growth for that baseline. Our flat L control uses the
 same point construction on a shorter fit, without sampled noise.
 
-**DERIVED · adapter limitation, added after scoring.** In both the trace
+**DERIVED · adapter sensitivity, added after scoring.** In both the trace
 and the simulation the generator spreads damped growth over 39 weeks.
 At horizons of 1 and 13 weeks the multipliers on fitted log growth are
 0.23 and 2.95 versus 0.90 and 6.71 for the trend. This dampens short-term
