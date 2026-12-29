@@ -1,0 +1,582 @@
+{
+  "schema": "ledgerline-shortfall-report/v1",
+  "input_sha256": "882ef98f94078d3df9476ae246aefac6c14690950d71ba9adab827b3743d3af1",
+  "evidence_class": "SIMULATED",
+  "scope": {
+    "cluster": "example-1",
+    "region": "Singapore",
+    "hardware_family": "nvidia_h200_nvl",
+    "workload_class": "training",
+    "gpus_per_node": 8,
+    "currency": "USD",
+    "window_start": "2026-12-14T01:00:00Z",
+    "window_end": "2026-12-14T02:00:00Z",
+    "decision_time": "2026-12-14T02:00:00Z"
+  },
+  "fabric_assumptions": {
+    "A": {
+      "site": "sin-1",
+      "scale_out": "InfiniBand NDR",
+      "gbps_per_gpu": 400,
+      "as_of": "2026-12-10",
+      "source": "synthetic"
+    },
+    "B": {
+      "site": "sin-1",
+      "scale_out": "InfiniBand NDR",
+      "gbps_per_gpu": 400,
+      "as_of": "2026-12-10",
+      "source": "synthetic"
+    }
+  },
+  "decision": {
+    "status": "wait",
+    "recommended": {
+      "action_ids": [],
+      "incremental_cost": "0.00",
+      "first_waiting_job_finishes": "2026-12-14T03:00:00Z",
+      "misses_deadline": [],
+      "spare_hours_before_first_miss": 2,
+      "relies_on_expected_delivery": {},
+      "assumptions": [
+        "Nothing is changed. Late nodes arrive only if an expected date is recorded."
+      ],
+      "constraint_addressed": []
+    },
+    "if_nothing_changes": {
+      "action_ids": [],
+      "incremental_cost": "0.00",
+      "first_waiting_job_finishes": "2026-12-14T03:00:00Z",
+      "misses_deadline": [],
+      "spare_hours_before_first_miss": 2,
+      "relies_on_expected_delivery": {},
+      "assumptions": [
+        "Nothing is changed. Late nodes arrive only if an expected date is recorded."
+      ],
+      "constraint_addressed": []
+    },
+    "ruled_out": [
+      {
+        "action_ids": [
+          "recable-node-3"
+        ],
+        "incremental_cost": "400.00",
+        "first_waiting_job_finishes": "2026-12-14T03:00:00Z",
+        "misses_deadline": [],
+        "spare_hours_before_first_miss": 2,
+        "relies_on_expected_delivery": {},
+        "assumptions": [
+          "Two spare ports exist on fabric A."
+        ],
+        "constraint_addressed": [
+          "fabric split"
+        ],
+        "ruled_out_because": "costs more for the same deadlines met"
+      },
+      {
+        "action_ids": [
+          "finish-power-work"
+        ],
+        "incremental_cost": "900.00",
+        "first_waiting_job_finishes": "2026-12-14T03:00:00Z",
+        "misses_deadline": [],
+        "spare_hours_before_first_miss": 2,
+        "relies_on_expected_delivery": {},
+        "assumptions": [
+          "An electrician is on site."
+        ],
+        "constraint_addressed": [
+          "late delivery"
+        ],
+        "ruled_out_because": "costs more for the same deadlines met"
+      },
+      {
+        "action_ids": [
+          "rent-two-nodes"
+        ],
+        "incremental_cost": "2400.00",
+        "first_waiting_job_finishes": "2026-12-14T03:00:00Z",
+        "misses_deadline": [],
+        "spare_hours_before_first_miss": 2,
+        "relies_on_expected_delivery": {},
+        "assumptions": [
+          "The rented nodes join fabric A."
+        ],
+        "constraint_addressed": [
+          "capacity"
+        ],
+        "ruled_out_because": "costs more for the same deadlines met"
+      }
+    ],
+    "options_missing_cost_or_lead_time": [],
+    "every_combination_tried": true,
+    "would_change_if": [
+      "The work finishes more than 2 hours later than modeled.",
+      "New work is submitted before the waiting work starts."
+    ],
+    "smallest_next_check": null,
+    "prediction": {
+      "job-2": "2026-12-14T03:00:00Z"
+    },
+    "prediction_if_waiting": {
+      "job-2": "2026-12-14T03:00:00Z"
+    }
+  },
+  "cause": {
+    "status": "constraint_found",
+    "smallest_fixes": [
+      [
+        "delivery_on_time",
+        "no_fabric_limit"
+      ]
+    ],
+    "unmet_gpu_hours_recovered_by_one_fix": {
+      "delivery_on_time": 0,
+      "no_fabric_limit": 0
+    }
+  },
+  "window": {
+    "accepted_gpu_hours": 24,
+    "held_gpu_hours": 16,
+    "held_but_not_requested_gpu_hours": 0,
+    "useful_gpu_hours": 16,
+    "jobs_completed": 1,
+    "idle_while_work_waited_gpu_hours": 8,
+    "idle_with_no_known_work_gpu_hours": 0,
+    "idle_recovery_reserve_gpu_hours": 0,
+    "submitted_gpu_hours": 32,
+    "multi_node_jobs_not_needing_one_fabric": [],
+    "unmet_gpu_hours": 16,
+    "unmet_basis": "exact",
+    "demand_change": "unchanged"
+  },
+  "money": {
+    "currency": "USD",
+    "billed": "72.00",
+    "billed_idle": "24.00",
+    "billed_before_acceptance_gpu_hours": 0,
+    "invoice_adjustments": "0.00",
+    "lines_allowing_early_release": [],
+    "modeled_savings": null
+  },
+  "supply": {
+    "nodes": [
+      {
+        "node_id": "node-1",
+        "commitment_line_id": "line-1",
+        "site": "sin-1",
+        "fabric": "A",
+        "fabric_qualified": true,
+        "gpus": 8,
+        "promised_at": "2026-12-14T01:00:00Z",
+        "delivered_at": "2026-12-13T23:00:00Z",
+        "accepted_at": "2026-12-14T00:00:00Z",
+        "usable_at": "2026-12-14T00:00:00Z",
+        "late_steps_hours": {},
+        "readiness_not_recorded": [],
+        "reserved_for_recovery": false
+      },
+      {
+        "node_id": "node-2",
+        "commitment_line_id": "line-1",
+        "site": "sin-1",
+        "fabric": "A",
+        "fabric_qualified": true,
+        "gpus": 8,
+        "promised_at": "2026-12-14T01:00:00Z",
+        "delivered_at": "2026-12-13T23:00:00Z",
+        "accepted_at": "2026-12-14T00:00:00Z",
+        "usable_at": "2026-12-14T00:00:00Z",
+        "late_steps_hours": {},
+        "readiness_not_recorded": [],
+        "reserved_for_recovery": false
+      },
+      {
+        "node_id": "node-3",
+        "commitment_line_id": "line-1",
+        "site": "sin-1",
+        "fabric": "B",
+        "fabric_qualified": true,
+        "gpus": 8,
+        "promised_at": "2026-12-14T01:00:00Z",
+        "delivered_at": "2026-12-13T23:00:00Z",
+        "accepted_at": "2026-12-14T00:00:00Z",
+        "usable_at": "2026-12-14T00:00:00Z",
+        "late_steps_hours": {},
+        "readiness_not_recorded": [],
+        "reserved_for_recovery": false
+      },
+      {
+        "node_id": "node-4",
+        "commitment_line_id": "line-1",
+        "site": "sin-1",
+        "fabric": "A",
+        "fabric_qualified": true,
+        "gpus": 8,
+        "promised_at": "2026-12-14T01:00:00Z",
+        "delivered_at": null,
+        "accepted_at": null,
+        "usable_at": null,
+        "late_steps_hours": {
+          "delivery": null,
+          "acceptance": null,
+          "power": null
+        },
+        "readiness_not_recorded": [],
+        "reserved_for_recovery": false
+      }
+    ],
+    "on_time_nodes": 3,
+    "nodes_due": 4,
+    "plans_accepted_at_first_review": 1,
+    "plans_reviewed": 1,
+    "largest_group_on_one_qualified_fabric_gpus": 16
+  },
+  "replays": [
+    {
+      "fixes": [],
+      "accepted_gpu_hours": 24,
+      "jobs_completed": 1,
+      "held_gpu_hours": 16,
+      "paid_idle_gpu_hours": 8,
+      "unmet_gpu_hours": 16,
+      "bill": "72.00"
+    },
+    {
+      "fixes": [
+        "delivery_on_time"
+      ],
+      "accepted_gpu_hours": 32,
+      "jobs_completed": 1,
+      "held_gpu_hours": 16,
+      "paid_idle_gpu_hours": 16,
+      "unmet_gpu_hours": 16,
+      "bill": "96.00"
+    },
+    {
+      "fixes": [
+        "no_fabric_limit"
+      ],
+      "accepted_gpu_hours": 24,
+      "jobs_completed": 1,
+      "held_gpu_hours": 16,
+      "paid_idle_gpu_hours": 8,
+      "unmet_gpu_hours": 16,
+      "bill": "72.00"
+    },
+    {
+      "fixes": [
+        "delivery_on_time",
+        "no_fabric_limit"
+      ],
+      "accepted_gpu_hours": 32,
+      "jobs_completed": 2,
+      "held_gpu_hours": 32,
+      "paid_idle_gpu_hours": 0,
+      "unmet_gpu_hours": 0,
+      "bill": "96.00"
+    }
+  ],
+  "replay_matches_record": true,
+  "timeline": [
+    {
+      "event_time": "2026-12-13T22:00:00Z",
+      "known_time": "2026-12-13T22:00:00Z",
+      "event_id": "c-1",
+      "revision": 1,
+      "source": "synthetic export",
+      "what": "line-1 bills 3.00 per GPU-hour from acceptance"
+    },
+    {
+      "event_time": "2026-12-13T22:00:00Z",
+      "known_time": "2026-12-13T22:00:00Z",
+      "event_id": "p-1",
+      "revision": 1,
+      "source": "synthetic export",
+      "what": "line-1 plan review 1: accepted"
+    },
+    {
+      "event_time": "2026-12-14T00:00:00Z",
+      "known_time": "2026-12-14T00:00:00Z",
+      "event_id": "d-node-1",
+      "revision": 1,
+      "source": "synthetic export",
+      "what": "node-1 on fabric A: promised 2026-12-14T01:00:00Z, accepted 2026-12-14T00:00:00Z"
+    },
+    {
+      "event_time": "2026-12-14T00:00:00Z",
+      "known_time": "2026-12-14T00:00:00Z",
+      "event_id": "d-node-2",
+      "revision": 1,
+      "source": "synthetic export",
+      "what": "node-2 on fabric A: promised 2026-12-14T01:00:00Z, accepted 2026-12-14T00:00:00Z"
+    },
+    {
+      "event_time": "2026-12-14T00:00:00Z",
+      "known_time": "2026-12-14T00:00:00Z",
+      "event_id": "d-node-3",
+      "revision": 1,
+      "source": "synthetic export",
+      "what": "node-3 on fabric B: promised 2026-12-14T01:00:00Z, accepted 2026-12-14T00:00:00Z"
+    },
+    {
+      "event_time": "2026-12-14T00:00:00Z",
+      "known_time": "2026-12-14T00:00:00Z",
+      "event_id": "d-node-4",
+      "revision": 1,
+      "source": "synthetic export",
+      "what": "node-4 on fabric A: promised 2026-12-14T01:00:00Z, not accepted"
+    },
+    {
+      "event_time": "2026-12-14T00:00:00Z",
+      "known_time": "2026-12-14T00:00:00Z",
+      "event_id": "r-node-1-cooling",
+      "revision": 1,
+      "source": "synthetic export",
+      "what": "node-1 cooling: ready 2026-12-13T23:00:00Z"
+    },
+    {
+      "event_time": "2026-12-14T00:00:00Z",
+      "known_time": "2026-12-14T00:00:00Z",
+      "event_id": "r-node-1-network_path",
+      "revision": 1,
+      "source": "synthetic export",
+      "what": "node-1 network path: ready 2026-12-13T23:00:00Z"
+    },
+    {
+      "event_time": "2026-12-14T00:00:00Z",
+      "known_time": "2026-12-14T00:00:00Z",
+      "event_id": "r-node-1-power",
+      "revision": 1,
+      "source": "synthetic export",
+      "what": "node-1 power: ready 2026-12-13T23:00:00Z"
+    },
+    {
+      "event_time": "2026-12-14T00:00:00Z",
+      "known_time": "2026-12-14T00:00:00Z",
+      "event_id": "r-node-1-rack_space",
+      "revision": 1,
+      "source": "synthetic export",
+      "what": "node-1 rack space: ready 2026-12-13T23:00:00Z"
+    },
+    {
+      "event_time": "2026-12-14T00:00:00Z",
+      "known_time": "2026-12-14T00:00:00Z",
+      "event_id": "r-node-1-storage",
+      "revision": 1,
+      "source": "synthetic export",
+      "what": "node-1 storage: ready 2026-12-13T23:00:00Z"
+    },
+    {
+      "event_time": "2026-12-14T00:00:00Z",
+      "known_time": "2026-12-14T00:00:00Z",
+      "event_id": "r-node-2-cooling",
+      "revision": 1,
+      "source": "synthetic export",
+      "what": "node-2 cooling: ready 2026-12-13T23:00:00Z"
+    },
+    {
+      "event_time": "2026-12-14T00:00:00Z",
+      "known_time": "2026-12-14T00:00:00Z",
+      "event_id": "r-node-2-network_path",
+      "revision": 1,
+      "source": "synthetic export",
+      "what": "node-2 network path: ready 2026-12-13T23:00:00Z"
+    },
+    {
+      "event_time": "2026-12-14T00:00:00Z",
+      "known_time": "2026-12-14T00:00:00Z",
+      "event_id": "r-node-2-power",
+      "revision": 1,
+      "source": "synthetic export",
+      "what": "node-2 power: ready 2026-12-13T23:00:00Z"
+    },
+    {
+      "event_time": "2026-12-14T00:00:00Z",
+      "known_time": "2026-12-14T00:00:00Z",
+      "event_id": "r-node-2-rack_space",
+      "revision": 1,
+      "source": "synthetic export",
+      "what": "node-2 rack space: ready 2026-12-13T23:00:00Z"
+    },
+    {
+      "event_time": "2026-12-14T00:00:00Z",
+      "known_time": "2026-12-14T00:00:00Z",
+      "event_id": "r-node-2-storage",
+      "revision": 1,
+      "source": "synthetic export",
+      "what": "node-2 storage: ready 2026-12-13T23:00:00Z"
+    },
+    {
+      "event_time": "2026-12-14T00:00:00Z",
+      "known_time": "2026-12-14T00:00:00Z",
+      "event_id": "r-node-3-cooling",
+      "revision": 1,
+      "source": "synthetic export",
+      "what": "node-3 cooling: ready 2026-12-13T23:00:00Z"
+    },
+    {
+      "event_time": "2026-12-14T00:00:00Z",
+      "known_time": "2026-12-14T00:00:00Z",
+      "event_id": "r-node-3-network_path",
+      "revision": 1,
+      "source": "synthetic export",
+      "what": "node-3 network path: ready 2026-12-13T23:00:00Z"
+    },
+    {
+      "event_time": "2026-12-14T00:00:00Z",
+      "known_time": "2026-12-14T00:00:00Z",
+      "event_id": "r-node-3-power",
+      "revision": 1,
+      "source": "synthetic export",
+      "what": "node-3 power: ready 2026-12-13T23:00:00Z"
+    },
+    {
+      "event_time": "2026-12-14T00:00:00Z",
+      "known_time": "2026-12-14T00:00:00Z",
+      "event_id": "r-node-3-rack_space",
+      "revision": 1,
+      "source": "synthetic export",
+      "what": "node-3 rack space: ready 2026-12-13T23:00:00Z"
+    },
+    {
+      "event_time": "2026-12-14T00:00:00Z",
+      "known_time": "2026-12-14T00:00:00Z",
+      "event_id": "r-node-3-storage",
+      "revision": 1,
+      "source": "synthetic export",
+      "what": "node-3 storage: ready 2026-12-13T23:00:00Z"
+    },
+    {
+      "event_time": "2026-12-14T00:00:00Z",
+      "known_time": "2026-12-14T00:00:00Z",
+      "event_id": "r-node-4-cooling",
+      "revision": 1,
+      "source": "synthetic export",
+      "what": "node-4 cooling: ready 2026-12-13T23:00:00Z"
+    },
+    {
+      "event_time": "2026-12-14T00:00:00Z",
+      "known_time": "2026-12-14T00:00:00Z",
+      "event_id": "r-node-4-network_path",
+      "revision": 1,
+      "source": "synthetic export",
+      "what": "node-4 network path: ready 2026-12-13T23:00:00Z"
+    },
+    {
+      "event_time": "2026-12-14T00:00:00Z",
+      "known_time": "2026-12-14T00:00:00Z",
+      "event_id": "r-node-4-power",
+      "revision": 1,
+      "source": "synthetic export",
+      "what": "node-4 power: not ready"
+    },
+    {
+      "event_time": "2026-12-14T00:00:00Z",
+      "known_time": "2026-12-14T00:00:00Z",
+      "event_id": "r-node-4-rack_space",
+      "revision": 1,
+      "source": "synthetic export",
+      "what": "node-4 rack space: ready 2026-12-13T23:00:00Z"
+    },
+    {
+      "event_time": "2026-12-14T00:00:00Z",
+      "known_time": "2026-12-14T00:00:00Z",
+      "event_id": "r-node-4-storage",
+      "revision": 1,
+      "source": "synthetic export",
+      "what": "node-4 storage: ready 2026-12-13T23:00:00Z"
+    },
+    {
+      "event_time": "2026-12-14T00:30:00Z",
+      "known_time": "2026-12-14T00:30:00Z",
+      "event_id": "q-1",
+      "revision": 1,
+      "source": "synthetic export",
+      "what": "job-1 asks for 16 GPUs for 1 h from 2026-12-14T01:00:00Z"
+    },
+    {
+      "event_time": "2026-12-14T00:30:00Z",
+      "known_time": "2026-12-14T00:30:00Z",
+      "event_id": "q-2",
+      "revision": 1,
+      "source": "synthetic export",
+      "what": "job-2 asks for 16 GPUs for 1 h from 2026-12-14T01:00:00Z"
+    },
+    {
+      "event_time": "2026-12-14T01:00:00Z",
+      "known_time": "2026-12-14T01:00:00Z",
+      "event_id": "o-1",
+      "revision": 1,
+      "source": "synthetic export",
+      "what": "option finish-power-work: deliver late node"
+    },
+    {
+      "event_time": "2026-12-14T01:00:00Z",
+      "known_time": "2026-12-14T01:00:00Z",
+      "event_id": "o-2",
+      "revision": 1,
+      "source": "synthetic export",
+      "what": "option recable-node-3: move node to fabric"
+    },
+    {
+      "event_time": "2026-12-14T01:00:00Z",
+      "known_time": "2026-12-14T01:00:00Z",
+      "event_id": "o-3",
+      "revision": 1,
+      "source": "synthetic export",
+      "what": "option rent-two-nodes: add capacity"
+    },
+    {
+      "event_time": "2026-12-14T01:00:00Z",
+      "known_time": "2026-12-14T02:00:00Z",
+      "event_id": "a-1",
+      "revision": 1,
+      "source": "synthetic export",
+      "what": "job-1-try-1 ran job-1 on node-1, node-2: completed"
+    }
+  ],
+  "evidence": {
+    "used": [
+      "a-1",
+      "c-1",
+      "d-node-1",
+      "d-node-2",
+      "d-node-3",
+      "d-node-4",
+      "o-1",
+      "o-2",
+      "o-3",
+      "p-1",
+      "q-1",
+      "q-2",
+      "r-node-1-cooling",
+      "r-node-1-network_path",
+      "r-node-1-power",
+      "r-node-1-rack_space",
+      "r-node-1-storage",
+      "r-node-2-cooling",
+      "r-node-2-network_path",
+      "r-node-2-power",
+      "r-node-2-rack_space",
+      "r-node-2-storage",
+      "r-node-3-cooling",
+      "r-node-3-network_path",
+      "r-node-3-power",
+      "r-node-3-rack_space",
+      "r-node-3-storage",
+      "r-node-4-cooling",
+      "r-node-4-network_path",
+      "r-node-4-power",
+      "r-node-4-rack_space",
+      "r-node-4-storage"
+    ],
+    "quarantined": [],
+    "superseded": [],
+    "known_after_decision": [],
+    "intake": {
+      "status": "complete",
+      "source": "synthetic submission log"
+    }
+  }
+}

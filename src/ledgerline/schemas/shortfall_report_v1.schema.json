@@ -1,0 +1,121 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ledgerline.dimaggi.ai/schemas/shortfall_report_v1.schema.json",
+  "title": "Capacity shortfall report",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "input_sha256", "evidence_class", "scope", "fabric_assumptions", "decision", "cause", "window", "money", "supply", "replays", "replay_matches_record", "timeline", "evidence"],
+  "properties": {
+    "schema": {"const": "ledgerline-shortfall-report/v1"},
+    "input_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "evidence_class": {"enum": ["SIMULATED", "MEASURED"]},
+    "scope": {"type": "object"},
+    "fabric_assumptions": {"type": "object"},
+    "decision": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "recommended", "if_nothing_changes", "ruled_out", "options_missing_cost_or_lead_time", "every_combination_tried", "would_change_if", "smallest_next_check", "prediction", "prediction_if_waiting"],
+      "properties": {
+        "status": {"enum": ["act", "wait", "no_action_needed", "no_known_work_waiting", "need_signal", "no_option_meets_deadlines"]},
+        "recommended": {"anyOf": [{"$ref": "#/$defs/plan"}, {"type": "null"}]},
+        "if_nothing_changes": {"$ref": "#/$defs/plan"},
+        "ruled_out": {"type": "array", "items": {"$ref": "#/$defs/plan"}},
+        "options_missing_cost_or_lead_time": {"type": "array", "items": {"type": "string"}},
+        "every_combination_tried": {"type": "boolean"},
+        "would_change_if": {"type": "array", "items": {"type": "string"}},
+        "smallest_next_check": {"type": ["string", "null"]},
+        "prediction": {"$ref": "#/$defs/finish_times"},
+        "prediction_if_waiting": {"$ref": "#/$defs/finish_times"}
+      }
+    },
+    "cause": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "smallest_fixes", "unmet_gpu_hours_recovered_by_one_fix"],
+      "properties": {
+        "status": {"enum": ["no_shortfall", "none_known", "constraint_found", "not_enough_capacity", "not_established"]},
+        "smallest_fixes": {"type": "array", "items": {"type": "array", "items": {"$ref": "#/$defs/fix"}}},
+        "unmet_gpu_hours_recovered_by_one_fix": {"type": "object", "additionalProperties": {"type": "number"}}
+      }
+    },
+    "window": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["accepted_gpu_hours", "held_gpu_hours", "held_but_not_requested_gpu_hours", "useful_gpu_hours", "jobs_completed", "idle_while_work_waited_gpu_hours", "idle_with_no_known_work_gpu_hours", "idle_recovery_reserve_gpu_hours", "submitted_gpu_hours", "multi_node_jobs_not_needing_one_fabric", "unmet_gpu_hours", "unmet_basis", "demand_change"],
+      "properties": {
+        "accepted_gpu_hours": {"type": "number"},
+        "held_gpu_hours": {"type": "number"},
+        "held_but_not_requested_gpu_hours": {"type": "number"},
+        "useful_gpu_hours": {"type": "number"},
+        "jobs_completed": {"type": "integer"},
+        "idle_while_work_waited_gpu_hours": {"type": "number"},
+        "idle_with_no_known_work_gpu_hours": {"type": "number"},
+        "idle_recovery_reserve_gpu_hours": {"type": "number"},
+        "submitted_gpu_hours": {"type": "number"},
+        "multi_node_jobs_not_needing_one_fabric": {"type": "array", "items": {"type": "string"}},
+        "unmet_gpu_hours": {"type": ["number", "null"]},
+        "unmet_basis": {"enum": ["exact", "at_least", "unknown"]},
+        "demand_change": {"enum": ["fell", "rose", "unchanged", "cannot_tell", "no_earlier_period"]}
+      }
+    },
+    "money": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["currency", "billed", "billed_idle", "billed_before_acceptance_gpu_hours", "invoice_adjustments", "lines_allowing_early_release", "modeled_savings"],
+      "properties": {
+        "currency": {"type": "string"},
+        "billed": {"$ref": "#/$defs/money"},
+        "billed_idle": {"$ref": "#/$defs/money"},
+        "billed_before_acceptance_gpu_hours": {"type": "number"},
+        "invoice_adjustments": {"$ref": "#/$defs/money"},
+        "lines_allowing_early_release": {"type": "array", "items": {"type": "string"}},
+        "modeled_savings": {"type": "null", "description": "Not estimated in version 1."}
+      }
+    },
+    "supply": {
+      "type": "object",
+      "required": ["nodes", "on_time_nodes", "nodes_due", "plans_accepted_at_first_review", "plans_reviewed", "largest_group_on_one_qualified_fabric_gpus"]
+    },
+    "replays": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["fixes", "accepted_gpu_hours", "jobs_completed", "held_gpu_hours", "paid_idle_gpu_hours", "unmet_gpu_hours", "bill"],
+        "properties": {
+          "fixes": {"type": "array", "items": {"$ref": "#/$defs/fix"}},
+          "accepted_gpu_hours": {"type": "number"},
+          "jobs_completed": {"type": "integer"},
+          "held_gpu_hours": {"type": "number"},
+          "paid_idle_gpu_hours": {"type": "number"},
+          "unmet_gpu_hours": {"type": "number"},
+          "bill": {"$ref": "#/$defs/money"}
+        }
+      }
+    },
+    "replay_matches_record": {"type": "boolean"},
+    "timeline": {"type": "array", "items": {"type": "object", "required": ["event_time", "known_time", "event_id", "revision", "source", "what"]}},
+    "evidence": {"type": "object", "required": ["used", "quarantined", "superseded", "known_after_decision", "intake"]}
+  },
+  "$defs": {
+    "money": {"type": "string", "pattern": "^-?[0-9]+\\.[0-9]{2}$"},
+    "fix": {"enum": ["delivery_on_time", "no_fabric_limit", "recovery_reserve_used"]},
+    "finish_times": {"type": "object", "additionalProperties": {"type": ["string", "null"]}},
+    "plan": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["action_ids", "incremental_cost", "first_waiting_job_finishes", "misses_deadline", "spare_hours_before_first_miss", "relies_on_expected_delivery", "assumptions", "constraint_addressed"],
+      "properties": {
+        "action_ids": {"type": "array", "items": {"type": "string"}},
+        "incremental_cost": {"$ref": "#/$defs/money"},
+        "first_waiting_job_finishes": {"type": ["string", "null"]},
+        "misses_deadline": {"type": "array", "items": {"type": "string"}},
+        "spare_hours_before_first_miss": {"type": ["number", "null"]},
+        "relies_on_expected_delivery": {"type": "object", "additionalProperties": {"type": "string"}},
+        "assumptions": {"type": "array", "items": {"type": "string"}},
+        "constraint_addressed": {"type": "array", "items": {"type": "string"}},
+        "ruled_out_because": {"type": "string"}
+      }
+    }
+  }
+}

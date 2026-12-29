@@ -2,7 +2,7 @@
 """Generate publication-grade 300-DPI PNG and SVG figures for the Ledgerline technical paper.
 
 All outputs are computed directly from the deterministic Ledgerline simulation engine
-(seed=42, horizon=104 weeks, parameter_date=2026-12-10) and explicitly labeled SIMULATED.
+(seed=42, horizon=104 weeks, parameter_date=2026-12-10) and are modeled; the paper captions state sources.
 """
 
 from __future__ import annotations
@@ -75,29 +75,17 @@ plt.rcParams.update(
 )
 
 
-def _save(fig: plt.Figure, stem: str) -> None:
+def _save(fig: plt.Figure, stem: str, source: str | None = None) -> None:
+    """`source` goes into the file's own metadata, so a copied figure still says where its inputs came from."""
     png_path = FIG_DIR / f"{stem}.png"
     svg_path = FIG_DIR / f"{stem}.svg"
-    fig.savefig(png_path, dpi=300, bbox_inches="tight")
-    fig.savefig(svg_path, bbox_inches="tight", metadata={"Date": FIGURE_DATE})
+    fig.savefig(png_path, dpi=300, bbox_inches="tight", metadata={"Source": source} if source else None)
+    fig.savefig(svg_path, bbox_inches="tight", metadata={"Date": FIGURE_DATE, **({"Source": source} if source else {})})
     # Keep generated path data free of trailing spaces in version control.
     svg = svg_path.read_text(encoding="utf-8")
     svg_path.write_text(re.sub(r" +\n", "\n", svg), encoding="utf-8", newline="\n")
     plt.close(fig)
     print(f"Saved {png_path.name} and {svg_path.name}")
-
-
-def _badge(fig: plt.Figure, text: str = "SIMULATED · Synthetic Offline Model (seed=42, params=2026-12-10)") -> None:
-    fig.text(
-        0.99,
-        0.01,
-        text,
-        ha="right",
-        va="bottom",
-        fontsize=8,
-        color="#64748B",
-        style="italic",
-    )
 
 
 def fig1_demand_and_conservation(baseline_dict: dict, surge_dict: dict) -> None:
@@ -164,7 +152,6 @@ def fig1_demand_and_conservation(baseline_dict: dict, surge_dict: dict) -> None:
 
     fig.suptitle("Ledgerline: Probabilistic Demand & Closed-Identity Coherent-Cluster Conservation", fontsize=13.5, fontweight="bold", y=1.02)
     plt.tight_layout()
-    _badge(fig)
     _save(fig, "fig1_demand_and_conservation")
 
 
@@ -212,7 +199,6 @@ def fig2_regret_replay(regret_base: dict, regret_surge: dict) -> None:
 
     fig.suptitle("Counterfactual Regret Replay: 24-Month Commitment Mix Comparison", fontsize=13.5, fontweight="bold", y=1.02)
     plt.tight_layout()
-    _badge(fig)
     _save(fig, "fig2_regret_replay")
 
 
@@ -289,7 +275,6 @@ def fig3_shock_matrix_and_attribution(baseline_dict: dict, shock_dicts: dict) ->
 
     fig.suptitle("Shock Resilience & Zero-Sum Variance Attribution (Vendor Slippage Isolated from Demand Error)", fontsize=13.0, fontweight="bold", y=1.02)
     plt.tight_layout()
-    _badge(fig)
     _save(fig, "fig3_shock_matrix_and_attribution")
 
 
@@ -343,7 +328,6 @@ def fig4_non_accel_and_red_team(baseline_dict: dict, red_team_dict: dict) -> Non
 
     fig.suptitle("Financial Alignment (>=85% Driver-Mapped) & Contract Termination Radar Under NL Red-Teaming", fontsize=12.8, fontweight="bold", y=1.02)
     plt.tight_layout()
-    _badge(fig)
     _save(fig, "fig4_non_accel_and_red_team")
 
 
@@ -399,7 +383,6 @@ def fig5_datacenter_tco_financing(tco_report: dict) -> None:
 
     fig.suptitle("Transparent Data Center Envelope (Rack Space, IT Load, PUE) & Capital Stack Economics", fontsize=13.2, fontweight="bold", y=1.02)
     plt.tight_layout()
-    _badge(fig, "SIMULATED · Grounded in EXTERNAL JLL 2026 / Cushman & Wakefield / Uptime Institute Benchmarks")
     _save(fig, "fig5_datacenter_tco_financing")
 
 
@@ -455,10 +438,13 @@ def fig6_empirical_scale_levers_and_chaos(emp_report: dict, chaos_report: dict) 
     ax2.grid(True, axis="y", color=C_GRID, lw=0.7)
 
     fig.suptitle("Scale Performance Assumptions (Informed by Llama 3 / MegaScale / Acme) & Chaos Verification", fontsize=12.6, fontweight="bold", y=1.02)
-    plt.tight_layout(rect=(0, 0.035, 1, 1))
-    _badge(fig, "SIMULATED recovery times · Published inputs from arXiv:2407.21783v3, 2402.15627 and 2403.07648")
+    plt.tight_layout()
     with plt.rc_context({"svg.hashsalt": "ledgerline-figure-6"}):
-        _save(fig, "fig6_empirical_scale_levers_and_chaos")
+        _save(
+            fig,
+            "fig6_empirical_scale_levers_and_chaos",
+            source="SIMULATED recovery times. Published inputs from arXiv:2407.21783v3, 2402.15627 and 2403.07648",
+        )
 
 
 def _render() -> None:
