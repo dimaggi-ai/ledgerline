@@ -22,9 +22,9 @@
       "pending_human_approval_count": 1,
       "owned_fabrics_count": 4,
       "spot_fabrics_count": 4,
-      "lineage_root_hash": "438b7bed93e70267ae6e9253e1bed6c010df86899d0f7c2a1d35444c1327b1c0",
+      "lineage_root_hash": "ab241588c27d7ff220ea0b6d11615316954c1e6fe213aedcf393e6259c685a4d",
       "audit_chain_valid": true,
-      "audit_head_hash": "9680075589ece4b5264fd0c859d05af1930c85e551a30738e5c3abbe17d8f78c",
+      "audit_head_hash": "c549f9c1ba7b7e66812b23af4450a5970f3541c9a456e9cfc5b2f6614d795b2c",
       "evidence_class": "SIMULATED"
     },
     "error_metrics": {
@@ -87,14 +87,23 @@
         },
         {
           "cause": "roadmap_demand_shift",
+          "variance_usd": 0.0,
+          "share_of_total": 0.0,
+          "description": "Evidenced roadmap workload demand shift (training, inference, evals, or release pauses).",
+          "evidence_class": "SIMULATED"
+        },
+        {
+          "cause": "unexplained_residual",
           "variance_usd": 127678365.34,
           "share_of_total": 0.99122,
-          "description": "True roadmap workload demand shift (training, inference, evals, or release pauses).",
+          "description": "Variance not supported by any evidenced cause. Never relabelled as roadmap demand.",
           "evidence_class": "SIMULATED"
         }
       ],
-      "reconciliation_error_usd": 1e-08,
-      "evidence_class": "SIMULATED"
+      "reconciliation_error_usd": 0.0,
+      "evidence_class": "SIMULATED",
+      "explained_usd": 1130977.12,
+      "unexplained_residual_usd": 127678365.34
     },
     "termination_alerts": [],
     "credit_market_summary": {
@@ -113,9 +122,9 @@
         "proposal_id": "vd-w104-regime",
         "agent_name": "VarianceDetectiveAgent",
         "action_type": "update_forecast_parameter",
-        "target_id": "roadmap_demand_shift",
+        "target_id": "chip_efficiency_shift",
         "week": 104,
-        "pnl_impact_usd": 953478.05,
+        "pnl_impact_usd": null,
         "recovered_gpu_hours": 0.0,
         "confidence_low": 0.68,
         "confidence_high": 0.86,
@@ -126,7 +135,7 @@
         ],
         "requires_human_approval": true,
         "status": "pending_human_approval",
-        "rationale": "WAPE=1.7%, Tracking Signal=-20.29 (regime_shift=True). Top variance driver: roadmap_demand_shift ($127,678,365). Propose baseline recalibration excluding vendor delivery slippage.",
+        "rationale": "WAPE=1.7%, Tracking Signal=-20.29 (regime_shift=True). Top variance driver: chip_efficiency_shift ($1,130,977.12). The unexplained residual is $127,678,365.34. Asymmetric CFE is a modeled forecast error cost of $4,333,991.12. Review the driver and investigate the residual separately. Recoverable P&L is unknown without a calibrated counterfactual.",
         "evidence_class": "SIMULATED"
       },
       {
@@ -293,7 +302,7 @@
     "audit_trail": {
       "chain_valid": true,
       "event_count": 9,
-      "head_hash": "9680075589ece4b5264fd0c859d05af1930c85e551a30738e5c3abbe17d8f78c",
+      "head_hash": "c549f9c1ba7b7e66812b23af4450a5970f3541c9a456e9cfc5b2f6614d795b2c",
       "events": [
         {
           "seq": 1,
@@ -302,14 +311,14 @@
           "proposal_id": "vd-w104-regime",
           "details": {
             "action_type": "update_forecast_parameter",
-            "target_id": "roadmap_demand_shift",
+            "target_id": "chip_efficiency_shift",
             "week": 104,
-            "pnl_impact_usd": 953478.05,
+            "pnl_impact_usd": null,
             "requires_human_approval": true,
             "status": "pending_human_approval"
           },
           "prev_hash": "0000000000000000000000000000000000000000000000000000000000000000",
-          "event_hash": "89f5af6503cba166088b3820a0c7d08ddc607479296779d66a4ff5fb608d0119"
+          "event_hash": "aebce2d2e0ccaf79967141573e3bc2a35d5e8621fd9dd4c06d172a350010210b"
         },
         {
           "seq": 2,
@@ -324,8 +333,8 @@
             "requires_human_approval": false,
             "status": "proposed"
           },
-          "prev_hash": "89f5af6503cba166088b3820a0c7d08ddc607479296779d66a4ff5fb608d0119",
-          "event_hash": "5804ce5960fa517f7cd5f381d87f0f6868891e568512f650229ece2df6084efc"
+          "prev_hash": "aebce2d2e0ccaf79967141573e3bc2a35d5e8621fd9dd4c06d172a350010210b",
+          "event_hash": "598364c14d27a5c53dc3356f8e3bd6acaab46ea5fc170f36478bcaa20064e327"
         },
         {
           "seq": 3,
@@ -340,8 +349,8 @@
             "requires_human_approval": false,
             "status": "proposed"
           },
-          "prev_hash": "5804ce5960fa517f7cd5f381d87f0f6868891e568512f650229ece2df6084efc",
-          "event_hash": "73254e402493e18626c9c7bc4bfd6a38e7a6d69c338e23a3900ed5fe1ab90106"
+          "prev_hash": "598364c14d27a5c53dc3356f8e3bd6acaab46ea5fc170f36478bcaa20064e327",
+          "event_hash": "79a28d88115ca8fbeacb1f6d2f1578fd876de4f1cfe03218c822a61abb60fd8c"
         },
         {
           "seq": 4,
@@ -356,8 +365,8 @@
             "requires_human_approval": false,
             "status": "proposed"
           },
-          "prev_hash": "73254e402493e18626c9c7bc4bfd6a38e7a6d69c338e23a3900ed5fe1ab90106",
-          "event_hash": "684b467ff90dab94e752d315591e3ba75571cb7ed04b071b148332f0539bdf0a"
+          "prev_hash": "79a28d88115ca8fbeacb1f6d2f1578fd876de4f1cfe03218c822a61abb60fd8c",
+          "event_hash": "a84d3562b3029e5319f5b0e5d66ba429063603d4e309528b0e0e3f3d8ec6bb02"
         },
         {
           "seq": 5,
@@ -372,8 +381,8 @@
             "requires_human_approval": false,
             "status": "proposed"
           },
-          "prev_hash": "684b467ff90dab94e752d315591e3ba75571cb7ed04b071b148332f0539bdf0a",
-          "event_hash": "dff86779803e5135f51b7715436abee667cc2346849e70b01b838c02cd46e3d0"
+          "prev_hash": "a84d3562b3029e5319f5b0e5d66ba429063603d4e309528b0e0e3f3d8ec6bb02",
+          "event_hash": "43be45ba7effd8fe43cc375f8fe682bfd6540b5100fd65cc96df29648dd7d794"
         },
         {
           "seq": 6,
@@ -388,8 +397,8 @@
             "requires_human_approval": false,
             "status": "proposed"
           },
-          "prev_hash": "dff86779803e5135f51b7715436abee667cc2346849e70b01b838c02cd46e3d0",
-          "event_hash": "ae2d5dd207bd85610fa330b9a3a738792de61853e4266ebbe983f562f95d2f0f"
+          "prev_hash": "43be45ba7effd8fe43cc375f8fe682bfd6540b5100fd65cc96df29648dd7d794",
+          "event_hash": "a0372cfebdfee0adb6a2114e4a0ce09c2665dda7bbe0c3a72a722ff55828c3a9"
         },
         {
           "seq": 7,
@@ -404,8 +413,8 @@
             "requires_human_approval": false,
             "status": "proposed"
           },
-          "prev_hash": "ae2d5dd207bd85610fa330b9a3a738792de61853e4266ebbe983f562f95d2f0f",
-          "event_hash": "2b95841df2bc3b7990af11ab86f0e039e7f1fedc800dd7821da17a05ee2976aa"
+          "prev_hash": "a0372cfebdfee0adb6a2114e4a0ce09c2665dda7bbe0c3a72a722ff55828c3a9",
+          "event_hash": "7bbfda675fc8e106d047203240c00bba6de32552eb4b3061ad593fe460ca7fa8"
         },
         {
           "seq": 8,
@@ -420,8 +429,8 @@
             "requires_human_approval": false,
             "status": "proposed"
           },
-          "prev_hash": "2b95841df2bc3b7990af11ab86f0e039e7f1fedc800dd7821da17a05ee2976aa",
-          "event_hash": "f1d773252f0fa51db19c86307e51dd81e6e4b2b917ccb87f9475ac531e073594"
+          "prev_hash": "7bbfda675fc8e106d047203240c00bba6de32552eb4b3061ad593fe460ca7fa8",
+          "event_hash": "caa738f0a18c18e093949642ad760151c58a553677a8ea34a0a5d401931f3fa6"
         },
         {
           "seq": 9,
@@ -436,8 +445,8 @@
             "requires_human_approval": false,
             "status": "proposed"
           },
-          "prev_hash": "f1d773252f0fa51db19c86307e51dd81e6e4b2b917ccb87f9475ac531e073594",
-          "event_hash": "9680075589ece4b5264fd0c859d05af1930c85e551a30738e5c3abbe17d8f78c"
+          "prev_hash": "caa738f0a18c18e093949642ad760151c58a553677a8ea34a0a5d401931f3fa6",
+          "event_hash": "c549f9c1ba7b7e66812b23af4450a5970f3541c9a456e9cfc5b2f6614d795b2c"
         }
       ],
       "evidence_class": "SIMULATED"
@@ -445,7 +454,7 @@
     "lineage_dag": {
       "dag_id": "ledgerline-balanced-s42-w104",
       "created_date": "2026-12-10",
-      "root_hash": "438b7bed93e70267ae6e9253e1bed6c010df86899d0f7c2a1d35444c1327b1c0",
+      "root_hash": "ab241588c27d7ff220ea0b6d11615316954c1e6fe213aedcf393e6259c685a4d",
       "node_count": 40,
       "edge_count": 39,
       "nodes": [
@@ -553,8 +562,13 @@
           "node_type": "occupancy",
           "week": 1,
           "layer": "ledger",
-          "digest_sha256": "fb8e2eb4a3dc597e19fa19462ebbeba00d50dd9daaca7b2be65be8bb0a99e733",
-          "metadata": {},
+          "digest_sha256": "e12a9c5da6d43f0352ae7c3bcde3c5b2da8a800f7fe3ceaf42bd5bac5e8426d5",
+          "metadata": {
+            "week": 1,
+            "observed_demand_hours": 296624.31,
+            "owned_occupied_hours": 152065.24,
+            "spot_modeled_hours": 144559.07
+          },
           "evidence_class": "SIMULATED"
         },
         {
@@ -580,8 +594,13 @@
           "node_type": "occupancy",
           "week": 13,
           "layer": "ledger",
-          "digest_sha256": "d2dba17769cba8e743d0989374f8ff92bee91d66794d512359140f0a85473260",
-          "metadata": {},
+          "digest_sha256": "e50a8f0a8e516a5d2b43026fc5f4796c7ddd6d3ec4d770c928ed9d978b6334e2",
+          "metadata": {
+            "week": 13,
+            "observed_demand_hours": 335605.07,
+            "owned_occupied_hours": 152065.24,
+            "spot_modeled_hours": 183539.83
+          },
           "evidence_class": "SIMULATED"
         },
         {
@@ -607,8 +626,13 @@
           "node_type": "occupancy",
           "week": 26,
           "layer": "ledger",
-          "digest_sha256": "4f17a7d44a7449947731da25a2a318270c7491b5bdfd8b2932d185dbb80051ca",
-          "metadata": {},
+          "digest_sha256": "70358d2492b8941f628cefa1a4a075b027d1b3a7d7e6722c2e00027726bbb7d1",
+          "metadata": {
+            "week": 26,
+            "observed_demand_hours": 386875.07,
+            "owned_occupied_hours": 305025.98,
+            "spot_modeled_hours": 81849.09
+          },
           "evidence_class": "SIMULATED"
         },
         {
@@ -634,8 +658,13 @@
           "node_type": "occupancy",
           "week": 39,
           "layer": "ledger",
-          "digest_sha256": "d4989a9254b212089c74d5d29f0820721d107abaa6cb9b701b33f8fdfa8fb7b0",
-          "metadata": {},
+          "digest_sha256": "314b29eb9d281d7893f15ace3fda58f3e6e2e13382f652967b47d353f36b29d3",
+          "metadata": {
+            "week": 39,
+            "observed_demand_hours": 461758.47,
+            "owned_occupied_hours": 333930.17,
+            "spot_modeled_hours": 127828.31
+          },
           "evidence_class": "SIMULATED"
         },
         {
@@ -661,8 +690,13 @@
           "node_type": "occupancy",
           "week": 52,
           "layer": "ledger",
-          "digest_sha256": "110bcd91956db42005a0a2c1c38efbd1154e04b1de5c0874915991ad359907d4",
-          "metadata": {},
+          "digest_sha256": "955f5d328c1fa7794cbe5586edcb3a778250bed69911c6def99136fe593d4be2",
+          "metadata": {
+            "week": 52,
+            "observed_demand_hours": 622858.3,
+            "owned_occupied_hours": 333930.17,
+            "spot_modeled_hours": 288928.13
+          },
           "evidence_class": "SIMULATED"
         },
         {
@@ -688,8 +722,13 @@
           "node_type": "occupancy",
           "week": 78,
           "layer": "ledger",
-          "digest_sha256": "ba954780a26022348d51a76f525679c46215b69b17cf71f04c24c3c41ae60798",
-          "metadata": {},
+          "digest_sha256": "855baab2f6e1598efb716977db57e8645c395591ca5a37355d6e24125f5e6c55",
+          "metadata": {
+            "week": 78,
+            "observed_demand_hours": 803489.72,
+            "owned_occupied_hours": 333930.17,
+            "spot_modeled_hours": 469559.55
+          },
           "evidence_class": "SIMULATED"
         },
         {
@@ -715,8 +754,13 @@
           "node_type": "occupancy",
           "week": 104,
           "layer": "ledger",
-          "digest_sha256": "af32d88cb2194f5478ad0c2f46fa93b626119f48c417887ba592d88f995b1c40",
-          "metadata": {},
+          "digest_sha256": "e9348cf4a93faa13c61d9457302ad66e8ca6320e929448d06043cd76d8bdeb64",
+          "metadata": {
+            "week": 104,
+            "observed_demand_hours": 1185552.11,
+            "owned_occupied_hours": 333930.17,
+            "spot_modeled_hours": 851621.94
+          },
           "evidence_class": "SIMULATED"
         },
         {
@@ -733,7 +777,7 @@
           "node_type": "agent_proposal",
           "week": 104,
           "layer": "agent_loop",
-          "digest_sha256": "521271631040cb92744bfb681868d28bdedaee03c7028a02ca4feeffdd190c8e",
+          "digest_sha256": "8a9e5cbaa9f6a531cd96cef946ecb031f9677ecc8f1cf85fb4ba2f7283e0f314",
           "metadata": {},
           "evidence_class": "SIMULATED"
         },
@@ -3782,9 +3826,9 @@
         "pending_human_approval_count": 3,
         "owned_fabrics_count": 4,
         "spot_fabrics_count": 4,
-        "lineage_root_hash": "e66869efd6027a9cad451256534023bbcdd2427f79b3e4fa2767d79477416743",
+        "lineage_root_hash": "62eb3cec0db74fc60c1f7813248dce90c8fb5218e12f5dc325e8f42b9798f8dd",
         "audit_chain_valid": true,
-        "audit_head_hash": "03c2ac08019095c56b7590277dbb2865b6960b0c47a8b57c2c9f545455edf057",
+        "audit_head_hash": "92e368790af716c9d1b15631eab8a5f78c00060e63e181093c09f6cd0acd689c",
         "evidence_class": "SIMULATED"
       },
       "error_metrics": {
@@ -3847,14 +3891,23 @@
           },
           {
             "cause": "roadmap_demand_shift",
+            "variance_usd": 0.0,
+            "share_of_total": 0.0,
+            "description": "Evidenced roadmap workload demand shift (training, inference, evals, or release pauses).",
+            "evidence_class": "SIMULATED"
+          },
+          {
+            "cause": "unexplained_residual",
             "variance_usd": 145843504.31,
             "share_of_total": 0.968642,
-            "description": "True roadmap workload demand shift (training, inference, evals, or release pauses).",
+            "description": "Variance not supported by any evidenced cause. Never relabelled as roadmap demand.",
             "evidence_class": "SIMULATED"
           }
         ],
         "reconciliation_error_usd": 0.0,
-        "evidence_class": "SIMULATED"
+        "evidence_class": "SIMULATED",
+        "explained_usd": 4721437.74,
+        "unexplained_residual_usd": 145843504.31
       },
       "termination_alerts": [],
       "proposals": [
@@ -3862,9 +3915,9 @@
           "proposal_id": "vd-w104-regime",
           "agent_name": "VarianceDetectiveAgent",
           "action_type": "update_forecast_parameter",
-          "target_id": "roadmap_demand_shift",
+          "target_id": "sandbox_cpu_bloat",
           "week": 104,
-          "pnl_impact_usd": 2500000.0,
+          "pnl_impact_usd": null,
           "recovered_gpu_hours": 0.0,
           "confidence_low": 0.68,
           "confidence_high": 0.86,
@@ -3875,7 +3928,7 @@
           ],
           "requires_human_approval": true,
           "status": "pending_human_approval",
-          "rationale": "WAPE=7.1%, Tracking Signal=78.17 (regime_shift=True). Top variance driver: roadmap_demand_shift ($145,843,504). Propose baseline recalibration excluding vendor delivery slippage.",
+          "rationale": "WAPE=7.1%, Tracking Signal=78.17 (regime_shift=True). Top variance driver: sandbox_cpu_bloat ($3,589,912.49). The unexplained residual is $145,843,504.31. Asymmetric CFE is a modeled forecast error cost of $38,766,886.84. Review the driver and investigate the residual separately. Recoverable P&L is unknown without a calibrated counterfactual.",
           "evidence_class": "SIMULATED"
         },
         {
@@ -5100,9 +5153,9 @@
         "pending_human_approval_count": 5,
         "owned_fabrics_count": 4,
         "spot_fabrics_count": 4,
-        "lineage_root_hash": "fc285061d478da4ccaaf71c099c8750e3dd8f0cef25df3246221604e920e1c76",
+        "lineage_root_hash": "4da27b7543f7b69c7ea3b6d0a40256809d589d7e69c09e426c4ce8bc30ec97cf",
         "audit_chain_valid": true,
-        "audit_head_hash": "d3c4ade1c2f37922e3fe4059c1187d7e75f5ce674fda564746402380bf88152c",
+        "audit_head_hash": "ba8855c63733907fd61a82f1505ffcaaa47869b7184ad34164fa887b5caee00c",
         "evidence_class": "SIMULATED"
       },
       "error_metrics": {
@@ -5165,14 +5218,23 @@
           },
           {
             "cause": "roadmap_demand_shift",
+            "variance_usd": 0.0,
+            "share_of_total": 0.0,
+            "description": "Evidenced roadmap workload demand shift (training, inference, evals, or release pauses).",
+            "evidence_class": "SIMULATED"
+          },
+          {
+            "cause": "unexplained_residual",
             "variance_usd": 124877197.96,
             "share_of_total": 0.961726,
-            "description": "True roadmap workload demand shift (training, inference, evals, or release pauses).",
+            "description": "Variance not supported by any evidenced cause. Never relabelled as roadmap demand.",
             "evidence_class": "SIMULATED"
           }
         ],
         "reconciliation_error_usd": 0.0,
-        "evidence_class": "SIMULATED"
+        "evidence_class": "SIMULATED",
+        "explained_usd": 4969799.25,
+        "unexplained_residual_usd": 124877197.96
       },
       "termination_alerts": [
         {
@@ -5209,9 +5271,9 @@
           "proposal_id": "vd-w104-regime",
           "agent_name": "VarianceDetectiveAgent",
           "action_type": "update_forecast_parameter",
-          "target_id": "roadmap_demand_shift",
+          "target_id": "vendor_delivery_slip",
           "week": 104,
-          "pnl_impact_usd": 953478.05,
+          "pnl_impact_usd": null,
           "recovered_gpu_hours": 0.0,
           "confidence_low": 0.68,
           "confidence_high": 0.86,
@@ -5222,7 +5284,7 @@
           ],
           "requires_human_approval": true,
           "status": "pending_human_approval",
-          "rationale": "WAPE=1.7%, Tracking Signal=-20.29 (regime_shift=True). Top variance driver: roadmap_demand_shift ($124,877,198). Propose baseline recalibration excluding vendor delivery slippage.",
+          "rationale": "WAPE=1.7%, Tracking Signal=-20.29 (regime_shift=True). Top variance driver: vendor_delivery_slip ($3,990,336.00). The unexplained residual is $124,877,197.96. Asymmetric CFE is a modeled forecast error cost of $4,333,991.12. Review the driver and investigate the residual separately. Recoverable P&L is unknown without a calibrated counterfactual.",
           "evidence_class": "SIMULATED"
         },
         {
@@ -6487,9 +6549,9 @@
         "pending_human_approval_count": 3,
         "owned_fabrics_count": 4,
         "spot_fabrics_count": 4,
-        "lineage_root_hash": "1b898e88d1fa79bf03b7218899479ec2dcb7e5b53510bbf76a1e7ea92180f268",
+        "lineage_root_hash": "165485419735a488222aef735ffab07ec300c3e4e62020fc0d6d937f5361a42f",
         "audit_chain_valid": true,
-        "audit_head_hash": "058898dd578a1900bb88f882f04d41d64cb66fd13687bd55aade285ef5bf08ee",
+        "audit_head_hash": "69dacdb40f4fe70c9d136da2073de86a6f14a0166c36d664ad3b3511994739e7",
         "evidence_class": "SIMULATED"
       },
       "error_metrics": {
@@ -6552,14 +6614,23 @@
           },
           {
             "cause": "roadmap_demand_shift",
+            "variance_usd": 0.0,
+            "share_of_total": 0.0,
+            "description": "Evidenced roadmap workload demand shift (training, inference, evals, or release pauses).",
+            "evidence_class": "SIMULATED"
+          },
+          {
+            "cause": "unexplained_residual",
             "variance_usd": 127436609.05,
             "share_of_total": 0.987634,
-            "description": "True roadmap workload demand shift (training, inference, evals, or release pauses).",
+            "description": "Variance not supported by any evidenced cause. Never relabelled as roadmap demand.",
             "evidence_class": "SIMULATED"
           }
         ],
         "reconciliation_error_usd": 0.0,
-        "evidence_class": "SIMULATED"
+        "evidence_class": "SIMULATED",
+        "explained_usd": 1595645.45,
+        "unexplained_residual_usd": 127436609.05
       },
       "termination_alerts": [
         {
@@ -6582,9 +6653,9 @@
           "proposal_id": "vd-w104-regime",
           "agent_name": "VarianceDetectiveAgent",
           "action_type": "update_forecast_parameter",
-          "target_id": "roadmap_demand_shift",
+          "target_id": "chip_efficiency_shift",
           "week": 104,
-          "pnl_impact_usd": 953478.05,
+          "pnl_impact_usd": null,
           "recovered_gpu_hours": 0.0,
           "confidence_low": 0.68,
           "confidence_high": 0.86,
@@ -6595,7 +6666,7 @@
           ],
           "requires_human_approval": true,
           "status": "pending_human_approval",
-          "rationale": "WAPE=1.7%, Tracking Signal=-20.29 (regime_shift=True). Top variance driver: roadmap_demand_shift ($127,436,609). Propose baseline recalibration excluding vendor delivery slippage.",
+          "rationale": "WAPE=1.7%, Tracking Signal=-20.29 (regime_shift=True). Top variance driver: chip_efficiency_shift ($1,131,159.05). The unexplained residual is $127,436,609.05. Asymmetric CFE is a modeled forecast error cost of $4,333,991.12. Review the driver and investigate the residual separately. Recoverable P&L is unknown without a calibrated counterfactual.",
           "evidence_class": "SIMULATED"
         },
         {
@@ -7840,9 +7911,9 @@
         "pending_human_approval_count": 2,
         "owned_fabrics_count": 4,
         "spot_fabrics_count": 4,
-        "lineage_root_hash": "9f2551991be4757ed9632be820d8a98a136a0ae33e2613e4eb2793fc4feefcd9",
+        "lineage_root_hash": "8471430707d9ff00dacda76f8224068ba061f3656977e195bbd73e7dce3c7e3c",
         "audit_chain_valid": true,
-        "audit_head_hash": "8c26c9c5b5c8d1f2e17781d914f0bcf3e1c971cc58d922db0dff552d809230b1",
+        "audit_head_hash": "914925f31fbc9b2a730c90deb34992d3a74e0af8d34fa54f015454c3e9fb3a7d",
         "evidence_class": "SIMULATED"
       },
       "error_metrics": {
@@ -7905,14 +7976,23 @@
           },
           {
             "cause": "roadmap_demand_shift",
+            "variance_usd": 0.0,
+            "share_of_total": 0.0,
+            "description": "Evidenced roadmap workload demand shift (training, inference, evals, or release pauses).",
+            "evidence_class": "SIMULATED"
+          },
+          {
+            "cause": "unexplained_residual",
             "variance_usd": 127657727.87,
             "share_of_total": 0.989191,
-            "description": "True roadmap workload demand shift (training, inference, evals, or release pauses).",
+            "description": "Variance not supported by any evidenced cause. Never relabelled as roadmap demand.",
             "evidence_class": "SIMULATED"
           }
         ],
-        "reconciliation_error_usd": 1e-08,
-        "evidence_class": "SIMULATED"
+        "reconciliation_error_usd": 0.0,
+        "evidence_class": "SIMULATED",
+        "explained_usd": 1394964.01,
+        "unexplained_residual_usd": 127657727.87
       },
       "termination_alerts": [],
       "proposals": [
@@ -7920,9 +8000,9 @@
           "proposal_id": "vd-w104-regime",
           "agent_name": "VarianceDetectiveAgent",
           "action_type": "update_forecast_parameter",
-          "target_id": "roadmap_demand_shift",
+          "target_id": "chip_efficiency_shift",
           "week": 104,
-          "pnl_impact_usd": 953478.05,
+          "pnl_impact_usd": null,
           "recovered_gpu_hours": 0.0,
           "confidence_low": 0.68,
           "confidence_high": 0.86,
@@ -7933,7 +8013,7 @@
           ],
           "requires_human_approval": true,
           "status": "pending_human_approval",
-          "rationale": "WAPE=1.7%, Tracking Signal=-20.29 (regime_shift=True). Top variance driver: roadmap_demand_shift ($127,657,728). Propose baseline recalibration excluding vendor delivery slippage.",
+          "rationale": "WAPE=1.7%, Tracking Signal=-20.29 (regime_shift=True). Top variance driver: chip_efficiency_shift ($1,115,259.02). The unexplained residual is $127,657,727.87. Asymmetric CFE is a modeled forecast error cost of $4,333,991.12. Review the driver and investigate the residual separately. Recoverable P&L is unknown without a calibrated counterfactual.",
           "evidence_class": "SIMULATED"
         },
         {
@@ -9178,9 +9258,9 @@
         "pending_human_approval_count": 1,
         "owned_fabrics_count": 4,
         "spot_fabrics_count": 4,
-        "lineage_root_hash": "ce6e96f41ef35169fdd8b83b811431ca5b4bef552426f74c71ba60d3207304a1",
+        "lineage_root_hash": "2fde694ec1b82af0d4fb4b048071001c76e8d9b228d6c49b74499f8fccde6c68",
         "audit_chain_valid": true,
-        "audit_head_hash": "9680075589ece4b5264fd0c859d05af1930c85e551a30738e5c3abbe17d8f78c",
+        "audit_head_hash": "ab32d14698c4e5d73441357fcef067cfbea0d04733d22652406071bd6662e665",
         "evidence_class": "SIMULATED"
       },
       "error_metrics": {
@@ -9243,14 +9323,23 @@
           },
           {
             "cause": "roadmap_demand_shift",
+            "variance_usd": 0.0,
+            "share_of_total": 0.0,
+            "description": "Evidenced roadmap workload demand shift (training, inference, evals, or release pauses).",
+            "evidence_class": "SIMULATED"
+          },
+          {
+            "cause": "unexplained_residual",
             "variance_usd": 127899846.85,
             "share_of_total": 0.933694,
-            "description": "True roadmap workload demand shift (training, inference, evals, or release pauses).",
+            "description": "Variance not supported by any evidenced cause. Never relabelled as roadmap demand.",
             "evidence_class": "SIMULATED"
           }
         ],
         "reconciliation_error_usd": 0.0,
-        "evidence_class": "SIMULATED"
+        "evidence_class": "SIMULATED",
+        "explained_usd": 9082831.39,
+        "unexplained_residual_usd": 127899846.85
       },
       "termination_alerts": [],
       "proposals": [
@@ -9258,9 +9347,9 @@
           "proposal_id": "vd-w104-regime",
           "agent_name": "VarianceDetectiveAgent",
           "action_type": "update_forecast_parameter",
-          "target_id": "roadmap_demand_shift",
+          "target_id": "checkpoint_retention_expansion",
           "week": 104,
-          "pnl_impact_usd": 953478.05,
+          "pnl_impact_usd": null,
           "recovered_gpu_hours": 0.0,
           "confidence_low": 0.68,
           "confidence_high": 0.86,
@@ -9271,7 +9360,7 @@
           ],
           "requires_human_approval": true,
           "status": "pending_human_approval",
-          "rationale": "WAPE=1.7%, Tracking Signal=-20.29 (regime_shift=True). Top variance driver: roadmap_demand_shift ($127,899,847). Propose baseline recalibration excluding vendor delivery slippage.",
+          "rationale": "WAPE=1.7%, Tracking Signal=-20.29 (regime_shift=True). Top variance driver: checkpoint_retention_expansion ($7,951,854.27). The unexplained residual is $127,899,846.85. Asymmetric CFE is a modeled forecast error cost of $4,333,991.12. Review the driver and investigate the residual separately. Recoverable P&L is unknown without a calibrated counterfactual.",
           "evidence_class": "SIMULATED"
         },
         {
@@ -10496,9 +10585,9 @@
         "pending_human_approval_count": 1,
         "owned_fabrics_count": 4,
         "spot_fabrics_count": 4,
-        "lineage_root_hash": "40d767d083c50fa08a1563c0f84284ff90f5d983cc14c9a802738a12616bc41b",
+        "lineage_root_hash": "4ebed192c8749bbd8a9bc108ae9d13b0cd083fa6ff04344f28f36139916c1cd9",
         "audit_chain_valid": true,
-        "audit_head_hash": "2053c847b91bc40cd0651d4258de63c5246fc42adc695d52b3cc1fd6b44d1cfd",
+        "audit_head_hash": "c549f9c1ba7b7e66812b23af4450a5970f3541c9a456e9cfc5b2f6614d795b2c",
         "evidence_class": "SIMULATED"
       },
       "error_metrics": {
@@ -10561,14 +10650,23 @@
           },
           {
             "cause": "roadmap_demand_shift",
+            "variance_usd": 0.0,
+            "share_of_total": 0.0,
+            "description": "Evidenced roadmap workload demand shift (training, inference, evals, or release pauses).",
+            "evidence_class": "SIMULATED"
+          },
+          {
+            "cause": "unexplained_residual",
             "variance_usd": 131035353.48,
             "share_of_total": 0.988131,
-            "description": "True roadmap workload demand shift (training, inference, evals, or release pauses).",
+            "description": "Variance not supported by any evidenced cause. Never relabelled as roadmap demand.",
             "evidence_class": "SIMULATED"
           }
         ],
         "reconciliation_error_usd": 0.0,
-        "evidence_class": "SIMULATED"
+        "evidence_class": "SIMULATED",
+        "explained_usd": 1573889.78,
+        "unexplained_residual_usd": 131035353.48
       },
       "termination_alerts": [],
       "proposals": [
@@ -10576,9 +10674,9 @@
           "proposal_id": "vd-w104-regime",
           "agent_name": "VarianceDetectiveAgent",
           "action_type": "update_forecast_parameter",
-          "target_id": "roadmap_demand_shift",
+          "target_id": "chip_efficiency_shift",
           "week": 104,
-          "pnl_impact_usd": 1308814.84,
+          "pnl_impact_usd": null,
           "recovered_gpu_hours": 0.0,
           "confidence_low": 0.68,
           "confidence_high": 0.86,
@@ -10589,7 +10687,7 @@
           ],
           "requires_human_approval": true,
           "status": "pending_human_approval",
-          "rationale": "WAPE=2.1%, Tracking Signal=7.60 (regime_shift=True). Top variance driver: roadmap_demand_shift ($131,035,353). Propose baseline recalibration excluding vendor delivery slippage.",
+          "rationale": "WAPE=2.1%, Tracking Signal=7.60 (regime_shift=True). Top variance driver: chip_efficiency_shift ($1,130,977.12). The unexplained residual is $131,035,353.48. Asymmetric CFE is a modeled forecast error cost of $5,949,158.37. Review the driver and investigate the residual separately. Recoverable P&L is unknown without a calibrated counterfactual.",
           "evidence_class": "SIMULATED"
         },
         {
@@ -11943,8 +12041,8 @@
       }
     ],
     "lineage_trace": {
-      "baseline_root_hash": "438b7bed93e70267ae6e9253e1bed6c010df86899d0f7c2a1d35444c1327b1c0",
-      "stressed_root_hash": "e96fd13755b1232d79ad338dddfc4bb1faffdd04498c8558e556762f58525747",
+      "baseline_root_hash": "ab241588c27d7ff220ea0b6d11615316954c1e6fe213aedcf393e6259c685a4d",
+      "stressed_root_hash": "3d4f31f2fd9b0acc59aef2f021874bd959096de61397e9bab6a14feed14a6ae2",
       "stressed_node_count": 42,
       "stressed_edge_count": 41
     },
@@ -12711,7 +12809,7 @@
         "category": "simulation",
         "description": "Byte-identical deterministic replay under 6-shock hurricane",
         "passed": true,
-        "observed_behavior": "Root hash 2da884c98f60dac6 matched exactly",
+        "observed_behavior": "Root hash cce6bdc54d7be4eb matched exactly",
         "evidence_class": "SIMULATED"
       },
       {

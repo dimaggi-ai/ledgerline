@@ -38,9 +38,11 @@ def problems(value, schema, root=None, at="$"):
         "const": lambda v, r: v == r, "enum": lambda v, r: v in r, "minimum": lambda v, r: v is None or v >= r, "maximum": lambda v, r: v <= r, "exclusiveMinimum": lambda v, r: v > r,
         "minLength": lambda v, r: len(v) >= r, "pattern": lambda v, r: re.search(r, v) is not None, "minItems": lambda v, r: len(v) >= r, "minProperties": lambda v, r: len(v) >= r,
     }
-    known = {"type", "properties", "required", "additionalProperties", "items", "$defs", "$schema", "$id", "title", "description", *rules}
+    known = {"type", "properties", "required", "additionalProperties", "items", "$defs", "$schema", "$id", "title", "description", "if", "then", *rules}
     out += [f"{at}: this check doesn't know '{k}'" for k in schema.keys() - known]
     out += [f"{at}: {value!r} breaks {k} {schema[k]}" for k in rules.keys() & schema.keys() if not rules[k](value, schema[k])]
+    if "if" in schema and not problems(value, schema["if"], root, at):
+        out += problems(value, schema.get("then", {}), root, at)
     if isinstance(value, dict):
         inside, other = schema.get("properties", {}), schema.get("additionalProperties", True)
         out += [f"{at}: no {k}" for k in schema.get("required", []) if k not in value]
@@ -60,9 +62,9 @@ def problems(value, schema, root=None, at="$"):
 class TestHostIsAsBefore(unittest.TestCase):
     def test_every_existing_command_is_still_there(self):
         actions = next(a for a in cli.build_parser()._actions if a.choices)
-        self.assertEqual(set(actions.choices) - {"capacity-window"}, {
+        self.assertLessEqual({
             "simulate", "regret-replay", "red-team", "export-sql", "export-web-data", "verify-invariants", "tco", "empirical", "chaos",
-        })
+        }, set(actions.choices))
 
     def test_the_command_line_loads_this_only_when_asked(self):
         code = "import sys, ledgerline.cli; print(sorted(m for m in sys.modules if m.startswith('ledgerline.capacity_window.')))"

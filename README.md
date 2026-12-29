@@ -24,7 +24,7 @@ AI infrastructure planning fails when organizations conflate forecasts, procurem
 - **Counterfactual "Regret Replay" Engine:** Rewinds 24 months across Conservative Base+Spot, Balanced, and Aggressive Fixed commitment mixes to quantify exact dollar regret.
 - **Internal Compute Reclamation Market / Credit Ledger:** Mints `1.25x` priority burst credits for teams voluntarily releasing unused quotas early.
 - **Contract Clause & Termination Radar:** Ties physical bring-up delays directly to contractual SLA termination deadlines and recoverable capital ($M).
-- **Forecast-Error Attribution Tree:** Decomposes total dollar variance into chip efficiency shifts, sandbox CPU bloat, unrecorded side-trades, vendor delays, and roadmap shifts.
+- **Forecast-Error Attribution Tree:** Reconciles signed cost variance against six evidenced causes and an explicit unexplained residual.
 - **Natural-Language Scenario Red-Teamer:** Parses planner stress queries (e.g., *"What breaks if Q3 100MW slips 90 days while agentic inference grows 40%?"*) into deterministic shock runs with full lineage.
 
 ## Quickstart
@@ -44,11 +44,12 @@ PYTHONPATH=src python3 -m ledgerline.cli regret-replay
 # Run Natural-Language Scenario Red-Teamer
 PYTHONPATH=src python3 -m ledgerline.cli red-team "What breaks if Q3 tranche slips 90 days while agentic inference grows 40%?"
 
-# Export fresh JSON bundle for the interactive web product
+# Export the CLI study for inspection
 PYTHONPATH=src python3 -m ledgerline.cli export-web-data --out web/data/ledgerline_bundle.json
 
-# Open the interactive web app (zero external CDN dependencies)
-open web/index.html
+# Refresh the dashboard study and its integrity pin, then verify both
+PYTHONPATH=src python3 web/export_attribution.py
+PYTHONPATH=src python3 web/export_attribution.py --check
 ```
 
 ## Capacity shortfall report
@@ -118,6 +119,18 @@ ALTER TABLE weekly_plan_vs_reality RENAME TO weekly_plan_vs_reality_old;
 Run `views.sql` again and copy the rows back with `INSERT INTO weekly_plan_vs_reality SELECT * FROM weekly_plan_vs_reality_old`. In DuckDB and BigQuery, drop the same two views, run `ALTER TABLE weekly_plan_vs_reality ALTER COLUMN raw_occupancy_gap_hours DROP NOT NULL`, then run that dialect's `views.sql`. The DuckDB steps were run on 2.0.1. The BigQuery steps have not been run.
 
 **Limits.** Low use caused by fragmentation still raises an alert, so check for a `fragmented_slice` alert in the same week. An expired hold that is still in use raises an alert and can lead to a reclaim proposal. A person must approve it.
+
+Open [web/index.html](web/index.html) locally. The static dashboard reads `web/data/attribution.js` for signed cost variance against plan. The separate CLI export `web/data/ledgerline_bundle.json` is for offline analysis. When the engine changes, regenerate both files and keep the updated pin in `web/index.html` with them. See [the 64 simulated shock combinations and the separate browser model](web/README.md#reading-the-two-cost-views).
+
+## Billing Reconciliation & Commitment Decisions (`SIMULATED`)
+
+`ledgerline billing-decision` reconciles synthetic invoices, explains spend changes, tests which on-demand work could move onto idle commitments, and recommends hold, buy, reduce at renewal or defer, with a schema-validated JSON report and a Markdown memo. Paid idle value, the theoretical overlap ceiling and evidence-supported avoidable spend are reported separately. See [docs/billing/README.md](docs/billing/README.md) and the [audit and gap matrix](docs/billing/GAP_MATRIX.md).
+
+```bash
+PYTHONPATH=src python3 -m ledgerline.cli billing-decision --out-dir reports/billing
+```
+
+Add `--no-simulation` to reproduce the [sample memo](docs/billing/sample-output/billing_decision_memo.md). Run `python3 tests/offline_wheel_smoke.py` with the [local build dependencies](docs/billing/README.md#run-it) to check the installed CLI outside the source tree.
 
 ## Repository Layout
 

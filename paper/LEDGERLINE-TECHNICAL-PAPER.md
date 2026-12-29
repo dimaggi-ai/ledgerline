@@ -37,8 +37,8 @@ $$C_{\text{installed}} = C_{\text{down}} + C_{\text{standby}} + C_{\text{frag}} 
 ![Counterfactual Regret Replay](figures/fig2_regret_replay.png)
 *Figure 2 (`SIMULATED`, `seed=42`): Counterfactual Regret Replay comparing Conservative, Balanced, and Aggressive commitment mixes.*
 
-![Shock Matrix & Zero-Sum Variance Attribution](figures/fig3_shock_matrix_and_attribution.png)
-*Figure 3 (`SIMULATED`, `seed=42`): Six-scenario shock stress matrix and zero-sum Forecast-Error Attribution Tree.*
+![Six individual cost changes and the compound shock’s signed cost variance by cause](figures/fig3_shock_matrix_and_attribution.png)
+*Figure 3 (`SIMULATED`, `seed=42`, 104 weeks). Panel A compares each individual shock with the baseline. Panel B combines vendor delay, silent quota hoarding and checkpoint retention. Of the USD 138.26 million cost variance against plan, USD 125.11 million remains unexplained. No roadmap change was supplied as evidence. A negative residual means the supplied causes exceed the net variance. Percentages use the absolute net variance and are omitted when it is zero.*
 
 ![Non-Accelerator Alignment & NL Red-Teamer](figures/fig4_non_accel_and_red_team.png)
 *Figure 4 (`SIMULATED`, `seed=42`): Weekly driver-mapped non-accelerator alignment (97.5% baseline) and NL Red-Teamer impact.*

@@ -92,7 +92,7 @@ class AgentProposal:
     action_type: str
     target_id: str
     week: int
-    pnl_impact_usd: float
+    pnl_impact_usd: float | None
     recovered_gpu_hours: float
     confidence_low: float
     confidence_high: float
@@ -263,6 +263,15 @@ class PolicyFirewall:
             ("confidence_low", proposal.confidence_low),
             ("confidence_high", proposal.confidence_high),
         ):
+            # An unpriced forecast review must remain advisory and always go to a human.
+            if (
+                field_name == "pnl_impact_usd"
+                and val is None
+                and proposal.agent_name == VarianceDetectiveAgent.NAME
+                and proposal.action_type == "update_forecast_parameter"
+                and proposal.requires_human_approval is True
+            ):
+                continue
             if not _is_finite_number(val):
                 self.audit_trail.record(
                     event_type="PROPOSAL_REJECTED_NON_FINITE",
@@ -305,8 +314,7 @@ class PolicyFirewall:
         self._validate_proposal_numerics(proposal)
 
         is_always_human_action = proposal.action_type in ALWAYS_HUMAN_APPROVAL_ACTIONS
-        exceeds_high_impact = abs(proposal.pnl_impact_usd) > self.high_impact_usd_threshold
-        exceeds_auto_guardrail = abs(proposal.pnl_impact_usd) > self.auto_approve_below_usd
+        impact = None if proposal.pnl_impact_usd is None else abs(proposal.pnl_impact_usd)
 
         # By default (auto_approve_below_usd=0.0), ANY non-zero impact or ANY allocation/quota
         # mutation requires human approval. Advisory zero-impact memos (e.g. passing gate memos)
@@ -314,8 +322,9 @@ class PolicyFirewall:
         must_approve = (
             proposal.requires_human_approval
             or is_always_human_action
-            or exceeds_high_impact
-            or (exceeds_auto_guardrail and abs(proposal.pnl_impact_usd) > 0.0)
+            or impact is None
+            or impact > self.high_impact_usd_threshold
+            or impact > self.auto_approve_below_usd
         )
         new_status = "pending_human_approval" if must_approve else "proposed"
 
@@ -447,9 +456,21 @@ class VarianceDetectiveAgent:
         lineage_node_ids: Sequence[str],
     ) -> list[AgentProposal]:
         proposals: list[AgentProposal] = []
-        top_node = max(attribution_tree.nodes, key=lambda n: abs(n.variance_usd))
+        metrics = [error_metrics.tracking_signal, error_metrics.asymmetric_cfe_usd]
+        if error_metrics.wape is not None:  # undefined when no hours were used
+            metrics.append(error_metrics.wape)
+        if not all(_is_finite_number(value) for value in metrics):
+            raise ValueError("Forecast evidence must be finite.")
+        # A parameter update needs an evidenced cause. The unexplained residual is never a target.
+        evidenced = [n for n in attribution_tree.nodes if n.cause != "unexplained_residual"]
+        top_node = max(evidenced, key=lambda n: abs(n.variance_usd))
+        residual = next(
+            (n.variance_usd for n in attribution_tree.nodes if n.cause == "unexplained_residual"), 0.0
+        )
+        # No evidenced dollars: a parameter update would rest on nothing; leave the residual to investigation.
+        if top_node.variance_usd == 0.0:
+            return proposals
         if error_metrics.regime_shift_flagged or error_metrics.error_exceeds(0.12):
-            est_savings = round(min(abs(error_metrics.asymmetric_cfe_usd) * 0.22, 2_500_000.0), 2)
             proposals.append(
                 AgentProposal(
                     proposal_id=f"vd-w{week:03d}-regime",
@@ -457,7 +478,7 @@ class VarianceDetectiveAgent:
                     action_type="update_forecast_parameter",
                     target_id=top_node.cause,
                     week=week,
-                    pnl_impact_usd=est_savings,
+                    pnl_impact_usd=None,
                     recovered_gpu_hours=0.0,
                     confidence_low=0.68,
                     confidence_high=0.86,
@@ -467,8 +488,10 @@ class VarianceDetectiveAgent:
                     rationale=(
                         f"WAPE={error_metrics.wape_text}, Tracking Signal={error_metrics.tracking_signal:.2f} "
                         f"(regime_shift={error_metrics.regime_shift_flagged}). Top variance driver: "
-                        f"{top_node.cause} (${top_node.variance_usd:,.0f}). Propose baseline recalibration "
-                        "excluding vendor delivery slippage."
+                        f"{top_node.cause} (${top_node.variance_usd:,.2f}). The unexplained residual "
+                        f"is ${residual:,.2f}. Asymmetric CFE is a modeled forecast error cost "
+                        f"of ${error_metrics.asymmetric_cfe_usd:,.2f}. Review the driver and investigate "
+                        "the residual separately. Recoverable P&L is unknown without a calibrated counterfactual."
                     ),
                 )
             )
