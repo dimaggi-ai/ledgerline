@@ -143,8 +143,8 @@ class WeeklyFinancialRecord:
 class ForecastErrorMetrics:
     """Volume-weighted forecast accuracy, bias, regime-shift signal, and asymmetric CFE."""
 
-    wape: float
-    signed_bias: float
+    wape: float | None  # None when total actual hours are zero
+    signed_bias: float | None  # (actual - forecast) / actual; positive means under-forecast
     mad: float
     tracking_signal: float
     regime_shift_flagged: bool
@@ -157,6 +157,14 @@ class ForecastErrorMetrics:
     starvation_cost_per_hour: float = 0.0
     alpha_under_sensitivity: dict[str, float] = field(default_factory=dict)
     evidence_class: str = "SIMULATED"
+
+    def error_exceeds(self, wape_threshold: float) -> bool:
+        """Any error at all exceeds the threshold when actuals are zero and WAPE is undefined."""
+        return self.mad > 0.0 if self.wape is None else self.wape > wape_threshold
+
+    @property
+    def wape_text(self) -> str:
+        return "undefined (zero actual hours)" if self.wape is None else f"{self.wape:.1%}"
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -368,15 +376,15 @@ def compute_forecast_error_metrics(
 
     sum_abs = sum(abs_errors)
     sum_signed = sum(errors)
-    wape = sum_abs / total_actual if total_actual > 0.0 else 0.0
-    signed_bias = sum_signed / total_actual if total_actual > 0.0 else 0.0
+    wape = round(sum_abs / total_actual, 6) if total_actual > 0.0 else None
+    signed_bias = round(sum_signed / total_actual, 6) if total_actual > 0.0 else None
     mad = sum_abs / len(abs_errors)
     tracking_signal = sum_signed / mad if mad > 1e-9 else 0.0
     regime_shift = abs(tracking_signal) > TRACKING_SIGNAL_THRESHOLD
 
     return ForecastErrorMetrics(
-        wape=round(wape, 6),
-        signed_bias=round(signed_bias, 6),
+        wape=wape,
+        signed_bias=signed_bias,
         mad=round(mad, 4),
         tracking_signal=round(tracking_signal, 4),
         regime_shift_flagged=regime_shift,

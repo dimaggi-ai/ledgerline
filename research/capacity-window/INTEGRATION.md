@@ -101,7 +101,7 @@ Not run: the new SQL on DuckDB or BigQuery, and the planner on real measurements
 
 ## Problems found in Ledgerline
 
-This project changed none of these. All were reproduced on revision `b9ed9c3`, and the line numbers refer to it. The first two have since changed in pull request 16.
+This project changed none of these. All were reproduced on revision `b9ed9c3`, and the line numbers refer to it. The first two have since changed in pull request 16. Later changes are marked in the table.
 
 | Where | What happens |
 |---|---|
@@ -111,7 +111,7 @@ This project changed none of these. All were reproduced on revision `b9ed9c3`, a
 | `simulation.py:794` | "Actual" demand is the forecast's own median with 4.5% noise, so forecast error is small by construction |
 | `simulation.py:783` | A take-or-pay contract costs nothing while its vendor is late, though no relief clause says so |
 | `finance.py:246` | The mapped share is rounded to six places before the 85% test, and is 100% when nothing was spent |
-| `finance.py:371` | Forecast error is 0 when actual demand is 0 |
+| `finance.py:371` | Forecast error is 0 when actual demand is 0. Since pull request 8 it is undefined instead |
 | `finance.py:410` | Unexplained cost is added to "roadmap demand shift" |
 | `feedback.py:122` | Capacity that arrives early is counted as no difference |
 | `feedback.py:193` | Transfers on record still count towards an "unrecorded side trade": 300 hours reported where 200 are unexplained |

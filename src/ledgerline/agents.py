@@ -448,7 +448,7 @@ class VarianceDetectiveAgent:
     ) -> list[AgentProposal]:
         proposals: list[AgentProposal] = []
         top_node = max(attribution_tree.nodes, key=lambda n: abs(n.variance_usd))
-        if error_metrics.regime_shift_flagged or error_metrics.wape > 0.12:
+        if error_metrics.regime_shift_flagged or error_metrics.error_exceeds(0.12):
             est_savings = round(min(abs(error_metrics.asymmetric_cfe_usd) * 0.22, 2_500_000.0), 2)
             proposals.append(
                 AgentProposal(
@@ -465,7 +465,7 @@ class VarianceDetectiveAgent:
                     lineage_node_ids=tuple(lineage_node_ids),
                     requires_human_approval=True,
                     rationale=(
-                        f"WAPE={error_metrics.wape:.1%}, Tracking Signal={error_metrics.tracking_signal:.2f} "
+                        f"WAPE={error_metrics.wape_text}, Tracking Signal={error_metrics.tracking_signal:.2f} "
                         f"(regime_shift={error_metrics.regime_shift_flagged}). Top variance driver: "
                         f"{top_node.cause} (${top_node.variance_usd:,.0f}). Propose baseline recalibration "
                         "excluding vendor delivery slippage."
@@ -489,19 +489,28 @@ class ReclamationBrokerAgent:
         lineage_node_ids: Sequence[str],
     ) -> list[AgentProposal]:
         quota_lookup = {(q.team_id, q.family): q for q in quotas}
-        stale_counts: dict[tuple[str, str], int] = {}
+        stale_weeks: dict[tuple[str, str], set[int]] = {}
+        current: set[tuple[str, str]] = set()
         for rec in variance_records:
+            if rec.week > week:
+                continue
             for anom in rec.anomalies:
                 if anom.anomaly_type == "stale_hold" and anom.team_id:
                     key = (anom.team_id, rec.family)
-                    stale_counts[key] = stale_counts.get(key, 0) + 1
+                    stale_weeks.setdefault(key, set()).add(rec.week)
+                    # Reclaim only on an alert from ``week`` itself whose use was measured.
+                    if rec.week == week and anom.metric_value is not None:
+                        current.add(key)
+        stale_counts = {key: len(weeks) for key, weeks in stale_weeks.items() if key in current}
 
         proposals: list[AgentProposal] = []
         for idx, ((team_id, family), hits) in enumerate(
             sorted(stale_counts.items(), key=lambda kv: kv[1], reverse=True)
         ):
             quota = quota_lookup.get((team_id, family))
-            reclaim_accels = round(quota.allocated_accels * 0.35, 2) if quota else 32.0
+            if quota is None:
+                continue
+            reclaim_accels = round(quota.allocated_accels * 0.35, 2)
             if reclaim_accels <= 0.0:
                 continue
             recovered_hours = round(reclaim_accels * 168.0 * 4.0, 2)

@@ -17,7 +17,7 @@
     "pending_human_approval_count": 1,
     "owned_fabrics_count": 4,
     "spot_fabrics_count": 4,
-    "lineage_root_hash": "438b7bed93e70267ae6e9253e1bed6c010df86899d0f7c2a1d35444c1327b1c0",
+    "lineage_root_hash": "5f8f61745f8dc2d84bbd808e0234a6fbe2498ff474c3a4ccda9df34e275964f7",
     "audit_chain_valid": true,
     "audit_head_hash": "9680075589ece4b5264fd0c859d05af1930c85e551a30738e5c3abbe17d8f78c",
     "evidence_class": "SIMULATED"
@@ -59,7 +59,7 @@
         "pending_human_approval_count": 3,
         "owned_fabrics_count": 4,
         "spot_fabrics_count": 4,
-        "lineage_root_hash": "e66869efd6027a9cad451256534023bbcdd2427f79b3e4fa2767d79477416743",
+        "lineage_root_hash": "e5c111f5a570eedb4aaffe856d68fe8762fea0e3cc67ea40263142cf2354f426",
         "audit_chain_valid": true,
         "audit_head_hash": "03c2ac08019095c56b7590277dbb2865b6960b0c47a8b57c2c9f545455edf057",
         "evidence_class": "SIMULATED"
@@ -101,7 +101,7 @@
         "pending_human_approval_count": 5,
         "owned_fabrics_count": 4,
         "spot_fabrics_count": 4,
-        "lineage_root_hash": "fc285061d478da4ccaaf71c099c8750e3dd8f0cef25df3246221604e920e1c76",
+        "lineage_root_hash": "04d16051a51814433668925cb6b3e98a98cb0751fc82c1f9b4660eebe016e82c",
         "audit_chain_valid": true,
         "audit_head_hash": "d3c4ade1c2f37922e3fe4059c1187d7e75f5ce674fda564746402380bf88152c",
         "evidence_class": "SIMULATED"
@@ -143,7 +143,7 @@
         "pending_human_approval_count": 3,
         "owned_fabrics_count": 4,
         "spot_fabrics_count": 4,
-        "lineage_root_hash": "1b898e88d1fa79bf03b7218899479ec2dcb7e5b53510bbf76a1e7ea92180f268",
+        "lineage_root_hash": "b01e38314cf292e57b2698c8b5627e517806d8947da82173f680157c124e33bb",
         "audit_chain_valid": true,
         "audit_head_hash": "058898dd578a1900bb88f882f04d41d64cb66fd13687bd55aade285ef5bf08ee",
         "evidence_class": "SIMULATED"
@@ -185,7 +185,7 @@
         "pending_human_approval_count": 2,
         "owned_fabrics_count": 4,
         "spot_fabrics_count": 4,
-        "lineage_root_hash": "9f2551991be4757ed9632be820d8a98a136a0ae33e2613e4eb2793fc4feefcd9",
+        "lineage_root_hash": "57aa4d4ffdfbdce6e2455437f3da44e39a183f8f4358d68714fa42b010939e42",
         "audit_chain_valid": true,
         "audit_head_hash": "8c26c9c5b5c8d1f2e17781d914f0bcf3e1c971cc58d922db0dff552d809230b1",
         "evidence_class": "SIMULATED"
@@ -227,7 +227,7 @@
         "pending_human_approval_count": 1,
         "owned_fabrics_count": 4,
         "spot_fabrics_count": 4,
-        "lineage_root_hash": "ce6e96f41ef35169fdd8b83b811431ca5b4bef552426f74c71ba60d3207304a1",
+        "lineage_root_hash": "cd0ec49d0ecf2a47e4c012ba630df75c2192b464407491689861845aba68d3ec",
         "audit_chain_valid": true,
         "audit_head_hash": "9680075589ece4b5264fd0c859d05af1930c85e551a30738e5c3abbe17d8f78c",
         "evidence_class": "SIMULATED"
@@ -269,7 +269,7 @@
         "pending_human_approval_count": 1,
         "owned_fabrics_count": 4,
         "spot_fabrics_count": 4,
-        "lineage_root_hash": "40d767d083c50fa08a1563c0f84284ff90f5d983cc14c9a802738a12616bc41b",
+        "lineage_root_hash": "03ce5cd888be5719fa444adb58e61121cef5f1e1ae9731d8a2eb6c2d4b2dbf5b",
         "audit_chain_valid": true,
         "audit_head_hash": "2053c847b91bc40cd0651d4258de63c5246fc42adc695d52b3cc1fd6b44d1cfd",
         "evidence_class": "SIMULATED"
@@ -440,8 +440,8 @@
       }
     ],
     "lineage_trace": {
-      "baseline_root_hash": "438b7bed93e70267ae6e9253e1bed6c010df86899d0f7c2a1d35444c1327b1c0",
-      "stressed_root_hash": "e96fd13755b1232d79ad338dddfc4bb1faffdd04498c8558e556762f58525747",
+      "baseline_root_hash": "5f8f61745f8dc2d84bbd808e0234a6fbe2498ff474c3a4ccda9df34e275964f7",
+      "stressed_root_hash": "a39cf1abef93e6996449d0e65a807d7d9724d9e9c24a4156339dca35abf1607b",
       "stressed_node_count": 42,
       "stressed_edge_count": 41
     },
@@ -1208,7 +1208,7 @@
         "category": "simulation",
         "description": "Byte-identical deterministic replay under 6-shock hurricane",
         "passed": true,
-        "observed_behavior": "Root hash 2da884c98f60dac6 matched exactly",
+        "observed_behavior": "Root hash ad2750aafeac933d matched exactly",
         "evidence_class": "SIMULATED"
       },
       {
