@@ -33,6 +33,7 @@ from typing import Any, Mapping, Sequence
 from ledgerline.commitments import (
     SupplyTranche,
     TerminationRadarAlert,
+    checked_delivery_delays,
     evaluate_deliverability_gate,
     evaluate_fit_to_forecast_gate,
 )
@@ -656,11 +657,11 @@ class TrancheGatekeeperAgent:
         lineage_node_ids: Sequence[str],
         observed_delivery_delays: Mapping[str, int] | None = None,
     ) -> list[AgentProposal]:
-        delays = observed_delivery_delays or {}
+        delays = checked_delivery_delays(tranches, observed_delivery_delays or {})
         proposals: list[AgentProposal] = []
         for tranche in tranches:
             fit = evaluate_fit_to_forecast_gate(tranche, forecast)
-            deliv = evaluate_deliverability_gate(tranche, delays.get(tranche.tranche_id, 0))
+            deliv = evaluate_deliverability_gate(tranche, delays[tranche.tranche_id])
             passed_both = fit.passed and deliv.passed
             binding = (
                 "none"

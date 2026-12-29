@@ -376,12 +376,31 @@ def evaluate_fit_to_forecast_gate(
     )
 
 
-def _checked_delay(tranche: SupplyTranche, delay: int) -> int:
+def _checked_delay(name: str, delay: int) -> int:
     if isinstance(delay, bool) or not isinstance(delay, int) or delay < 0:
-        raise ValueError(
-            f"Observed delivery delay for '{tranche.tranche_id}' must be a non-negative integer (got {delay})."
-        )
+        raise ValueError(f"Observed delivery delay for '{name}' must be a non-negative integer (got {delay}).")
     return delay
+
+
+def checked_delivery_delays(tranches: Sequence[SupplyTranche], observed: Mapping[str, int]) -> dict[str, int]:
+    """The observed delay of every tranche, 0 where none was reported.
+
+    An identifier that matches no tranche is refused. Dropping it would hide a late delivery.
+    """
+    known = [t.tranche_id for t in tranches]
+    unknown = [name for name in observed if name not in known]
+    if unknown:
+        raise ValueError(f"Observed delivery delay for unknown tranche(s) {unknown}. Known: {known}.")
+    return {name: _checked_delay(name, observed.get(name, 0)) for name in known}
+
+
+def earliest_usable_week(tranche: SupplyTranche, observed_delay_weeks: int = 0) -> int:
+    """First week the contract, the readiness calendar and any observed delay all allow use.
+
+    The calendar and the delay both count from the contract, so the later one decides and they are never added up.
+    """
+    delay = _checked_delay(tranche.tranche_id, observed_delay_weeks)
+    return max(tranche.start_week + delay, tranche.readiness_calendar.effective_ready_week)
 
 
 def readiness_slips(
@@ -398,6 +417,7 @@ def readiness_slips(
     readiness rule has one implementation. `observed_delay_weeks` is a known delivery delay past
     start_week. It is listed last, so a calendar milestone is named on a tie.
     """
+    _checked_delay("this offer", observed_delay_weeks)
     slips = {
         "power_readiness": max(0, cal.power_ready_week - start_week),
         "cooling_readiness": max(0, cal.cooling_ready_week - start_week),
@@ -444,8 +464,11 @@ def evaluate_deliverability_gate(tranche: SupplyTranche, observed_delay_weeks: i
     `observed_delay_weeks` is a known delivery delay past start_week, the same figure the termination radar reads.
     Calendar slips count from start_week too, so the largest one decides and a delay shown in both counts once.
     Leave it at 0 before signature, when only the contracted calendar is known.
+
+    In `metrics`, `effective_ready_week` is the readiness calendar alone and can precede the contract.
+    `earliest_usable_week` never does, and it includes the observed delay.
     """
-    _checked_delay(tranche, observed_delay_weeks)
+    _checked_delay(tranche.tranche_id, observed_delay_weeks)
     reasons: list[str] = []
     try:
         tranche.resolved_fabric_spec()
@@ -474,11 +497,8 @@ def evaluate_deliverability_gate(tranche: SupplyTranche, observed_delay_weeks: i
 
     metrics = {
         "start_week": float(tranche.start_week),
-        "effective_ready_week": float(
-            max(cal.effective_ready_week, tranche.start_week + observed_delay_weeks)
-            if observed_delay_weeks
-            else cal.effective_ready_week
-        ),
+        "effective_ready_week": float(cal.effective_ready_week),
+        "earliest_usable_week": float(earliest_usable_week(tranche, observed_delay_weeks)),
         "observed_delay_weeks": float(observed_delay_weeks),
         "max_slip_weeks": float(max_slip_weeks),
         "sla_termination_grace_weeks": float(tranche.sla_termination_grace_weeks),
@@ -514,13 +534,17 @@ def scan_contract_termination_radar(
     and quantifies exact legally terminable capital exposure in USD:
 
         terminable_capital_usd = accelerators * hourly_rate_usd * 168 * remaining_contract_weeks
+
+    Only an observed delay raises an alert. A readiness calendar beyond the grace period fails the deliverability
+    gate, but it is a plan and not yet a breach. A delay for an unknown tranche is refused.
     """
     if current_week < 1:
         raise ValueError(f"current_week must be >= 1 (got {current_week}).")
 
+    delays = checked_delivery_delays(tranches, observed_delivery_delays)
     alerts: list[TerminationRadarAlert] = []
     for tranche in tranches:
-        delay = _checked_delay(tranche, observed_delivery_delays.get(tranche.tranche_id, 0))
+        delay = delays[tranche.tranche_id]
         if delay <= tranche.sla_termination_grace_weeks:
             continue
 

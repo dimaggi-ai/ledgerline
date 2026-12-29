@@ -35,6 +35,8 @@ from ledgerline.commitments import (
     ReadinessCalendar,
     SupplyTranche,
     TerminationRadarAlert,
+    checked_delivery_delays,
+    earliest_usable_week,
     scan_contract_termination_radar,
 )
 from ledgerline.fabric import (
@@ -625,15 +627,12 @@ def run_simulation(
 
     # Aggregate shock parameters
     demand_shocks: list[DemandShock] = list(custom_demand_shocks) if custom_demand_shocks else []
-    vendor_delays: dict[str, int] = dict(custom_vendor_delays) if custom_vendor_delays else {}
     standby_delay_weeks = 0
     hoarding_active = False
 
     for name in shock_names:
         preset = SHOCK_PRESETS[name]
         demand_shocks.extend(preset["demand_shocks"])
-        for tid, delay in preset["vendor_delays"].items():
-            vendor_delays[tid] = max(vendor_delays.get(tid, 0), int(delay))
         standby_delay_weeks = max(standby_delay_weeks, int(preset["standby_delay_weeks"]))
         hoarding_active = hoarding_active or bool(preset["hoarding_active"])
 
@@ -662,6 +661,13 @@ def run_simulation(
         standby_delay_weeks=standby_delay_weeks,
         fabric_specs=active_specs,
     )
+
+    # A delay reported more than once counts once, at its longest
+    vendor_delays = checked_delivery_delays(tranches, custom_vendor_delays or {})
+    for name in shock_names:
+        preset_delays = checked_delivery_delays(tranches, SHOCK_PRESETS[name]["vendor_delays"])
+        vendor_delays = {tid: max(delay, preset_delays[tid]) for tid, delay in vendor_delays.items()}
+    usable_from = {tr.tranche_id: earliest_usable_week(tr, vendor_delays[tr.tranche_id]) for tr in tranches}
 
     # 3. Initialize Lineage DAG (week 0 assumptions & week 1 forecast/commitments)
     dag_id = f"ledgerline-{strategy}-s{seed}-w{horizon_weeks}"
@@ -788,8 +794,7 @@ def run_simulation(
                 sum(
                     tr.accelerators
                     for tr in tranches
-                    if tr.family == fam
-                    and (tr.start_week + vendor_delays.get(tr.tranche_id, 0)) <= w <= tr.end_week
+                    if tr.family == fam and usable_from[tr.tranche_id] <= w <= tr.end_week
                 )
             )
             if actual_inst > spec.scale_out.max_accelerators_per_fabric:
