@@ -39,7 +39,7 @@ The adapter was written against nine existing modules. If one of them changes, e
 | `to_tranche`, `from_tranche` | `SupplyTranche`, `ReadinessCalendar` | devices, price, term, ready week. A reservation is shown as if it had been used |
 | `to_forecast`, `from_forecast` | `DemandForecastWeek` | weekly bands, with the total summed path by path first |
 | `to_conservation`, `from_conservation` | `CapacityConservationRecord` | one site-week. Two kinds of idle device merge into one |
-| `to_telemetry` | `WeeklyTelemetry` | planned and actual supply, demand, occupancy, expiry |
+| `to_telemetry` | `WeeklyTelemetry` | planned and actual supply, demand, occupancy, expiry. A team without a reading stays a coverage gap |
 | `to_costs` | `NonAccelCostBreakdown` | support charges by driver, the rest as the shared pool |
 | `to_lineage` | `LineageDAG` | everything behind one stored value, checked with Ledgerline's own rules |
 | `to_proposal`, `submit` | `AgentProposal`, `PolicyFirewall` | the recommendation, as a proposal for a person |
@@ -61,7 +61,6 @@ The adapter refuses rather than make something up. An offer it can't express is 
 | steps that wait for other steps | only their finished dates cross over |
 | signing date, delivery relief and machines two offers share | two offers for the same machines look like two purchases |
 | when a fact became known | the week it became known stands in for the week it happened |
-| missing telemetry | a team without a reading counts as using nothing |
 
 That matters for the decision. Ledgerline's gates pass O3, O4 and O5, and none of them can host the run. [policy_comparison.md](results/policy_comparison.md) shows both verdicts on all six offers, and example 7 in [EXAMPLES.md](EXAMPLES.md) reproduces them.
 

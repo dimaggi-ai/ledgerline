@@ -1,6 +1,6 @@
 {
   "evidence_class": "SIMULATED",
-  "source_revision": "ledgerline b9ed9c3 with changed agents.py, commitments.py, feedback.py, finance.py, forecast.py, lineage.py, simulation.py + capacity_window 1.0 5f3491cf3bcb",
+  "source_revision": "ledgerline b9ed9c3 with changed agents.py, commitments.py, feedback.py, finance.py, forecast.py, lineage.py, simulation.py + capacity_window 1.0 1d20d7910fed",
   "runs": {
     "one-block-w00-5cca27": {
       "scenario_id": "one-block",

@@ -56,7 +56,6 @@ NOT_HELD = (
     ("steps that wait for other steps", "milestones are separate weeks, so only their finished dates cross over"),
     ("signing date, delivery relief and machines two offers share", "two offers for the same machines look like two purchases"),
     ("when a fact became known", "lineage has one week per node, so the known-at week is used for it"),
-    ("missing telemetry", "a team without a reading counts as using nothing"),
 )
 
 
@@ -202,7 +201,7 @@ def from_conservation(r: CapacityConservationRecord) -> dict[str, float]:
 
 
 def to_telemetry(week: int, supply: Sequence[Mapping[str, Any]], planned_hours: float, requested_hours: float, granted: Mapping[str, float], occupancy: Mapping[str, float | None], expiry: Mapping[str, int]) -> WeeklyTelemetry:
-    """One week for the host's feedback engine. A team with no reading is left out, which the host then reads as zero."""
+    """One week for the host's feedback engine. A team with no reading is left out, and the host lists it as a coverage gap."""
     average = lambda v: v / HOURS_PER_WEEK  # noqa: E731
     usable = average(sum(s["actual_usable_hours"] for s in supply))
     return WeeklyTelemetry(
