@@ -3,7 +3,7 @@
 Evaluates candidate accelerator supply tranches against:
   1. Fit-to-Forecast Gate (chip/fabric shape, delivery quarter, co-sized CPU/storage/egress envelope)
   2. Deliverability Gate (physical readiness calendar: power, cooling, fabric, standby-site, telemetry,
-     and SLA slippage/termination triggers)
+     and SLA grace, with a projected slip kept apart from an observed one)
   3. Contract Termination Radar (Original Capability #1): flags tranches whose observed physical
      bring-up delay exceeds sla_termination_grace_weeks and quantifies exact legally terminable
      capital exposure in USD.
@@ -416,6 +416,9 @@ def readiness_slips(
     Used by :func:`evaluate_deliverability_gate` and by pre-signature offer checks so the
     readiness rule has one implementation. `observed_delay_weeks` is a known delivery delay past
     start_week. It is listed last, so a calendar milestone is named on a tie.
+
+    Past the grace period the binding constraint is `sla_termination_triggered` if the observed delay
+    exceeds it, as in the termination radar, and `projected_sla_grace_exceeded` if only the calendar does.
     """
     _checked_delay("this offer", observed_delay_weeks)
     slips = {
@@ -437,10 +440,16 @@ def readiness_slips(
         for key, slip in slips.items():
             if slip > 0:
                 reasons.append(f"{key} slips {slip} week(s) past contracted start_week {start_week}.")
-        if max_slip_weeks > sla_termination_grace_weeks:
+        if observed_delay_weeks > sla_termination_grace_weeks:
             binding = "sla_termination_triggered"
             reasons.append(
-                f"Maximum readiness slip ({max_slip_weeks}w) exceeds SLA termination grace ({sla_termination_grace_weeks}w)."
+                f"Observed delivery delay ({observed_delay_weeks}w) exceeds SLA termination grace ({sla_termination_grace_weeks}w)."
+            )
+        elif max_slip_weeks > sla_termination_grace_weeks:
+            binding = "projected_sla_grace_exceeded"
+            reasons.append(
+                f"Readiness calendar slip ({max_slip_weeks}w) exceeds SLA termination grace ({sla_termination_grace_weeks}w). "
+                "This is a projection. No observed delay exceeds the grace."
             )
         else:
             binding = max_slip_key
@@ -536,7 +545,7 @@ def scan_contract_termination_radar(
         terminable_capital_usd = accelerators * hourly_rate_usd * 168 * remaining_contract_weeks
 
     Only an observed delay raises an alert. A readiness calendar beyond the grace period fails the deliverability
-    gate, but it is a plan and not yet a breach. A delay for an unknown tranche is refused.
+    gate as `projected_sla_grace_exceeded`. A delay for an unknown tranche is refused.
     """
     if current_week < 1:
         raise ValueError(f"current_week must be >= 1 (got {current_week}).")

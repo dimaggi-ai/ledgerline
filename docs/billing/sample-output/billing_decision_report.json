@@ -1192,12 +1192,12 @@
           {
             "check": "readiness_calendar",
             "metrics": {
-              "binding_constraint": "sla_termination_triggered",
+              "binding_constraint": "projected_sla_grace_exceeded",
               "max_slip_weeks": 6
             },
             "reasons": [
               "power_readiness slips 6 week(s) past contracted start_week 10.",
-              "Maximum readiness slip (6w) exceeds SLA termination grace (2w)."
+              "Readiness calendar slip (6w) exceeds SLA termination grace (2w). This is a projection. No observed delay exceeds the grace."
             ],
             "status": "fail"
           }
@@ -1210,7 +1210,7 @@
         "unknown_checks": []
       },
       "reasons": [
-        "buying would save $1,200.00 in scenario 'high', but it cannot proceed as proposed: readiness_calendar fail (power_readiness slips 6 week(s) past contracted start_week 10. Maximum readiness slip (6w) exceeds SLA termination grace (2w).)"
+        "buying would save $1,200.00 in scenario 'high', but it cannot proceed as proposed: readiness_calendar fail (power_readiness slips 6 week(s) past contracted start_week 10. Readiness calendar slip (6w) exceeds SLA termination grace (2w). This is a projection. No observed delay exceeds the grace.)"
       ],
       "recommendation": "hold",
       "renewal_actions": [],
@@ -1411,7 +1411,7 @@
       "question": "Why did spend rise? (Case B)"
     },
     {
-      "answer": "With all checks passing: buy. With a failed readiness check: hold (buying would save $1,200.00 in scenario 'high', but it cannot proceed as proposed: readiness_calendar fail (power_readiness slips 6 week(s) past contracted start_week 10. Maximum readiness slip (6w) exceeds SLA termination grace (2w).)).",
+      "answer": "With all checks passing: buy. With a failed readiness check: hold (buying would save $1,200.00 in scenario 'high', but it cannot proceed as proposed: readiness_calendar fail (power_readiness slips 6 week(s) past contracted start_week 10. Readiness calendar slip (6w) exceeds SLA termination grace (2w). This is a projection. No observed delay exceeds the grace.)).",
       "changes_if": "buying breaks even at 500 remaining eligible gpu-h100-80gb hours in us-east; above that it saves money, below it costs more",
       "question": "Should we buy the extra 1,000 hours? (Case C, high-demand scenario)"
     },

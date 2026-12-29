@@ -54,6 +54,10 @@ class TestObservedDelay(unittest.TestCase):
             "calendar already shows the same delay": (13, 3, "power_readiness", 3, 13),  # not 6
             "later than the calendar shows": (12, 5, "sla_termination_triggered", 5, 15),
             "calendar is later than observed": (14, 1, "power_readiness", 4, 14),
+            "only the calendar is beyond grace": (15, 0, "projected_sla_grace_exceeded", 5, 15),
+            "calendar beyond grace, observed at grace": (16, 4, "projected_sla_grace_exceeded", 6, 16),
+            "both beyond grace, calendar later": (16, 5, "sla_termination_triggered", 6, 16),
+            "both beyond grace, observed later": (15, 7, "sla_termination_triggered", 7, 17),
         }
         for name, (power_ready, delay, constraint, slip, usable) in cases.items():
             with self.subTest(name):
@@ -94,10 +98,24 @@ class TestObservedDelay(unittest.TestCase):
                 self.assertEqual(len(scan_contract_termination_radar([tranche], 10, {"tr-late": delay})), int(breached))
 
     def test_a_planned_slip_is_not_an_observed_breach(self) -> None:
-        """The gate warns about a calendar beyond the grace period. The radar needs a delay that somebody observed."""
-        planned = _tranche(power_ready_week=16)
-        self.assertEqual(evaluate_deliverability_gate(planned).binding_constraint, "sla_termination_triggered")
-        self.assertEqual(scan_contract_termination_radar([planned], 10, {}), [])
+        """A calendar beyond the grace period fails the gate under its own name. Termination needs an observed delay."""
+        for power_ready, delay in ((14, 0), (15, 0), (16, 0), (16, 4), (15, 5), (16, 5), (30, 5), (10, 4), (10, 5)):
+            with self.subTest(power_ready=power_ready, delay=delay):
+                tranche = _tranche(power_ready)
+                gate = evaluate_deliverability_gate(tranche, delay)
+                alerts = scan_contract_termination_radar([tranche], 10, {"tr-late": delay})
+                self.assertFalse(gate.passed)
+                self.assertEqual(gate.binding_constraint == "sla_termination_triggered", delay > 4)
+                self.assertEqual(gate.binding_constraint == "projected_sla_grace_exceeded", power_ready > 14 and delay <= 4)
+                self.assertEqual([a.observed_delay_weeks for a in alerts], [delay] if delay > 4 else [])
+                self.assertEqual(any("projection" in r for r in gate.reasons), power_ready > 14 and delay <= 4)
+
+    def test_an_offer_before_signature_can_only_be_a_projection(self) -> None:
+        """There is no contract to end yet, so billing's readiness check never names a termination."""
+        for slip, expected in ((4, "power_readiness"), (5, "projected_sla_grace_exceeded"), (40, "projected_sla_grace_exceeded")):
+            with self.subTest(slip=slip):
+                check = readiness_slips(ReadinessCalendar(10 + slip, 10, 10, 10, 10), start_week=10, sla_termination_grace_weeks=4)
+                self.assertEqual((check["passed"], check["binding_constraint"], check["max_slip_weeks"]), (False, expected, slip))
 
     def test_invalid_delays_are_refused(self) -> None:
         for delay in (-1, 2.0, True, None):
