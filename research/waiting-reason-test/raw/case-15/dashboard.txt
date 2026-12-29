@@ -1,0 +1,186 @@
+===== dashboard page /workload/c15/job-train-b-bdf8d
+DASHBOARD
+WORKLOADS
+LOCAL QUEUES
+CLUSTER QUEUES
+COHORTS
+RESOURCE FLAVORS
+Workload Detail: c15/job-train-b-bdf8d
+
+Queue Name:main → cq-c15
+
+Priority: N/A
+
+Priority Class Name: N/A
+
+Owner Reference:
+
+API Version: batch/v1
+
+Kind: Job
+
+Name: train-b
+
+UID: 621a8e69-3b13-4a63-b977-7475196ad753
+
+Pod Sets Count: 1
+
+Pod Count: 1
+
+Events
+Timestamp	Type	Reason	Message
+2026-12-22@07:49:01 UTC	Normal	Admitted	Admitted by ClusterQueue cq-c15, wait time since reservation was 1s
+2026-12-22@07:49:01 UTC	Normal	QuotaReserved	Quota reserved in ClusterQueue cq-c15, wait time since queued was 1s
+
+===== dashboard page /local-queue/c15/main
+DASHBOARD
+WORKLOADS
+LOCAL QUEUES
+CLUSTER QUEUES
+COHORTS
+RESOURCE FLAVORS
+Local Queue Detail: main
+
+Name: main
+
+Namespace: c15
+
+UID: 353be467-524e-403a-a5b0-1dcb0b95956e
+
+Creation Timestamp: 22/12/2026, 10:48:01
+
+Cluster Queue:cq-c15
+
+Admitted Workloads: 5
+
+Pending Workloads: 0
+
+Reserving Workloads: 5
+
+Conditions
+Type	Status	Reason	Last Transition Time
+Active	True	Ready	22/12/2026, 10:48:27
+Flavor Usage
+Flavor Name	Resource	Total
+gpu-c15	cpu	80
+memory	320Gi
+nvidia.com/gpu	28
+Flavors Reservation
+Flavor Name	Resource	Total
+gpu-c15	cpu	80
+memory	320Gi
+nvidia.com/gpu	28
+Admitted Workloads
+Name	Status
+job-train-a4-cfd57	Admitted
+job-train-b-bdf8d	Admitted
+job-train-a1-8da42	Admitted
+job-train-a2-627eb	Admitted
+job-train-a3-13a85	Admitted
+
+===== dashboard page /cluster-queue/cq-c15
+DASHBOARD
+WORKLOADS
+LOCAL QUEUES
+CLUSTER QUEUES
+COHORTS
+RESOURCE FLAVORS
+Cluster Queue Detail: cq-c15
+
+Name: cq-c15
+
+UID: 95c14ba7-003c-4aee-974c-69aaa2728517
+
+Creation Timestamp: 22/12/2026, 10:48:27
+
+Cohort: -
+
+Admitted Workloads: 5
+
+Reserving Workloads: 5
+
+Pending Workloads: 0
+
+Flavor Fungibility
+
+When Can Borrow: MayStopSearch
+
+When Can Preempt: TryNextFlavor
+
+Preemption Settings
+
+Reclaim Within Cohort: Never
+
+Borrow Within Cohort: Never
+
+Within ClusterQueue: Never
+
+Resource Quotas & Usage
+Show Reservation
+Flavor	Resource	Nominal Quota	Usage	Borrowed	Borrowing Limit	Lending Limit	Utilization
+gpu-c15	nvidia.com/gpu	32	28	0			
+88%
+
+cpu	2000	80	0			
+4%
+
+memory	20000Gi	320Gi	0			
+2%
+Local Queues Using This Cluster Queue
+Queue Name	Flavor	Resource	Reservation	Usage
+c15/main	gpu-c15	cpu	80	80
+memory	320Gi	320Gi
+nvidia.com/gpu	28	28
+
+===== dashboard page /resource-flavor/gpu-c15
+DASHBOARD
+WORKLOADS
+LOCAL QUEUES
+CLUSTER QUEUES
+COHORTS
+RESOURCE FLAVORS
+Resource Flavor Detail: gpu-c15
+Flavor Details
+
+Node Labels
+
+nvidia.com/gpu.product: NVIDIA-H100-80GB-HBM3
+pool: c15
+
+Node Taints
+
+None
+
+Tolerations
+
+None
+
+Queues Using This Flavor 
+1
+Cluster Queue Name	Resource	Nominal Quota
+cq-c15	nvidia.com/gpu	32
+cpu	2k
+memory	20000Gi
+Nodes Matching This Flavor 
+4
+Show Labels
+Node Name	Taints
+gpu-c15-n1	
+
+—
+
+
+gpu-c15-n2	
+
+—
+
+
+gpu-c15-n3	
+
+—
+
+
+gpu-c15-n4	
+
+—
+

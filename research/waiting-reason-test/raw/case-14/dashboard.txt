@@ -1,0 +1,171 @@
+===== dashboard page /workload/c14/job-train-b-2aa11
+DASHBOARD
+WORKLOADS
+LOCAL QUEUES
+CLUSTER QUEUES
+COHORTS
+RESOURCE FLAVORS
+Workload Detail: c14/job-train-b-2aa11
+
+Queue Name:main → cq-c14
+
+Priority: N/A
+
+Priority Class Name: N/A
+
+Owner Reference:
+
+API Version: batch/v1
+
+Kind: Job
+
+Name: train-b
+
+UID: b8c0fdf0-1445-4538-bdd1-74b975093088
+
+Pod Sets Count: 1
+
+Pod Count: 1
+
+Events
+Timestamp	Type	Reason	Message
+2026-12-22@07:49:01 UTC	Warning	NoMatchingFlavor	couldn't assign flavors to pod set main: flavor gpu-c14 doesn't match node affinity
+
+===== dashboard page /local-queue/c14/main
+DASHBOARD
+WORKLOADS
+LOCAL QUEUES
+CLUSTER QUEUES
+COHORTS
+RESOURCE FLAVORS
+Local Queue Detail: main
+
+Name: main
+
+Namespace: c14
+
+UID: 48a4cca2-fe89-42ba-8039-ad7508534780
+
+Creation Timestamp: 22/12/2026, 10:48:01
+
+Cluster Queue:cq-c14
+
+Admitted Workloads: 0
+
+Pending Workloads: 1
+
+Reserving Workloads: 0
+
+Conditions
+Type	Status	Reason	Last Transition Time
+Active	True	Ready	22/12/2026, 10:48:27
+Flavor Usage
+Flavor Name	Resource	Total
+gpu-c14	cpu	0
+memory	0
+nvidia.com/gpu	0
+Flavors Reservation
+Flavor Name	Resource	Total
+gpu-c14	cpu	0
+memory	0
+nvidia.com/gpu	0
+Admitted Workloads
+Name	Status
+job-train-b-2aa11	Pending
+
+===== dashboard page /cluster-queue/cq-c14
+DASHBOARD
+WORKLOADS
+LOCAL QUEUES
+CLUSTER QUEUES
+COHORTS
+RESOURCE FLAVORS
+Cluster Queue Detail: cq-c14
+
+Name: cq-c14
+
+UID: 0ec5b318-f1d9-4392-8454-1567f06d129e
+
+Creation Timestamp: 22/12/2026, 10:48:27
+
+Cohort: -
+
+Admitted Workloads: 0
+
+Reserving Workloads: 0
+
+Pending Workloads: 1
+
+Flavor Fungibility
+
+When Can Borrow: MayStopSearch
+
+When Can Preempt: TryNextFlavor
+
+Preemption Settings
+
+Reclaim Within Cohort: Never
+
+Borrow Within Cohort: Never
+
+Within ClusterQueue: Never
+
+Resource Quotas & Usage
+Show Reservation
+Flavor	Resource	Nominal Quota	Usage	Borrowed	Borrowing Limit	Lending Limit	Utilization
+gpu-c14	nvidia.com/gpu	16	0	0			
+0%
+
+cpu	2000	0	0			
+0%
+
+memory	20000Gi	0	0			
+0%
+Local Queues Using This Cluster Queue
+Queue Name	Flavor	Resource	Reservation	Usage
+c14/main	gpu-c14	cpu	0	0
+memory	0	0
+nvidia.com/gpu	0	0
+
+===== dashboard page /resource-flavor/gpu-c14
+DASHBOARD
+WORKLOADS
+LOCAL QUEUES
+CLUSTER QUEUES
+COHORTS
+RESOURCE FLAVORS
+Resource Flavor Detail: gpu-c14
+Flavor Details
+
+Node Labels
+
+nvidia.com/gpu.product: NVIDIA-H100-80GB-HBM3
+pool: c14
+
+Node Taints
+
+None
+
+Tolerations
+
+None
+
+Queues Using This Flavor 
+1
+Cluster Queue Name	Resource	Nominal Quota
+cq-c14	nvidia.com/gpu	16
+cpu	2k
+memory	20000Gi
+Nodes Matching This Flavor 
+2
+Show Labels
+Node Name	Taints
+gpu-c14-n1	
+
+—
+
+
+gpu-c14-n2	
+
+—
+
