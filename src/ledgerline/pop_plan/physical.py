@@ -8,24 +8,31 @@ else:
     from ..fabric import validate_fabric_qualification_profile, FABRIC_QUALIFICATION_SCHEMA
 
 
-def fabric_gates(site: dict, block: dict) -> list[str]:
-    """A prospect is evaluated against its design, never credited installed slots."""
+def design_profile(site: dict, block: dict) -> dict:
+    """The site's fabric with the block design's checkpoint requirement. Each number names its own source."""
     up = {"domain_size": site["scale_up_domain"],
           "bandwidth_gbps_per_accelerator_unidirectional": site["scale_up_gbps_per_accelerator"]}
     out = {"bandwidth_gbps_per_accelerator": site["scale_out_gbps_per_accelerator"],
            "oversubscription": site["oversubscription_x100"] / 100,
            "max_accelerators_per_fabric": site["max_fabric_accelerators"]}
-    # Per-accelerator design minimum. Actual delivered checkpoint bandwidth
-    # is separately enforced as a shared POP ceiling in envelope().
     provenance = {f"{part}.{key}": {"source": site["pop_id"], "as_of": site["as_of"] + "-01"}
                   for part, values in (("scale_up", up), ("scale_out", out)) for key in values}
-    profile = dict(schema=FABRIC_QUALIFICATION_SCHEMA, kind="profile", id=site["pop_id"],
-                   scale_up=up, scale_out=out, provenance=provenance,
-                   failure_domains=[site["failure_domain"]],
-                   storage={"checkpoint_bandwidth_gbps_per_accelerator":
-                            block["checkpoint_gbps"] / block["accelerators"]})
+    # Per-accelerator design minimum. Actual delivered checkpoint bandwidth
+    # is separately enforced as a shared POP ceiling in envelope().
+    needed = block["checkpoint_gbps"] / block["accelerators"]
+    provenance["storage.checkpoint_bandwidth_gbps_per_accelerator"] = {
+        "source": "block design: checkpoint_gbps / accelerators, a requirement and not a site reading",
+        "as_of": block["as_of"] + "-01", "basis": block["evidence_class"], "value": needed}
+    return dict(schema=FABRIC_QUALIFICATION_SCHEMA, kind="profile", id=site["pop_id"],
+                scale_up=up, scale_out=out, provenance=provenance,
+                failure_domains=[site["failure_domain"]],
+                storage={"checkpoint_bandwidth_gbps_per_accelerator": needed})
+
+
+def fabric_gates(site: dict, block: dict) -> list[str]:
+    """A prospect is evaluated against its design, never credited installed slots."""
     checks = {
-        "fabric_profile": not validate_fabric_qualification_profile(profile),
+        "fabric_profile": not validate_fabric_qualification_profile(design_profile(site, block)),
         "qualification": site["qualification"] == "passed",
         "scale_up": (site["scale_up_domain"] == block["scale_up_domain"]
                      and site["scale_up_gbps_per_accelerator"] >= block["min_scale_up_gbps_per_accelerator"]),

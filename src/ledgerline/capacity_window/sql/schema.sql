@@ -6,7 +6,7 @@ CREATE TABLE evidence_classes (
     evidence_class TEXT PRIMARY KEY,
     strength INTEGER NOT NULL UNIQUE
 );
-INSERT INTO evidence_classes VALUES ('SIMULATED', 0), ('MEASURED', 1), ('PRODUCTION_QUALIFIED', 2);
+INSERT INTO evidence_classes VALUES ('SIMULATED', 0), ('MEASURED', 1);
 
 CREATE TABLE runs (
     run_id TEXT PRIMARY KEY,
