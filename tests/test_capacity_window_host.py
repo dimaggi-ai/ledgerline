@@ -201,11 +201,13 @@ class TestWhatTheHostCannotHold(unittest.TestCase):
         self.assertRaisesRegex(ad.NotExpressible, "O6: no date for", ad.to_tranche, d.x, "O6")
         self.assertRaisesRegex(ad.NotExpressible, "O1: .*price", ad.to_tranche, d.x, "O1")
 
-    def test_a_silent_team_reads_as_idle(self):
+    def test_a_silent_team_is_a_gap_and_never_idle(self):
         supply = [{"actual_usable_hours": 1680, "planned_usable_hours": 1680}]
         silent = ad.to_telemetry(0, supply, 0, 0, {"a": 840}, {"a": None}, {})
         self.assertNotIn("a", silent.team_observed_occupancy)
-        self.assertEqual(FeedbackLoopEngine().process_week(silent).raw_occupancy_gap_hours, 0)
+        record = FeedbackLoopEngine().process_week(silent)
+        self.assertIsNone(record.raw_occupancy_gap_hours)
+        self.assertTrue(any("a" in str(gap) for gap in record.coverage_gaps))
 
 
 class TestTheHostGatesOnTheSameOffers(unittest.TestCase):

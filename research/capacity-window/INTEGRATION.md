@@ -101,7 +101,7 @@ Not run: the new SQL on DuckDB or BigQuery, and the planner on real measurements
 
 ## Problems found in Ledgerline
 
-This project changed none of these. All were reproduced on revision `b9ed9c3`, and the line numbers refer to it. The first two have since changed in pull request 16.
+This project changed none of these. All were reproduced on revision `b9ed9c3`, and the line numbers refer to it. The first two have since changed in pull request 16. Later changes are marked in the table.
 
 | Where | What happens |
 |---|---|
@@ -111,12 +111,12 @@ This project changed none of these. All were reproduced on revision `b9ed9c3`, a
 | `simulation.py:794` | "Actual" demand is the forecast's own median with 4.5% noise, so forecast error is small by construction |
 | `simulation.py:783` | A take-or-pay contract costs nothing while its vendor is late, though no relief clause says so |
 | `finance.py:246` | The mapped share is rounded to six places before the 85% test, and is 100% when nothing was spent |
-| `finance.py:371` | Forecast error is 0 when actual demand is 0 |
-| `finance.py:410` | Unexplained cost is added to "roadmap demand shift" |
+| `finance.py:371` | Forecast error is 0 when actual demand is 0. Since pull request 8 it is undefined instead |
+| `finance.py:410` | Unexplained cost is added to "roadmap demand shift". Since pull request 5 it is reported as a separate residual |
 | `feedback.py:122` | Capacity that arrives early is counted as no difference |
 | `feedback.py:193` | Transfers on record still count towards an "unrecorded side trade": 300 hours reported where 200 are unexplained |
 | `fabric.py:1038` | Placement checks the devices installed and never whether they're free |
 | `datacenter_tco.py:116` | A rounding error in the power floor loses a device in 63 of 1,400 combinations tried, such as 0.57 MW at a PUE of 1.25 |
 | `lineage.py` | A measured result may rest on a simulated input, and a fact learned later may feed an earlier forecast |
 | `lineage.py` and `lineage_dag.schema.json` | The exported graph doesn't match its own schema (49 errors on Ledgerline's own simulation) |
-| `pyproject.toml` | An installed copy lacks the existing `sql/` and `schemas/` folders, and says 0.1.0 where the code says 0.2.0 |
+| `pyproject.toml` | An installed copy lacks the existing `sql/` and `schemas/` folders, and says 0.1.0 where the code says 0.2.0. Since pull request 5 the folders are included, but the version is still wrong |
