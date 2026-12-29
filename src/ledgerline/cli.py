@@ -8,6 +8,7 @@ Subcommands:
   - export-web-data --out web/data/ledgerline_bundle.json
   - verify-invariants
   - billing-decision [--out-dir reports/billing] [--no-simulation]
+  - capacity-window decide|run|query|replay
 """
 
 from __future__ import annotations
@@ -18,6 +19,7 @@ import pathlib
 import sys
 from typing import Any, Sequence
 
+from ledgerline.capacity_window.commands import add_parser as add_capacity_window
 from ledgerline.chaos import run_chaos_suite
 from ledgerline.datacenter_tco import default_distributed_build_analysis
 from ledgerline.empirical_benchmarks import evaluate_empirical_scale_calibration
@@ -290,6 +292,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_chaos = sub.add_parser("chaos", help="Run 12-scenario adversarial & physical chaos test suite")
     p_chaos.add_argument("--seed", type=int, default=42)
     p_chaos.set_defaults(func=_cmd_chaos)
+
+    add_capacity_window(sub)
 
     return parser
 

@@ -46,6 +46,9 @@ FORMULA_PROVENANCE: dict[str, str] = {
     "host_cpu_cores": (
         "sum_teams(accel_w * host_cpu_cores_per_accel * (api_concurrency_factor ^ 1.18)) + managed_sandboxes * 2.0"
     ),
+    "host_cpu_cores_by_family": "host_cpu_cores, summed over that family's teams only",
+    "tier1_checkpoint_bw_tbps_by_family": "tier1_checkpoint_bw_tbps, summed over that family's teams only",
+    "network_egress_tb_week_by_family": "network_egress_tb_week, summed over that family's teams only",
     "managed_sandboxes": (
         "sum_teams(accel_w * sandboxes_per_accel * (api_concurrency_factor ^ 1.25))"
     ),
@@ -153,13 +156,17 @@ class DemandForecastWeek:
     managed_sandboxes: QuantileBand
     evidence_class: str = "SIMULATED"
     formula_provenance: dict[str, str] = None  # type: ignore[assignment]
+    # Each family's part of a total above. Absent from older stored forecasts.
+    host_cpu_cores_by_family: dict[str, QuantileBand] | None = None
+    tier1_checkpoint_bw_tbps_by_family: dict[str, QuantileBand] | None = None
+    network_egress_tb_week_by_family: dict[str, QuantileBand] | None = None
 
     def __post_init__(self) -> None:
         if self.formula_provenance is None:
             object.__setattr__(self, "formula_provenance", dict(FORMULA_PROVENANCE))
 
     def to_dict(self) -> dict[str, Any]:
-        return asdict(self)
+        return {name: value for name, value in asdict(self).items() if value is not None}
 
 
 def _parallelism_overhead(topology: str) -> float:
@@ -343,6 +350,9 @@ def generate_unconstrained_forecast(
     tier2_stock_pb = np.zeros((weeks, mc_samples), dtype=np.float64)
     egress_tb_wk = np.zeros((weeks, mc_samples), dtype=np.float64)
     host_cpu = np.zeros((weeks, mc_samples), dtype=np.float64)
+    host_cpu_fam = {fam: np.zeros((weeks, mc_samples), dtype=np.float64) for fam in FAMILY_NAMES}
+    tier1_bw_fam = {fam: np.zeros((weeks, mc_samples), dtype=np.float64) for fam in FAMILY_NAMES}
+    egress_fam = {fam: np.zeros((weeks, mc_samples), dtype=np.float64) for fam in FAMILY_NAMES}
     sandboxes = np.zeros((weeks, mc_samples), dtype=np.float64)
 
     # Correlated market-wide macro drift per trajectory
@@ -446,6 +456,7 @@ def generate_unconstrained_forecast(
                 weekly_pb = (run_scale * team.checkpoint_size_tb_per_run * 0.015 / 1000.0) * ckpt_shock
 
             tier1_bw[idx] += ckpt_bw_tbps
+            tier1_bw_fam[fam][idx] += ckpt_bw_tbps
             weekly_retained_pb[idx] = weekly_pb
 
             # Compounding Tier-2 durable retention stock (PB) over sliding retention window
@@ -455,10 +466,12 @@ def generate_unconstrained_forecast(
             # Network egress (TB/week): data gravity + weight pulls + retrieval + failover spillover
             concurrency_egress_mult = 1.0 + 0.12 * max(0.0, team.api_concurrency_factor - 1.0)
             spillover = np.where(egress_shock > 1.0, 0.15 * total_team_accel * team.egress_tb_per_accel_week, 0.0)
-            egress_tb_wk[idx] += (
+            team_egress = (
                 total_team_accel * team.egress_tb_per_accel_week * concurrency_egress_mult * egress_shock
                 + spillover
             )
+            egress_tb_wk[idx] += team_egress
+            egress_fam[fam][idx] += team_egress
 
             # Nonlinear agentic sandboxes + host CPU cores
             team_sandboxes = (
@@ -473,6 +486,7 @@ def generate_unconstrained_forecast(
             )
             sandboxes[idx] += team_sandboxes
             host_cpu[idx] += team_cpu
+            host_cpu_fam[fam][idx] += team_cpu
 
     results: list[DemandForecastWeek] = []
     for idx in range(weeks):
@@ -491,6 +505,9 @@ def generate_unconstrained_forecast(
                 managed_sandboxes=_quantiles(sandboxes[idx]),
                 evidence_class="SIMULATED",
                 formula_provenance=dict(FORMULA_PROVENANCE),
+                host_cpu_cores_by_family={fam: _quantiles(host_cpu_fam[fam][idx]) for fam in FAMILY_NAMES},
+                tier1_checkpoint_bw_tbps_by_family={fam: _quantiles(tier1_bw_fam[fam][idx]) for fam in FAMILY_NAMES},
+                network_egress_tb_week_by_family={fam: _quantiles(egress_fam[fam][idx]) for fam in FAMILY_NAMES},
             )
         )
 

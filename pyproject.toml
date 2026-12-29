@@ -22,3 +22,4 @@ where = ["src"]
 
 [tool.setuptools.package-data]
 ledgerline = ["schemas/*.json", "sql/*.sql", "sql/*/*.sql"]
+"ledgerline.capacity_window" = ["*.json", "sql/*.sql"]

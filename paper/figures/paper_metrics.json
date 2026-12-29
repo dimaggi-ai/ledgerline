@@ -14,12 +14,12 @@
     "termination_alerts_count": 0,
     "terminable_capital_usd": 0,
     "proposals_count": 9,
-    "pending_human_approval_count": 9,
+    "pending_human_approval_count": 1,
     "owned_fabrics_count": 4,
     "spot_fabrics_count": 4,
-    "lineage_root_hash": "dc82ce0b7cabb99f7fb392573a9ec47d457c1b6b6936bf8f1c1d25758215f0f9",
+    "lineage_root_hash": "97dd256d64fb0698f2a2e84a836c93cd35fa3d119fb5afa63583449a22f5bb9b",
     "audit_chain_valid": true,
-    "audit_head_hash": "b53cd6f83c7c8ad26dee9978cfba3f23e99a2a15c14c3c65f9b0c3d12fc56aac",
+    "audit_head_hash": "c549f9c1ba7b7e66812b23af4450a5970f3541c9a456e9cfc5b2f6614d795b2c",
     "evidence_class": "SIMULATED"
   },
   "baseline_error_metrics": {
@@ -56,12 +56,12 @@
         "termination_alerts_count": 0,
         "terminable_capital_usd": 0,
         "proposals_count": 9,
-        "pending_human_approval_count": 9,
+        "pending_human_approval_count": 3,
         "owned_fabrics_count": 4,
         "spot_fabrics_count": 4,
-        "lineage_root_hash": "eb7480911100107d7be19ce0f8457d2a251c445272fe391d510a63f5f0f3d387",
+        "lineage_root_hash": "b6ad9a9f4c6130e3265a3b353a9ab82b9b6783d9beaeb3c0a51e1674c09cda83",
         "audit_chain_valid": true,
-        "audit_head_hash": "a74ef44a597e6c82fa0ac544c90f82abb01f6723957063b98d32b08f0d553f8e",
+        "audit_head_hash": "92e368790af716c9d1b15631eab8a5f78c00060e63e181093c09f6cd0acd689c",
         "evidence_class": "SIMULATED"
       },
       "error_metrics": {
@@ -98,12 +98,12 @@
         "termination_alerts_count": 2,
         "terminable_capital_usd": 27527001.6,
         "proposals_count": 11,
-        "pending_human_approval_count": 11,
+        "pending_human_approval_count": 5,
         "owned_fabrics_count": 4,
         "spot_fabrics_count": 4,
-        "lineage_root_hash": "c35e167038e2843f1765dbb4ad10a0823df01cf6d5dd44e463abb547face3ef8",
+        "lineage_root_hash": "4e8b4259582f2058092e7dc32b7b96c04526e29a837f1d1756488563eb1a9ea3",
         "audit_chain_valid": true,
-        "audit_head_hash": "03cedfa9e823546ca618645c6fd781ab7f1abd9cb45f39d99963a015d692b6fe",
+        "audit_head_hash": "ba8855c63733907fd61a82f1505ffcaaa47869b7184ad34164fa887b5caee00c",
         "evidence_class": "SIMULATED"
       },
       "error_metrics": {
@@ -140,12 +140,12 @@
         "termination_alerts_count": 1,
         "terminable_capital_usd": 9343488.0,
         "proposals_count": 10,
-        "pending_human_approval_count": 10,
+        "pending_human_approval_count": 3,
         "owned_fabrics_count": 4,
         "spot_fabrics_count": 4,
-        "lineage_root_hash": "d9084bffd4ccac9ba2658232822a31255e3cd3ca813d6690694dc7ee83968a65",
+        "lineage_root_hash": "1859f2c1f2d0e1a00a307482892776c1a29cf27a9af59c641dfe412a5061881f",
         "audit_chain_valid": true,
-        "audit_head_hash": "f4457f404dc6c43c4b3adeef08436a90fb0f0eaa60882bc66c4a071114da1d13",
+        "audit_head_hash": "69dacdb40f4fe70c9d136da2073de86a6f14a0166c36d664ad3b3511994739e7",
         "evidence_class": "SIMULATED"
       },
       "error_metrics": {
@@ -182,12 +182,12 @@
         "termination_alerts_count": 0,
         "terminable_capital_usd": 0,
         "proposals_count": 10,
-        "pending_human_approval_count": 10,
+        "pending_human_approval_count": 2,
         "owned_fabrics_count": 4,
         "spot_fabrics_count": 4,
-        "lineage_root_hash": "ec6df48508dfe011d598e93df27de3ba692f42115bcdbf0f8a40bd4b54bed0f8",
+        "lineage_root_hash": "e5f17fb2d5f8a6fca090e302575d3b1c51126b417c591278aaa59487d23a468a",
         "audit_chain_valid": true,
-        "audit_head_hash": "94fd4ceb68b7a5fc6f765ba05d92253d2198bf81e055362446f6ae7247e7fd47",
+        "audit_head_hash": "914925f31fbc9b2a730c90deb34992d3a74e0af8d34fa54f015454c3e9fb3a7d",
         "evidence_class": "SIMULATED"
       },
       "error_metrics": {
@@ -224,12 +224,12 @@
         "termination_alerts_count": 0,
         "terminable_capital_usd": 0,
         "proposals_count": 9,
-        "pending_human_approval_count": 9,
+        "pending_human_approval_count": 1,
         "owned_fabrics_count": 4,
         "spot_fabrics_count": 4,
-        "lineage_root_hash": "eacb05c4a4c9b0e49b3a5e7544ee694f2b66582dab08843badd75bae46a9a39c",
+        "lineage_root_hash": "190d311dedcab7a8c735c4e051deae38944d53a614ca89e92a775f94c2f820e6",
         "audit_chain_valid": true,
-        "audit_head_hash": "b00fe4ddccc2f08819de0c9362423308de32e4c83e052a26ebb30d409580a263",
+        "audit_head_hash": "ab32d14698c4e5d73441357fcef067cfbea0d04733d22652406071bd6662e665",
         "evidence_class": "SIMULATED"
       },
       "error_metrics": {
@@ -266,12 +266,12 @@
         "termination_alerts_count": 0,
         "terminable_capital_usd": 0,
         "proposals_count": 9,
-        "pending_human_approval_count": 9,
+        "pending_human_approval_count": 1,
         "owned_fabrics_count": 4,
         "spot_fabrics_count": 4,
-        "lineage_root_hash": "da781cfec3f0f53fd90b20bc5f70e713f6909e822de5e2bbcd850db2f573e47d",
+        "lineage_root_hash": "22bdd6b096eb73f03e0331ac5f176ec3fe6600440fd103d4b7c3c03cf71f4801",
         "audit_chain_valid": true,
-        "audit_head_hash": "b53cd6f83c7c8ad26dee9978cfba3f23e99a2a15c14c3c65f9b0c3d12fc56aac",
+        "audit_head_hash": "c549f9c1ba7b7e66812b23af4450a5970f3541c9a456e9cfc5b2f6614d795b2c",
         "evidence_class": "SIMULATED"
       },
       "error_metrics": {
@@ -440,8 +440,8 @@
       }
     ],
     "lineage_trace": {
-      "baseline_root_hash": "dc82ce0b7cabb99f7fb392573a9ec47d457c1b6b6936bf8f1c1d25758215f0f9",
-      "stressed_root_hash": "dfd28e3fb1a32b7811e74e7c22e013901e4d291b6c7971563402a14f1d737216",
+      "baseline_root_hash": "97dd256d64fb0698f2a2e84a836c93cd35fa3d119fb5afa63583449a22f5bb9b",
+      "stressed_root_hash": "1053d772b23dac55debea59907fed49fc8e4c545e7cec8218418f7eeab1f6eef",
       "stressed_node_count": 42,
       "stressed_edge_count": 41
     },
@@ -1208,7 +1208,7 @@
         "category": "simulation",
         "description": "Byte-identical deterministic replay under 6-shock hurricane",
         "passed": true,
-        "observed_behavior": "Root hash 93eb918c459edab2 matched exactly",
+        "observed_behavior": "Root hash 082ca207c03ad631 matched exactly",
         "evidence_class": "SIMULATED"
       },
       {
