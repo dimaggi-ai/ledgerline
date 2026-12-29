@@ -512,6 +512,13 @@ def _build_supply_tranches(
         snapped = max(domain, ((raw + domain - 1) // domain) * domain)
         return min(snapped, spec.scale_out.max_accelerators_per_fabric)
 
+    def _cpu_cores(fam: str, acc: int, start_week: int) -> float:
+        """Cores the plan needs for `acc` accelerators of this family, from `start_week` to the horizon."""
+        window = [w for w in baseline_forecast if w.week >= start_week]
+        fam_cores = sum(w.host_cpu_cores_by_family[fam].p50 for w in window)
+        fam_accelerators = sum(w.accelerators_by_family[fam].p50 for w in window)
+        return round(acc * fam_cores / max(fam_accelerators, 1.0), 2)
+
     tranches: list[SupplyTranche] = []
     # Base tranches active from week 1
     for fam, tid in (
@@ -534,7 +541,7 @@ def _build_supply_tranches(
                 readiness_calendar=ReadinessCalendar(1, 1, 1, 1, 1),
                 sla_termination_grace_weeks=4,
                 hourly_rate_usd=spec.hourly_fixed_usd,
-                co_sized_cpu_cores=round(acc * 26.0, 2),
+                co_sized_cpu_cores=_cpu_cores(fam, acc, 1),
                 co_sized_storage_tbps=round(acc * ckpt_gbps / 8000.0 + 0.4, 4),
                 co_sized_egress_tb_wk=round(acc * 3.5, 2),
                 fabric_spec=spec,
@@ -577,7 +584,7 @@ def _build_supply_tranches(
                 ),
                 sla_termination_grace_weeks=grace_w,
                 hourly_rate_usd=spec.hourly_fixed_usd,
-                co_sized_cpu_cores=round(acc * 26.0, 2),
+                co_sized_cpu_cores=_cpu_cores(fam, acc, start_w),
                 co_sized_storage_tbps=round(acc * ckpt_gbps / 8000.0 + 0.4, 4),
                 co_sized_egress_tb_wk=round(acc * 3.5, 2),
                 fabric_spec=spec,
@@ -1090,7 +1097,9 @@ def run_simulation(
         )
     )
     all_proposals.extend(
-        TrancheGatekeeperAgent().evaluate(tranches, realized_forecast, horizon_weeks, lineage_refs)
+        TrancheGatekeeperAgent().evaluate(
+            tranches, realized_forecast, horizon_weeks, lineage_refs, observed_delivery_delays=vendor_delays
+        )
     )
 
     governed_proposals: list[AgentProposal] = []

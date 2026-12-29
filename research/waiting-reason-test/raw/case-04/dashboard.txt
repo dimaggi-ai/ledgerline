@@ -1,0 +1,171 @@
+===== dashboard page /workload/c04/job-train-b-b1d6e
+DASHBOARD
+WORKLOADS
+LOCAL QUEUES
+CLUSTER QUEUES
+COHORTS
+RESOURCE FLAVORS
+Workload Detail: c04/job-train-b-b1d6e
+
+Queue Name:main → cq-c04
+
+Priority: N/A
+
+Priority Class Name: N/A
+
+Owner Reference:
+
+API Version: batch/v1
+
+Kind: Job
+
+Name: train-b
+
+UID: 18f7fb70-c3e4-41bd-8ca8-55a4307b8f45
+
+Pod Sets Count: 1
+
+Pod Count: 1
+
+Events
+Timestamp	Type	Reason	Message
+2026-12-22@07:49:01 UTC	Warning	TopologyPlacementFailed	couldn't assign flavors to pod set main: topology "fabric-host" doesn't allow to fit any of 1 pod(s); all pods must fit in a single "example.com/fabric" topology domain. Total nodes: 2; excluded: resource "cpu": 2
+
+===== dashboard page /local-queue/c04/main
+DASHBOARD
+WORKLOADS
+LOCAL QUEUES
+CLUSTER QUEUES
+COHORTS
+RESOURCE FLAVORS
+Local Queue Detail: main
+
+Name: main
+
+Namespace: c04
+
+UID: 28481b9f-c0c3-473c-92f3-a7b6a9f7fd11
+
+Creation Timestamp: 22/12/2026, 10:48:01
+
+Cluster Queue:cq-c04
+
+Admitted Workloads: 0
+
+Pending Workloads: 1
+
+Reserving Workloads: 0
+
+Conditions
+Type	Status	Reason	Last Transition Time
+Active	True	Ready	22/12/2026, 10:48:26
+Flavor Usage
+Flavor Name	Resource	Total
+gpu-c04	cpu	0
+memory	0
+nvidia.com/gpu	0
+Flavors Reservation
+Flavor Name	Resource	Total
+gpu-c04	cpu	0
+memory	0
+nvidia.com/gpu	0
+Admitted Workloads
+Name	Status
+job-train-b-b1d6e	Pending
+
+===== dashboard page /cluster-queue/cq-c04
+DASHBOARD
+WORKLOADS
+LOCAL QUEUES
+CLUSTER QUEUES
+COHORTS
+RESOURCE FLAVORS
+Cluster Queue Detail: cq-c04
+
+Name: cq-c04
+
+UID: 2a0b663c-6bd2-451c-b377-c8dfb283bc95
+
+Creation Timestamp: 22/12/2026, 10:48:26
+
+Cohort: -
+
+Admitted Workloads: 0
+
+Reserving Workloads: 0
+
+Pending Workloads: 1
+
+Flavor Fungibility
+
+When Can Borrow: MayStopSearch
+
+When Can Preempt: TryNextFlavor
+
+Preemption Settings
+
+Reclaim Within Cohort: Never
+
+Borrow Within Cohort: Never
+
+Within ClusterQueue: Never
+
+Resource Quotas & Usage
+Show Reservation
+Flavor	Resource	Nominal Quota	Usage	Borrowed	Borrowing Limit	Lending Limit	Utilization
+gpu-c04	nvidia.com/gpu	16	0	0			
+0%
+
+cpu	2000	0	0			
+0%
+
+memory	20000Gi	0	0			
+0%
+Local Queues Using This Cluster Queue
+Queue Name	Flavor	Resource	Reservation	Usage
+c04/main	gpu-c04	cpu	0	0
+memory	0	0
+nvidia.com/gpu	0	0
+
+===== dashboard page /resource-flavor/gpu-c04
+DASHBOARD
+WORKLOADS
+LOCAL QUEUES
+CLUSTER QUEUES
+COHORTS
+RESOURCE FLAVORS
+Resource Flavor Detail: gpu-c04
+Flavor Details
+
+Node Labels
+
+nvidia.com/gpu.product: NVIDIA-H100-80GB-HBM3
+pool: c04
+
+Node Taints
+
+None
+
+Tolerations
+
+None
+
+Queues Using This Flavor 
+1
+Cluster Queue Name	Resource	Nominal Quota
+cq-c04	nvidia.com/gpu	16
+cpu	2k
+memory	20000Gi
+Nodes Matching This Flavor 
+2
+Show Labels
+Node Name	Taints
+gpu-c04-n1	
+
+—
+
+
+gpu-c04-n2	
+
+—
+

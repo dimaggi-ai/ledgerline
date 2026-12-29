@@ -1,0 +1,644 @@
+{
+  "project": "Capacity Window",
+  "version": "1.0.0",
+  "purpose": "Acceptance fixtures for an offline, compute-first planning extension. Every numeric case is illustrative. No production forecasts, authorizations, fitted probabilities or customer records.",
+  "contract": {
+    "inputs": "Only inputs and the stated rules may enter the implementation. Load expected values separately in a test runner.",
+    "evidence_class": "SIMULATED",
+    "rules": [
+      "All synthetic case amounts are USD unless a field explicitly says otherwise.",
+      "Offsets start at week 0, Monday 00:00 UTC. The deadline week denotes an instant. Observe events stamped at or before a decision, then act. All intervals are half-open. Preserve both event and known-at times.",
+      "Use integer devices. Round up dedicated pool demand, down for capacity. For monetary comparisons use unrounded values until reporting. 1 MW = 1000 kW. 1 MWh = 1000 kWh. Use decimal GB and TB.",
+      "Tests that change a single input start from a clean copy of their specified base. No changes accumulate unless stated. Variants have local overrides.",
+      "The planning example is deliberately small. It is not a training set. Rolling historical evaluation requires independent outcomes."
+    ],
+    "tolerance": {
+      "integer_and_categories": "exact",
+      "absolute_usd": 0.01,
+      "absolute_physical_or_ratio": 1e-07,
+      "compare_thresholds_before_rounding": true,
+      "applies_to": "absolute_usd applies to CW01 through CW07."
+    },
+    "as_of_fields": [
+      "record_id",
+      "source_type",
+      "source_ref",
+      "event_time_utc",
+      "known_at_utc",
+      "unit",
+      "grain",
+      "version",
+      "evidence_class"
+    ],
+    "trace_fields": [
+      "run_id",
+      "decision_id",
+      "as_of_utc",
+      "policy_id",
+      "scenario_id",
+      "input_record_ids",
+      "formula_id",
+      "formula_version",
+      "value",
+      "unit",
+      "constraint_id",
+      "source_revision",
+      "seed",
+      "evidence_class"
+    ],
+    "minimum_output_tables": [
+      "inputs",
+      "forecast_vintages",
+      "offers",
+      "gates",
+      "plan",
+      "allocations",
+      "events",
+      "occupancy",
+      "weekly_variances",
+      "cash_flows",
+      "decision_scores",
+      "lineage_edges",
+      "backtest_scores"
+    ],
+    "case_links": {
+      "CW01": "Primary physical, workload and power case. All quantities are synthetic.",
+      "CW02": "Mutations of CW01, conditional on the job being requested.",
+      "CW03": "Use the physically qualified CW01 block. Analyze competing actions before the job signal.",
+      "CW04_to_CW07": "Independent fixtures. Do not join their quantities into CW01 or CW03.",
+      "CW08": "Counterfactual physical paths anchored to CW01, independent of CW03 pricing. Same mean power, different delivery."
+    }
+  },
+  "cases": [
+    {
+      "id": "CW01",
+      "purpose": "Compute required devices from serving work and a single indivisible run. Determine whether the offered block can be used at the required time.",
+      "inputs": {
+        "case_as_of_utc": "2027-01-04T00:00:00Z",
+        "need_start_utc": "2028-07-03T00:00:00Z",
+        "duration_hours": 100,
+        "scope": "Site A only for the power and energy meter. Site B is a disallowed alternative. All loads are flat for this fixture. A rejected job draws zero incremental energy. No idle or standby draw here only.",
+        "serving": {
+          "record_id": "S01",
+          "site": "A",
+          "requests_per_second": 2048,
+          "prompt_tokens_per_request": 400,
+          "output_tokens_per_request": 96,
+          "effective_prefill_tokens_per_device_second": 6400,
+          "effective_decode_tokens_per_device_second": 512,
+          "dedicated_pools": true,
+          "protected": true,
+          "routing": "Independent serving replicas may share usage across existing islands. A device belongs to one phase at a time. Rates include headroom and already meet latency and memory limits."
+        },
+        "job": {
+          "record_id": "J01",
+          "class": "post_training",
+          "requested": true,
+          "eligible_sites": [
+            "A"
+          ],
+          "device_class": "X",
+          "fabric": "F",
+          "connected_devices": 512,
+          "allow_partial": false,
+          "must_start_at_need": true,
+          "cpu_shape": "general",
+          "vcpu_per_device": 8,
+          "checkpoint_gb": 4800,
+          "checkpoint_flush_seconds": 120,
+          "checkpoint_tier": "fast",
+          "time_value": "One run occupies all selected devices for the entire window, including checkpoint stalls.",
+          "delivery": "One entire job may be missed at a penalty in CW03. The physical tests CW01 and CW02 assume it is requested."
+        },
+        "supply": {
+          "record_id": "P01",
+          "site": "A",
+          "installed_existing_islands": [
+            256,
+            256
+          ],
+          "offered_islands": [
+            512
+          ],
+          "device_class": "X",
+          "fabric": "F",
+          "accepted_offset_hours_from_need": 0,
+          "compatible_free_devices_site_B": 512,
+          "vcpu_free_after_serving": 4096,
+          "checkpoint_write_gb_per_s_free_after_serving": 48,
+          "other_requirements": "All devices healthy. Islands are disconnected. All other supporting resources have adequate capacity. Block must pass the site, shape and deadline tests before use."
+        },
+        "meter": {
+          "record_id": "M01",
+          "facility_limit_kw": 1280,
+          "pue": 1.25,
+          "it_kw_per_active_device_including_host_network_storage": 1,
+          "other_it_kw": 0,
+          "reserve_facility_kw": 0
+        }
+      },
+      "expected": {
+        "prefill_devices": 128,
+        "decode_devices": 384,
+        "protected_serving_devices": 512,
+        "total_requested_devices_if_job_runs": 1024,
+        "site_A_power_limited_total_devices": 1024,
+        "job_required_vcpu": 4096,
+        "job_required_write_gb_per_s": 40,
+        "job_full_blocks_admitted": 1,
+        "job_unserved_device_hours": 0,
+        "job_occupied_device_hours": 51200,
+        "site_A_total_occupied_device_hours": 102400,
+        "site_A_it_kw": 1024,
+        "site_A_facility_peak_mw": 1.28,
+        "site_A_facility_mwh": 128,
+        "site_A_incremental_job_mwh": 64,
+        "without_offer_job_full_blocks_admitted": 0,
+        "without_offer_site_A_facility_mwh": 64,
+        "service_shortfall_devices": 0
+      }
+    },
+    {
+      "id": "CW02",
+      "purpose": "Perturb one physical constraint at a time. Serving has first call on compatible capacity. All offered devices are available for serving in LONGER. Each expected override replaces a shared expectation for its variant.",
+      "inputs": {
+        "base": "CW01",
+        "variations": {
+          "CAPPED": {
+            "meter.facility_limit_kw": 1200
+          },
+          "SPLIT": {
+            "supply.offered_islands": [
+              256,
+              256
+            ]
+          },
+          "LATE": {
+            "supply.accepted_offset_hours_from_need": 24
+          },
+          "IO": {
+            "supply.checkpoint_write_gb_per_s_free_after_serving": 39
+          },
+          "HOST": {
+            "supply.vcpu_free_after_serving": 4088
+          },
+          "FABRIC": {
+            "job.fabric": "Z"
+          },
+          "LONGER": {
+            "serving.prompt_tokens_per_request": 600,
+            "serving.routing": "Existing and offered devices may host serving replicas. Fill existing pools before taking any new devices. The remaining new block then fails the job size requirement."
+          }
+        },
+        "rules": "For each mutation use the specified base and replace dotted fields from variations. In LONGER the routing statement clarifies how additional serving is placed. The only changed numerical driver is prompt length. Return at least one primary blocking reason and list other constraints if relevant."
+      },
+      "expected": {
+        "shared": {
+          "job_full_blocks_admitted": 0,
+          "job_occupied_device_hours": 0,
+          "job_unserved_device_hours": 51200,
+          "service_shortfall_devices": 0,
+          "site_A_facility_mwh": 64,
+          "site_B_allocated_devices": 0
+        },
+        "by_variant": {
+          "CAPPED": {
+            "reason": "power",
+            "power_limited_total_devices": 960,
+            "power_limited_devices_after_serving": 448,
+            "short_of_job_devices_by_power": 64,
+            "extra_facility_kw_needed": 80
+          },
+          "SPLIT": {
+            "reason": "topology",
+            "largest_free_island_devices": 256
+          },
+          "LATE": {
+            "reason": "acceptance_time"
+          },
+          "IO": {
+            "reason": "checkpoint_bandwidth",
+            "missing_gb_per_s": 1
+          },
+          "HOST": {
+            "reason": "host_cpu",
+            "missing_vcpu": 8
+          },
+          "FABRIC": {
+            "reason": "fabric_class"
+          },
+          "LONGER": {
+            "reason": "serving_priority",
+            "prefill_devices": 192,
+            "protected_serving_devices": 576,
+            "devices_left_for_job": 448,
+            "site_A_facility_mwh": 72
+          }
+        }
+      }
+    },
+    {
+      "id": "CW03",
+      "purpose": "Value the right to delay commitment. Keep actual cash and missed-job loss separate. Compare an early approval signal with the same signal arriving after expiry.",
+      "inputs": {
+        "physical_base": "CW01",
+        "rule": "Conditional on approval, the job must run in full at the prescribed instant or incur one missed-job penalty. Serving remains protected. A physically unqualified block cannot be bought as a valid solution.",
+        "clock": {
+          "week0_date": "2027-01-04",
+          "deadline_is_inclusive": true,
+          "firm_or_reservation_purchase_week": 0,
+          "signal_week_early": 4,
+          "signal_week_late": 6,
+          "expiry_week": 5,
+          "lead_after_exercise_weeks": 73,
+          "spot_decision_week": 77,
+          "need_week": 78
+        },
+        "economics": {
+          "approval_probability": 0.6,
+          "spot_success_probability_given_approval": 0.5,
+          "firm_cost_usd": 80000,
+          "reservation_premium_usd": 10000,
+          "exercise_cost_usd": 100000,
+          "spot_success_cost_usd": 120000,
+          "missed_job_loss_usd": 200000,
+          "period_discount_rate": 0
+        },
+        "rules": [
+          "The week-0 planner knows which signal schedule applies and the probability of approval. The planner cannot see the approval result before its signal timestamp. In the late schedule it knows at week 0 that the approval result will arrive in week 6.",
+          "Minimize risk-neutral expected incremental decision cost. One 100-hour term. Compute prices include power and support. The missed-job loss is a business penalty, not a cash outflow. No income, residual value, financing or other use of excess capacity in this test.",
+          "Firm guarantees readiness and is paid at week 0 regardless of approval. The option premium is nonrefundable at week 0. Exercising by expiry pays the full strike and guarantees readiness. Fixed and exercised purchases are alternatives. Each fee is owed only once.",
+          "The approval signal perfectly reveals job need when it arrives. Before that instant its probability stays at the prior. There is no earlier proxy. In both schedules it is visible before spot. Spot availability is unknown at the exercise deadline.",
+          "Wait leaves only a spot attempt in week 77 if approved. Spot succeeds with the stated conditional probability, meeting all constraints, and charges only on success. Otherwise take the single missed-job loss. An expired or deliberately lapsed reservation has the same spot fallback.",
+          "Decline forgoes all supply and carries the missed-job loss only on approval. Exercise if the incremental cost is strictly lower than expected fallback cost, excluding sunk premium. At equality lapse. Report ties among initial policies.",
+          "The exercise window is conditional on having reserved. It opens when incremental exercise beats lapse based on then-known information and closes at the earlier of contract expiry and the last physically feasible exercise instant. If the signal is late, log a missed window, never backdate it.",
+          "An existing firm contract remains payable following the surprise cap change. No recovery or replacement is possible for that variant. At the exact signal timestamp, reveal approval before selecting an action."
+        ],
+        "conditional_override": {
+          "field": "CW01.job.requested",
+          "prior_state": "unknown",
+          "revealed_by": "approval signal",
+          "instruction": "Use CW01 for physical demand conditional on approval only. Remove the known Boolean from the planner inputs until the applicable signal timestamp. Never provide a realized branch or availability flag to the week-0 policy."
+        },
+        "extra_variants": {
+          "signal_exactly_at_expiry": {
+            "signal_week": 5
+          },
+          "already_signed_no_rescue": {
+            "physical_variant": "CW02.CAPPED",
+            "approval": true,
+            "contract": "firm",
+            "cap_change_first_known_week": 77,
+            "resale_or_refund_usd": 0,
+            "spot_allowed": false
+          }
+        }
+      },
+      "expected": {
+        "latest_feasible_exercise_week": 5,
+        "latest_feasible_exercise_date": "2027-02-08",
+        "lapse_cost_given_approval_usd": 160000,
+        "exercise_probability_indifference": 0.625,
+        "early": {
+          "approved_exercise_window_inclusive_weeks": [
+            4,
+            5
+          ],
+          "approved_window_start_date": "2027-02-01",
+          "declined_window": null,
+          "best": "reserve",
+          "expected_decision_cost_usd": {
+            "firm": 80000,
+            "reserve": 70000,
+            "wait": 96000,
+            "decline": 120000
+          },
+          "expected_wait_cash_usd": 36000,
+          "expected_wait_loss_usd": 60000,
+          "wait_unconditional_miss_probability": 0.3,
+          "expected_savings_vs_firm_usd": 10000,
+          "expected_savings_vs_wait_usd": 26000,
+          "max_premium_to_tie_firm_usd": 20000,
+          "unconditional_unused_firm_cost_usd": 32000
+        },
+        "late": {
+          "approved_exercise_window_inclusive_weeks": null,
+          "signal_late_weeks": 1,
+          "reserve_action_at_expiry": "lapse",
+          "best": "firm",
+          "expected_decision_cost_usd": {
+            "firm": 80000,
+            "reserve": 106000,
+            "wait": 96000,
+            "decline": 120000
+          },
+          "blind_exercise_including_premium_usd": 110000
+        },
+        "timely_signal_value_given_reservation_usd": 36000,
+        "timely_signal_value_after_reselecting_policy_usd": 10000,
+        "signal_exactly_at_expiry_best": "reserve",
+        "if_firm_already_signed_then_CAPPED_and_approved_no_rescue": {
+          "cash_usd": 80000,
+          "missed_job_loss_usd": 200000,
+          "decision_cost_usd": 280000
+        }
+      }
+    },
+    {
+      "id": "CW04",
+      "purpose": "Reconcile one independent weekly ledger. Separate authorized changes from a possible hidden transfer. A flag is a request for evidence.",
+      "inputs": {
+        "unit": "device_hours",
+        "pool": "one eligible pool, one week",
+        "usable_supply": 3000,
+        "teams": [
+          {
+            "team": "serve",
+            "approved": 1200,
+            "recorded_net_transfer": 100,
+            "occupied": 1500,
+            "hold_expired": false
+          },
+          {
+            "team": "research",
+            "approved": 1000,
+            "recorded_net_transfer": -100,
+            "occupied": 700,
+            "hold_expired": false
+          },
+          {
+            "team": "eval",
+            "approved": 800,
+            "recorded_net_transfer": 0,
+            "occupied": 0,
+            "hold_expired": true
+          }
+        ],
+        "rules": "Compare occupancy with the adjusted allocation. Residual = occupied - (approved + recorded_net_transfer). First flag unused expired holds. Pair equal opposite residuals among other teams as possible trades, never as proven transfers. No automatic reclamation."
+      },
+      "expected": {
+        "net_transfers": 0,
+        "adjusted_allocations": [
+          1300,
+          900,
+          800
+        ],
+        "residuals": [
+          200,
+          -200,
+          -800
+        ],
+        "occupied": 2200,
+        "net_residual": -800,
+        "idle": 800,
+        "candidate_transfer_hours": 200,
+        "stale_hold_hours": 800,
+        "stale_team": "eval",
+        "verified_new_trades": 0
+      }
+    },
+    {
+      "id": "CW05",
+      "purpose": "Reconcile supporting spend. Unmapped charges remain in the denominator. Evaluate two thresholds independently.",
+      "inputs": {
+        "rows_usd": [
+          {
+            "item": "accelerators",
+            "amount": 50000,
+            "kind": "accelerator",
+            "driver": "devices",
+            "quantity": 25000,
+            "unit": "device_hour",
+            "usd_per_unit": 2
+          },
+          {
+            "item": "cpu",
+            "amount": 3000,
+            "kind": "support",
+            "driver": "host_core_hours",
+            "quantity": 100000,
+            "unit": "core_hour",
+            "usd_per_unit": 0.03
+          },
+          {
+            "item": "storage",
+            "amount": 2500,
+            "kind": "support",
+            "driver": "retained_tb_months",
+            "quantity": 100,
+            "unit": "TB_month",
+            "usd_per_unit": 25
+          },
+          {
+            "item": "network",
+            "amount": 2000,
+            "kind": "support",
+            "driver": "path_tb",
+            "quantity": 100,
+            "unit": "path_TB",
+            "usd_per_unit": 20
+          },
+          {
+            "item": "managed",
+            "amount": 1000,
+            "kind": "support",
+            "driver": "sandbox_hours",
+            "quantity": 2000,
+            "unit": "sandbox_hour",
+            "usd_per_unit": 0.5
+          },
+          {
+            "item": "unknown",
+            "amount": 1500,
+            "kind": "support",
+            "driver": null
+          }
+        ],
+        "unmap_item_variant": "managed",
+        "thresholds": [
+          0.8,
+          0.85
+        ],
+        "edge_ratios": [
+          0.8,
+          0.8499,
+          0.85
+        ],
+        "zero_denominator_rule": "not_applicable",
+        "rules": "The unknown row is an unattributed shared charge. For the unmap variant clear the named driver on managed, retaining the invoice amount. A row with no verified workload link is unmapped even if its billed quantity is known. Test each threshold with greater than or equal, in the given order."
+      },
+      "expected": {
+        "invoice_total_usd": 60000,
+        "support_total_usd": 10000,
+        "mapped_usd": 8500,
+        "unmapped_usd": 1500,
+        "coverage": 0.85,
+        "passes": [
+          true,
+          true
+        ],
+        "after_unmap": {
+          "support_total_usd": 10000,
+          "mapped_usd": 7500,
+          "coverage": 0.75,
+          "passes": [
+            false,
+            false
+          ]
+        },
+        "edge_passes": [
+          [
+            true,
+            false
+          ],
+          [
+            true,
+            false
+          ],
+          [
+            true,
+            true
+          ]
+        ]
+      }
+    },
+    {
+      "id": "CW06",
+      "purpose": "Separate unmet demand from supply loss. Each quantity is unique device-hours for the same slice. All requests have a final disposition and no queue carries over.",
+      "inputs": {
+        "forecast_device_hours": 1000,
+        "planned_usable_device_hours": 1200,
+        "actual_usable_device_hours": 900,
+        "served_unique_hours": 900,
+        "rejected_unique_hours": 200,
+        "retry_hours_already_in_rejections": 50,
+        "rules": "Error = forecast minus unconstrained requested. Supply variance = actual usable minus planned usable. Measure requested independently of supply. The 200 rejected hours are deduplicated. The 50 retry hours are diagnostic only and add no new demand."
+      },
+      "expected": {
+        "requested_hours": 1100,
+        "forecast_error_hours": -100,
+        "absolute_percentage_error": 0.09090909090909091,
+        "supply_variance_hours": -300,
+        "unserved_hours": 200,
+        "naive_error_using_served_hours": 100
+      }
+    },
+    {
+      "id": "CW07",
+      "purpose": "Test rolling evaluation arithmetic including an all-zero actual slice. Quantile coverage counts both endpoints.",
+      "inputs": {
+        "forecast_p10": [
+          80,
+          170,
+          0
+        ],
+        "forecast_p50": [
+          100,
+          210,
+          10
+        ],
+        "forecast_p90": [
+          120,
+          250,
+          20
+        ],
+        "actual": [
+          100,
+          260,
+          0
+        ],
+        "unit": "device_hours",
+        "formulas": "WAPE = sum(abs(forecast - actual)) / sum(actual). Signed bias uses the same denominator. Treat a zero-only denominator as undefined and report absolute error. Use P50 as the point forecast. The final element alone is the all-zero actual slice."
+      },
+      "expected": {
+        "total_absolute_error_hours": 60,
+        "signed_error_hours": -40,
+        "wape": 0.16666666666666666,
+        "signed_bias": -0.1111111111111111,
+        "p10_p90_coverage": 0.6666666666666666,
+        "zero_only_wape": null,
+        "zero_only_absolute_error_hours": 10
+      }
+    },
+    {
+      "id": "CW08",
+      "purpose": "Show when a period average conceals a failure at the critical interval. Score identical demand against different dated facility limits.",
+      "inputs": {
+        "base": "CW01",
+        "start_weeks": [
+          78,
+          79
+        ],
+        "hours_per_interval": 100,
+        "relative_to_week0_date": "2027-01-04",
+        "required_job_by_interval": [
+          true,
+          false
+        ],
+        "facility_kw_limits_by_path": {
+          "tight_first": [
+            1200,
+            1360
+          ],
+          "headroom_first": [
+            1360,
+            1200
+          ]
+        },
+        "rules": "For each of two separated 100-hour windows use the same accepted fleet and protected serving load at A. Only the first interval has a research job, with no right to defer it or borrow power across dates. Ignore the intervening hours. Energy sums over these two windows only. Do not impute idle draw in this fixture."
+      },
+      "expected": {
+        "each_path_mean_facility_limit_kw": 1280,
+        "each_path_requested_device_hours": 153600,
+        "each_path_max_requested_facility_kw": 1280,
+        "each_path_requested_energy_mwh": 192,
+        "tight_first": {
+          "first_job_admitted": false,
+          "unserved_device_hours": 51200,
+          "delivered_energy_mwh": 128,
+          "observed_peak_kw": 640
+        },
+        "headroom_first": {
+          "first_job_admitted": true,
+          "unserved_device_hours": 0,
+          "delivered_energy_mwh": 192,
+          "observed_peak_kw": 1280
+        }
+      }
+    }
+  ],
+  "required_property_tests": [
+    {
+      "id": "P1",
+      "test": "Change the unrevealed future after the decision cutoff, including a correction backdated to an earlier event. Decisions and input lineage before known_at stay identical."
+    },
+    {
+      "id": "P2",
+      "test": "Change price alone at fixed workload with elasticity disabled. Unconstrained device and power requirements stay unchanged. At fixed dispatch, MW and MWh also stay unchanged. An economic policy may choose a different dispatch. Never add billed energy twice."
+    },
+    {
+      "id": "P3",
+      "test": "Overlapping offers cannot both serve the same residual demand. An expired or unqualified option cannot satisfy a run. Conserve device-hours at site and pool level."
+    },
+    {
+      "id": "P4",
+      "test": "Use disjoint peaks to distinguish maximum coincident site load from a sum of independent peaks. Aggregate correlated draws before computing quantiles."
+    },
+    {
+      "id": "P5",
+      "test": "A missing critical measurement yields unknown or a bound with a reason, never silent zero or unlimited supply. Reject invalid probabilities, time order, rates, non-finite values and incompatible units."
+    },
+    {
+      "id": "P6",
+      "test": "Make the preferred policy reverse under at least one held-out change. Show a case where a simpler baseline wins or ties. List a full feasible date set when disrupted supply makes it discontinuous."
+    },
+    {
+      "id": "P7",
+      "test": "An eligible job that is unserved must appear in unmet work, even if the policy minimizing spend served nothing. Prepaid fees survive a delivery slip unless the contract provides relief."
+    },
+    {
+      "id": "P8",
+      "test": "Change one driver, trace changed outputs to the new version, preserve prior decisions and reproduce them from frozen inputs. No future values or expected answers in model features."
+    }
+  ]
+}

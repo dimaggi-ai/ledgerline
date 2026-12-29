@@ -1,0 +1,116 @@
+{
+  "about": "Invented two-site planning case. Independent of CW01 to CW08. Each field is [value, unit, source type]. Known at week 0 unless a revision says otherwise.",
+  "evidence_class": "SIMULATED",
+  "records": {
+    "D1": {
+      "name": ["chat-east", "category", "simulated"], "owner": ["product", "category", "simulated"], "region": ["east", "category", "simulated"],
+      "sites": [["east"], "category", "simulated"], "workload": ["external serving", "category", "simulated"], "model": ["m1", "category", "simulated"],
+      "protected": [true, "category", "assumed"], "accounts": [1200000, "count", "simulated"], "requests_per_account_day": [40, "count", "simulated"],
+      "peak_to_mean": [1.6, "ratio", "simulated"], "prompt_tokens": [900, "token/request", "simulated"], "output_tokens": [300, "token/request", "simulated"],
+      "paying_share": [0.35, "ratio", "simulated"], "weekly_growth": [0.004, "ratio", "assumed"], "growth_error": [0.0015, "ratio", "assumed"], "weekly_noise": [0.015, "ratio", "assumed"]
+    },
+    "D2": {
+      "name": ["chat-west", "category", "simulated"], "owner": ["product", "category", "simulated"], "region": ["west", "category", "simulated"],
+      "sites": [["west", "east"], "category", "simulated"], "workload": ["external serving", "category", "simulated"], "model": ["m1", "category", "simulated"],
+      "protected": [true, "category", "assumed"], "accounts": [480000, "count", "simulated"], "requests_per_account_day": [40, "count", "simulated"],
+      "peak_to_mean": [1.6, "ratio", "simulated"], "prompt_tokens": [900, "token/request", "simulated"], "output_tokens": [300, "token/request", "simulated"],
+      "paying_share": [0.3, "ratio", "simulated"], "weekly_growth": [0.005, "ratio", "assumed"], "growth_error": [0.002, "ratio", "assumed"], "weekly_noise": [0.02, "ratio", "assumed"]
+    },
+    "D3": {
+      "name": ["agents-internal", "category", "simulated"], "owner": ["engineering", "category", "simulated"], "region": ["east", "category", "simulated"],
+      "sites": [["east", "west"], "category", "simulated"], "workload": ["internal serving", "category", "simulated"], "model": ["m1-long", "category", "simulated"],
+      "protected": [false, "category", "assumed"], "accounts": [3000, "count", "simulated"], "requests_per_account_day": [420, "count", "simulated"],
+      "peak_to_mean": [1.3, "ratio", "simulated"], "prompt_tokens": [12000, "token/request", "simulated"], "output_tokens": [800, "token/request", "simulated"],
+      "paying_share": [0, "ratio", "simulated"], "weekly_growth": [0.006, "ratio", "assumed"], "growth_error": [0.003, "ratio", "assumed"], "weekly_noise": [0.03, "ratio", "assumed"]
+    },
+    "J1": {
+      "name": ["pretrain-1", "category", "simulated"], "owner": ["research", "category", "simulated"], "region": ["east", "category", "simulated"],
+      "sites": [["east"], "category", "simulated"], "workload": ["pretraining", "category", "simulated"], "model": ["m2", "category", "simulated"],
+      "connected_devices": [512, "device", "simulated"], "device_class": ["X", "category", "simulated"], "fabric": ["F", "category", "simulated"], "useful_device_hours": [474808, "device_hour", "simulated"],
+      "recovery_share": [0.08, "ratio", "simulated"], "start_week": [44, "week_index", "simulated"], "latest_start_week": [46, "week_index", "simulated"],
+      "approval_probability": [0.7, "ratio", "assumed"], "approval_known_week": [9, "week_index", "simulated"], "vcpu_per_device": [8, "vCPU/device", "simulated"],
+      "checkpoint_gb": [4800, "GB", "simulated"], "checkpoint_flush_seconds": [120, "s", "simulated"], "checkpoints_per_week": [28, "count", "simulated"], "keep_weeks": [4, "count", "simulated"]
+    },
+    "J2": {
+      "name": ["rl-1", "category", "simulated"], "owner": ["research", "category", "simulated"], "region": ["east", "category", "simulated"],
+      "sites": [["east"], "category", "simulated"], "workload": ["reinforcement learning", "category", "simulated"], "model": ["m1", "category", "simulated"],
+      "connected_devices": [128, "device", "simulated"], "fabric": ["F", "category", "simulated"], "start_week": [30, "week_index", "simulated"],
+      "rounds": [14, "count", "simulated"], "rollout_tokens_per_round": [1400000000, "count", "simulated"], "rollout_hours": [24, "h", "simulated"],
+      "update_hours": [12, "h", "simulated"], "overlap_hours": [4, "h", "simulated"], "rollouts_logged_as_inference": [false, "category", "simulated"]
+    },
+    "J3": {
+      "name": ["evals", "category", "simulated"], "owner": ["evaluation", "category", "simulated"], "region": ["east", "category", "simulated"],
+      "sites": [["east", "west"], "category", "simulated"], "workload": ["evaluation", "category", "simulated"], "model": ["m1", "category", "simulated"],
+      "samples": [600000, "count", "simulated"], "repeats": [4, "count", "simulated"], "device_seconds_per_sample": [30, "s", "simulated"], "hours_available": [168, "h", "simulated"], "sandbox_seconds_per_sample": [45, "s", "simulated"]
+    },
+    "L1": {
+      "name": ["assistant-v2", "category", "simulated"], "capability_week": [18, "week_index", "simulated"], "rollout_delay_weeks": [4, "count", "simulated"],
+      "half_adoption_weeks": [10, "count", "assumed"], "uplift_D1": [0.35, "ratio", "assumed"], "uplift_D2": [0.25, "ratio", "assumed"], "uplift_D3": [0.1, "ratio", "assumed"],
+      "slips": [[[0, 0.66], [9, 0.25], [20, 0.08]], "category", "assumed"], "cancel": [0.01, "ratio", "assumed"], "launch_day_spike": [1.35, "ratio", "assumed"]
+    },
+    "L2": {
+      "name": ["west-rollout", "category", "simulated"], "capability_week": [44, "week_index", "simulated"], "rollout_delay_weeks": [6, "count", "simulated"],
+      "half_adoption_weeks": [12, "count", "assumed"], "uplift_D1": [0, "ratio", "assumed"], "uplift_D2": [0.5, "ratio", "assumed"], "uplift_D3": [0, "ratio", "assumed"],
+      "slips": [[[0, 0.66], [9, 0.25], [20, 0.08]], "category", "assumed"], "cancel": [0.01, "ratio", "assumed"], "launch_day_spike": [1.2, "ratio", "assumed"]
+    },
+    "B1": {
+      "device_class": ["X", "category", "simulated"],
+      "prefill_tokens_per_device_second": [6400, "token/device/s", "simulated"], "decode_tokens_per_device_second": [512, "token/device/s", "simulated"],
+      "kv_gb_per_token": [0.0005, "GB", "simulated"], "usable_kv_gb_per_device": [60, "GB", "simulated"], "session_tokens_per_second": [40, "count", "simulated"],
+      "yearly_context_growth": [0.1, "ratio", "assumed"], "yearly_efficiency_gain": [0.1, "ratio", "assumed"], "egress_kb_per_request": [6, "count", "simulated"], "egress_peak_to_mean": [2, "ratio", "simulated"]
+    },
+    "S-east": {
+      "installed_islands": [[256, 256, 256, 256], "device", "simulated"], "device_class": ["X", "category", "simulated"], "fabric": ["F", "category", "simulated"],
+      "facility_limit_kw": [1800, "kW", "simulated"], "later_limit_kw": [2500, "kW", "simulated"], "later_limit_week": [40, "week_index", "simulated"],
+      "pue": [1.25, "ratio", "simulated"], "other_it_kw": [40, "kW", "simulated"], "reserve_facility_kw": [60, "kW", "simulated"],
+      "kw_per_active_device": [1, "kW/device", "simulated"], "kw_per_idle_device": [0.25, "kW/device", "simulated"], "vcpu_free_after_serving": [6144, "vCPU", "simulated"], "checkpoint_gb_per_s_free": [60, "GB/s", "simulated"]
+    },
+    "S-west": {
+      "installed_islands": [[256, 128], "device", "simulated"], "device_class": ["X", "category", "simulated"], "fabric": ["F", "category", "simulated"],
+      "facility_limit_kw": [760, "kW", "simulated"], "later_limit_kw": [760, "kW", "simulated"], "later_limit_week": [40, "week_index", "simulated"],
+      "pue": [1.3, "ratio", "simulated"], "other_it_kw": [20, "kW", "simulated"], "reserve_facility_kw": [20, "kW", "simulated"],
+      "kw_per_active_device": [1, "kW/device", "simulated"], "kw_per_idle_device": [0.25, "kW/device", "simulated"], "vcpu_free_after_serving": [4096, "vCPU", "simulated"], "checkpoint_gb_per_s_free": [24, "GB/s", "simulated"]
+    },
+    "O1": {
+      "kind": ["firm", "category", "simulated"], "device_group": ["G1", "category", "simulated"], "site": ["east", "category", "simulated"], "islands": [[512], "device", "simulated"],
+      "device_class": ["X", "category", "simulated"], "fabric": ["F", "category", "simulated"], "ready_week": [40, "week_index", "simulated"], "term_weeks": [52, "count", "simulated"],
+      "usd_per_device_hour": [3.1, "USD/device_hour", "simulated"], "sign_by_week": [1, "week_index", "simulated"], "milestones": [[["hardware delivered", 34, 0, []], ["burn-in", 34, 2, ["hardware delivered"]], ["fabric test", 34, 1, ["burn-in"]], ["telemetry", 36, 0, []], ["power energized", 40, 0, []]], "week_index", "simulated"], "slip_relief": [false, "category", "simulated"]
+    },
+    "O2": {
+      "kind": ["reservation", "category", "simulated"], "device_group": ["G1", "category", "simulated"], "site": ["east", "category", "simulated"], "islands": [[512], "device", "simulated"],
+      "device_class": ["X", "category", "simulated"], "fabric": ["F", "category", "simulated"], "ready_week": [40, "week_index", "simulated"], "term_weeks": [52, "count", "simulated"],
+      "usd_per_device_hour": [3.4, "USD/device_hour", "simulated"], "sign_by_week": [1, "week_index", "simulated"], "milestones": [[["hardware delivered", 34, 0, []], ["burn-in", 34, 2, ["hardware delivered"]], ["fabric test", 34, 1, ["burn-in"]], ["telemetry", 36, 0, []], ["power energized", 40, 0, []]], "week_index", "simulated"], "slip_relief": [false, "category", "simulated"],
+      "premium_usd": [900000, "USD", "simulated"], "expiry_week": [13, "week_index", "simulated"], "lead_after_exercise_weeks": [27, "count", "simulated"]
+    },
+    "O3": {
+      "kind": ["firm", "category", "simulated"], "device_group": ["G3", "category", "simulated"], "site": ["east", "category", "simulated"], "islands": [[256, 256], "device", "simulated"],
+      "device_class": ["X", "category", "simulated"], "fabric": ["F", "category", "simulated"], "ready_week": [26, "week_index", "simulated"], "term_weeks": [52, "count", "simulated"],
+      "usd_per_device_hour": [2.8, "USD/device_hour", "simulated"], "sign_by_week": [2, "week_index", "simulated"], "milestones": [[["hardware delivered", 23, 0, []], ["burn-in", 23, 2, ["hardware delivered"]], ["fabric test", 23, 1, ["burn-in"]]], "week_index", "simulated"], "slip_relief": [false, "category", "simulated"]
+    },
+    "O4": {
+      "kind": ["firm", "category", "simulated"], "device_group": ["G4", "category", "simulated"], "site": ["west", "category", "simulated"], "islands": [[128], "device", "simulated"],
+      "device_class": ["X", "category", "simulated"], "fabric": ["F", "category", "simulated"], "ready_week": [26, "week_index", "simulated"], "term_weeks": [104, "count", "simulated"],
+      "usd_per_device_hour": [2.9, "USD/device_hour", "simulated"], "sign_by_week": [2, "week_index", "simulated"], "milestones": [[["hardware delivered", 23, 0, []], ["burn-in", 23, 2, ["hardware delivered"]], ["fabric test", 23, 1, ["burn-in"]]], "week_index", "simulated"], "slip_relief": [true, "category", "simulated"]
+    },
+    "O5": {
+      "kind": ["firm", "category", "simulated"], "device_group": ["G5", "category", "simulated"], "site": ["east", "category", "simulated"], "islands": [[512], "device", "simulated"],
+      "device_class": ["X", "category", "simulated"], "fabric": ["Z", "category", "simulated"], "ready_week": [30, "week_index", "simulated"], "term_weeks": [52, "count", "simulated"],
+      "usd_per_device_hour": [2.6, "USD/device_hour", "simulated"], "sign_by_week": [2, "week_index", "simulated"], "milestones": [[["hardware delivered", 27, 0, []], ["burn-in", 27, 2, ["hardware delivered"]], ["fabric test", 27, 1, ["burn-in"]]], "week_index", "simulated"], "slip_relief": [false, "category", "simulated"]
+    },
+    "O6": {
+      "kind": ["firm", "category", "simulated"], "device_group": ["G6", "category", "simulated"], "site": ["west", "category", "simulated"], "islands": [[512], "device", "simulated"],
+      "device_class": ["X", "category", "simulated"], "fabric": ["F", "category", "simulated"], "ready_week": [36, "week_index", "simulated"], "term_weeks": [52, "count", "simulated"],
+      "usd_per_device_hour": [2.7, "USD/device_hour", "simulated"], "sign_by_week": [2, "week_index", "simulated"], "milestones": [[["hardware delivered", 32, 0, []], ["burn-in", 32, 2, ["hardware delivered"]], ["fabric test", 32, 1, ["burn-in"]], ["cooling loop accepted", null, 0, []]], "week_index", "simulated"], "slip_relief": [false, "category", "simulated"]
+    },
+    "R1": {
+      "spot_share": [0.5, "ratio", "assumed"], "spot_usd_per_device_hour": [4.65, "USD/device_hour", "simulated"], "service_loss_usd_per_device_hour": [7.75, "USD/device_hour", "assumed"],
+      "max_unserved_protected_share": [0.005, "ratio", "assumed"], "min_run_service_if_approved": [0.9, "ratio", "assumed"], "max_committed_usd": [40000000, "USD", "assumed"], "restart_hours_per_device": [0.5, "h", "assumed"], "annual_discount_rate": [0, "ratio", "assumed"]
+    }
+  },
+  "revisions": [
+    {"field": "D1.accounts", "value": 1236000, "known_week": 4, "source": "account count, week 4"},
+    {"field": "L1.capability_week", "value": 25, "known_week": 6, "source": "launch review, week 6"},
+    {"field": "J1.approval_probability", "value": 1, "known_week": 9, "source": "research review, week 9"},
+    {"field": "S-east.later_limit_week", "value": 42, "known_week": 11, "source": "utility notice, week 11"}
+  ]
+}

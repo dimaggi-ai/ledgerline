@@ -1,6 +1,6 @@
 # Ledgerline Interactive Web Product (`dimaggi.ai/ledgerline`)
 
-**Evidence label:** the header badge on every view reads `SIMULATED · Synthetic data, not production`. The audit-log JSON export carries the full label, `SIMULATED · Synthetic 24-Month Frontier AI Org Model (Not Production Telemetry)`.
+The scenario data is modeled.
 
 Ledgerline is a zero-dependency static web product for coherent-cluster AI infrastructure capacity planning, fabric qualification, governed reclamation, slippage/termination tracking, and counterfactual regret replay.
 

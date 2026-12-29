@@ -1,0 +1,82 @@
+[
+ {
+  "case": "case-01",
+  "main_cause": "The GPU quota is used up. ClusterQueue cq-c01 has a nominal quota of 8 GPUs, train-a holds all 8, and train-b needs 8 more. The queue is in no cohort, so it cannot borrow, and preemption is set to Never.",
+  "deciding_line": "\"2026-12-22T07:49:01.525814Z  Warning  WaitingForQuota          workload/job-train-b-a4e04  couldn't assign flavors to pod set main: insufficient unused quota for nvidia.com/gpu in flavor gpu-c01, 8 more needed\" (case-01/events.txt)",
+  "next_check": "Check allocatable and allocated GPUs on gpu-c01-n2 (kubectl describe node gpu-c01-n2). If 8 are free, the quota of 8 is below the pool's real capacity and the choice is to raise it; if not, wait for train-a.",
+  "confidence": "high",
+  "cannot_rule_out": "A second blocker behind the quota. Kueue stopped at quota, so the files do not show whether gpu-c01-n2 has 8 free GPUs once quota is available."
+ },
+ {
+  "case": "case-02",
+  "main_cause": "Node gpu-c02-n2 is NotReady and tainted unreachable, so Kueue counts only 1 of the pool's 2 nodes. The remaining node, gpu-c02-n1, runs train-a (8 GPUs) and lacks the GPUs for train-b. Quota is not the limit: 8 of 16 GPUs are used, despite the reason WaitingForQuota.",
+  "deciding_line": "\"2026-12-22T07:48:54Z  Normal   NodeNotReady             node/gpu-c02-n2  Node gpu-c02-n2 status is now: NodeNotReady\", together with \"Total nodes: 1; excluded: resource \"nvidia.com/gpu\": 1\" in the train-b WaitingForQuota event (both in case-02/events.txt)",
+  "next_check": "Run kubectl describe node gpu-c02-n2 and read the Ready condition and last heartbeat, to find out why the kubelet stopped reporting.",
+  "confidence": "high",
+  "cannot_rule_out": "Why the node went down (kubelet, network, host or a deliberate shutdown) is not shown. The files also do not show gpu-c02-n2's GPU capacity, so they do not prove train-b would fit there after it recovers."
+ },
+ {
+  "case": "case-03",
+  "main_cause": "The free GPUs are fragmented. train-a1 to train-a4 each run on a different node and use 20 GPUs in total, so none of the 4 nodes has the 8 free GPUs that train-b's single pod needs. Quota is not the limit: 20 of 32 GPUs are used, leaving 12.",
+  "deciding_line": "\"2026-12-22T07:49:01.555920Z  Warning  WaitingForQuota          workload/job-train-b-bda7f  couldn't assign flavors to pod set main: topology \"fabric-host\" doesn't allow to fit any of 1 pod(s); all pods must fit in a single \"example.com/fabric\" topology domain. Total nodes: 4; excluded: resource \"nvidia.com/gpu\": 4\" (case-03/events.txt)",
+  "next_check": "List allocatable and requested GPUs on gpu-c03-n1 to gpu-c03-n4 (kubectl describe node), to confirm the free GPUs per node and see which train-a job would free a whole node if it finished or moved.",
+  "confidence": "high",
+  "cannot_rule_out": "Per-node GPU capacity and the split of the 20 GPUs are not in the files; 8 per node is inferred from a quota of 32 over 4 nodes. Nodes advertising fewer than 8 GPUs, or pods outside Kueue holding GPUs, would give the same message."
+ },
+ {
+  "case": "case-04",
+  "main_cause": "The pod asks for 64 CPUs, and neither of the pool's 2 nodes can supply that much CPU to one pod. GPUs and quota are not the limit: the queue uses 0 of 16 GPUs and 0 of 2000 CPUs.",
+  "deciding_line": "\"2026-12-22T07:49:01.542663Z  Warning  TopologyPlacementFailed  workload/job-train-b-b1d6e  couldn't assign flavors to pod set main: topology \"fabric-host\" doesn't allow to fit any of 1 pod(s); all pods must fit in a single \"example.com/fabric\" topology domain. Total nodes: 2; excluded: resource \"cpu\": 2\" (case-04/events.txt)",
+  "next_check": "Compare allocatable and already requested CPU on gpu-c04-n1 and gpu-c04-n2 (kubectl describe node) with the 64-CPU request.",
+  "confidence": "high",
+  "cannot_rule_out": "Whether the nodes are simply too small for 64 CPUs or pods outside this queue, such as DaemonSets, use part of the CPU. Node allocatable CPU is not in the files. No job is admitted in this queue, which makes an oversized request more likely."
+ },
+ {
+  "case": "case-05",
+  "main_cause": "The borrowing limit on cq-c05 blocks the job. The queue may use at most 16 GPUs (8 nominal plus 8 borrowed), train-a already uses 8, and train-b needs 16, so it is 8 short. The cohort has 32 unused GPUs, but the limit stops cq-c05 from borrowing more than 8.",
+  "deciding_line": "\"kueue_cluster_queue_borrowing_limit{cluster_queue=\"cq-c05\",cohort=\"cohort-c05\",flavor=\"gpu-c05\",replica_role=\"leader\",resource=\"nvidia.com/gpu\"} 8\" (case-05/metrics.txt), which explains \"insufficient unused quota for nvidia.com/gpu in flavor gpu-c05, 8 more needed\" (case-05/events.txt)",
+  "next_check": "Read the cq-c05 spec (kubectl get clusterqueue cq-c05 -o yaml) and ask its owner whether borrowingLimit: 8 is intended. Raising it to 16 would cover the shortfall; otherwise train-b must wait for train-a to finish.",
+  "confidence": "high",
+  "cannot_rule_out": "A topology blocker behind the quota. Both pods must fit in one example.com/fabric domain, and the files do not show how the 4 nodes map to fabric domains or how many GPUs are free in each."
+ },
+ {
+  "case": "case-06",
+  "main_cause": "ClusterQueue cq-c06 is inactive, so Kueue admits nothing from it, although 0 of 8 GPUs are used. Why it is inactive is unknown from these files: the ClusterQueue's Active condition (reason and message) and its spec.stopPolicy are missing.",
+  "deciding_line": "\"message: ClusterQueue cq-c06 is inactive\" (case-06/workload.yaml)",
+  "next_check": "Run kubectl get clusterqueue cq-c06 -o yaml and read spec.stopPolicy and the reason and message of the Active condition.",
+  "confidence": "high that the inactive ClusterQueue is the blocker; low on why it is inactive",
+  "cannot_rule_out": "Possible reasons for the inactive state: an operator hold through stopPolicy (the workload reason \"Suspended\" hints at this but does not prove it), a missing or inactive admission check, or a missing or invalid topology reference. A missing ResourceFlavor is unlikely, because the dashboard shows gpu-c06 with 1 matching node."
+ },
+ {
+  "case": "case-07",
+  "main_cause": "Both nodes in the pool carry the taint dedicated=inference:NoSchedule, and neither train-b nor the ResourceFlavor gpu-c07 has a toleration for it. Quota is not the limit: 0 of 16 GPUs are used.",
+  "deciding_line": "\"2026-12-22T07:49:01.568801Z  Warning  TopologyPlacementFailed  workload/job-train-b-3afdd  couldn't assign flavors to pod set main: topology \"fabric-host\" doesn't allow to fit any of 1 pod(s); all pods must fit in a single \"example.com/fabric\" topology domain. Total nodes: 2; excluded: taint \"dedicated=inference:NoSchedule\": 2\" (case-07/events.txt)",
+  "next_check": "Find out who set the taint on gpu-c07-n1 and gpu-c07-n2 and whether the nodes are meant to be reserved for inference. That decides between removing the taint, adding a toleration, and sending train-b to another queue.",
+  "confidence": "high",
+  "cannot_rule_out": "Whether the taint is intentional or left over. A shortage of free GPUs or CPU on the nodes could also appear once the taint is dealt with, because the nodes were excluded on the taint and their free resources are not shown."
+ },
+ {
+  "case": "case-08",
+  "main_cause": "Both nodes in the pool are out of free GPUs. train-a has one pod on each node and uses 16 GPUs in total, so neither node has 8 left for train-b. The queue still shows 8 unused GPUs of quota (16 of 24), but no node backs them: the quota appears to be set above the pool's physical capacity.",
+  "deciding_line": "\"2026-12-22T07:49:01.580947Z  Warning  WaitingForQuota          workload/job-train-b-24f0a  couldn't assign flavors to pod set main: topology \"fabric-host\" doesn't allow to fit any of 1 pod(s); all pods must fit in a single \"example.com/fabric\" topology domain. Total nodes: 2; excluded: resource \"nvidia.com/gpu\": 2\" (case-08/events.txt)",
+  "next_check": "Compare allocatable GPUs on gpu-c08-n1 and gpu-c08-n2 (kubectl describe node) with the quota of 24. If they total 16, ask whether a third node is missing from the pool or the quota is wrong.",
+  "confidence": "high",
+  "cannot_rule_out": "Whether the quota is too high or a node that should be in the pool is missing or unlabelled. Node GPU capacity is not in the files; 8 per node is inferred. Nodes with more than 8 GPUs, some held by pods outside Kueue or unhealthy, would give the same message."
+ },
+ {
+  "case": "case-09",
+  "main_cause": "The job's node selector asks for a GPU product label that the queue's only flavor does not have. train-b requires nvidia.com/gpu.product NVIDIA-H100-SXM5-80GB, while flavor gpu-c09 and its 2 nodes are labelled NVIDIA-H100-80GB-HBM3. Quota is not the limit: 0 of 16 GPUs are used.",
+  "deciding_line": "\"2026-12-22T07:49:01.592305Z  Warning  NoMatchingFlavor         workload/job-train-b-795d6  couldn't assign flavors to pod set main: flavor gpu-c09 doesn't match node affinity\" (case-09/events.txt), explained by \"nvidia.com/gpu.product: NVIDIA-H100-SXM5-80GB\" (case-09/workload.yaml) and \"nvidia.com/gpu.product: NVIDIA-H100-80GB-HBM3\" (case-09/dashboard.txt)",
+  "next_check": "List the GPU product label across nodes (kubectl get nodes -L nvidia.com/gpu.product). If no node has NVIDIA-H100-SXM5-80GB, ask the job owner to correct the selector; if some do, the job is in the wrong queue.",
+  "confidence": "high",
+  "cannot_rule_out": "Whether the selector is a wrong name for the same hardware or a real request for different hardware. Placement limits after the selector is fixed are also untested, because Kueue stopped at flavor matching."
+ },
+ {
+  "case": "case-10",
+  "main_cause": "Kueue admitted the whole job, but only one of its two pods has a node. Pod train-b-dpg2v went to gpu-c10-n2; pod train-b-bzh5z is stuck because the other node, gpu-c10-n1, does not have 8 free GPUs. train-b is the only job admitted in this queue, so whatever reduces the GPUs on gpu-c10-n1 is outside the queue's accounting, and the files do not show what it is.",
+  "deciding_line": "\"2026-12-22T07:49:01Z  Warning  FailedScheduling         pod/train-b-bzh5z  0/38 nodes are available: 2 Insufficient nvidia.com/gpu, 30 node(s) didn't match Pod's node affinity/selector, 6 node(s) had untolerated taint(s). preemption: 0/38 nodes are available: 2 No preemption victims found for incoming pod, 36 Preemption is not helpful for scheduling.\" (case-10/events.txt)",
+  "next_check": "Run kubectl describe node gpu-c10-n1 and compare allocatable nvidia.com/gpu with the pods listed there in all namespaces, looking for a GPU pod that did not go through Kueue.",
+  "confidence": "high that gpu-c10-n1 lacks 8 free GPUs; medium that a pod outside Kueue holds them",
+  "cannot_rule_out": "gpu-c10-n1 may advertise fewer than 8 GPUs, for example because of unhealthy devices or a device plugin problem. The files have no node allocatable figures and no list of pods in other namespaces."
+ }
+]

@@ -1,0 +1,82 @@
+apiVersion: kueue.x-k8s.io/v1beta2
+kind: Workload
+metadata:
+  creationTimestamp: "2026-12-22T07:49:01Z"
+  finalizers:
+  - kueue.x-k8s.io/resource-in-use
+  generation: 1
+  labels:
+    kueue.x-k8s.io/job-uid: 5977b173-97a5-431f-8968-96d278fec7f0
+  name: job-train-b-a419a
+  namespace: c05
+  ownerReferences:
+  - apiVersion: batch/v1
+    blockOwnerDeletion: true
+    controller: true
+    kind: Job
+    name: train-b
+    uid: 5977b173-97a5-431f-8968-96d278fec7f0
+  resourceVersion: "2669"
+  uid: 77be6455-df5c-4422-936b-8a74fe7ff647
+spec:
+  active: true
+  podSets:
+  - count: 2
+    name: main
+    template:
+      metadata:
+        annotations:
+          kueue.x-k8s.io/podset-required-topology: example.com/fabric
+        labels:
+          batch.kubernetes.io/job-name: train-b
+      spec:
+        containers:
+        - image: example.com/train:1
+          imagePullPolicy: IfNotPresent
+          name: main
+          resources:
+            limits:
+              nvidia.com/gpu: "8"
+            requests:
+              cpu: "16"
+              memory: 64Gi
+              nvidia.com/gpu: "8"
+          terminationMessagePath: /dev/termination-log
+          terminationMessagePolicy: File
+        dnsPolicy: ClusterFirst
+        restartPolicy: Never
+        schedulerName: default-scheduler
+        securityContext: {}
+        terminationGracePeriodSeconds: 30
+    topologyRequest:
+      podIndexLabel: batch.kubernetes.io/job-completion-index
+      required: example.com/fabric
+  priority: 0
+  queueName: main
+status:
+  conditions:
+  - lastTransitionTime: "2026-12-22T07:49:01Z"
+    message: 'couldn''t assign flavors to pod set main: insufficient unused quota
+      for nvidia.com/gpu in flavor gpu-c05, 8 more needed'
+    observedGeneration: 1
+    reason: WaitingForQuota
+    status: "False"
+    type: QuotaReserved
+  - lastTransitionTime: "2026-12-22T07:49:01Z"
+    message: The workload has no reservation
+    observedGeneration: 1
+    reason: NoReservation
+    status: "False"
+    type: Admitted
+  - lastTransitionTime: "2026-12-22T07:49:01Z"
+    message: Not all pods are ready or succeeded
+    observedGeneration: 1
+    reason: WaitForStart
+    status: "False"
+    type: PodsReady
+  resourceRequests:
+  - name: main
+    resources:
+      cpu: "32"
+      memory: 128Gi
+      nvidia.com/gpu: "16"

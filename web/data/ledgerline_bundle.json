@@ -19,12 +19,12 @@
       "termination_alerts_count": 0,
       "terminable_capital_usd": 0,
       "proposals_count": 9,
-      "pending_human_approval_count": 9,
+      "pending_human_approval_count": 1,
       "owned_fabrics_count": 4,
       "spot_fabrics_count": 4,
-      "lineage_root_hash": "5c2015f8b8b1bc589056c8205492d3b0f088a992524025ae211c2e03908f9f25",
+      "lineage_root_hash": "438b7bed93e70267ae6e9253e1bed6c010df86899d0f7c2a1d35444c1327b1c0",
       "audit_chain_valid": true,
-      "audit_head_hash": "7263dcb950819f976fe8ed0bea88c6780711579c8d83e55cae759985e646ffb8",
+      "audit_head_hash": "9680075589ece4b5264fd0c859d05af1930c85e551a30738e5c3abbe17d8f78c",
       "evidence_class": "SIMULATED"
     },
     "error_metrics": {
@@ -135,7 +135,7 @@
         "action_type": "tranche_gate_memo",
         "target_id": "tr-h200-base-q1",
         "week": 104,
-        "pnl_impact_usd": 24048460.8,
+        "pnl_impact_usd": 0.0,
         "recovered_gpu_hours": 0.0,
         "confidence_low": 0.88,
         "confidence_high": 0.97,
@@ -144,9 +144,9 @@
           "fc-v1-w001",
           "var-w104"
         ],
-        "requires_human_approval": true,
-        "status": "pending_human_approval",
-        "rationale": "Gate memo for 'tr-h200-base-q1': fit=False (co_sized_cpu_deficit), deliverability=True (none). Binding constraint: co_sized_cpu_deficit.",
+        "requires_human_approval": false,
+        "status": "proposed",
+        "rationale": "Gate memo for 'tr-h200-base-q1': fit=True (none), deliverability=True (none). Binding constraint: none.",
         "evidence_class": "SIMULATED"
       },
       {
@@ -155,7 +155,7 @@
         "action_type": "tranche_gate_memo",
         "target_id": "tr-tpu6e-base-q1",
         "week": 104,
-        "pnl_impact_usd": 17444044.8,
+        "pnl_impact_usd": 0.0,
         "recovered_gpu_hours": 0.0,
         "confidence_low": 0.88,
         "confidence_high": 0.97,
@@ -164,9 +164,9 @@
           "fc-v1-w001",
           "var-w104"
         ],
-        "requires_human_approval": true,
-        "status": "pending_human_approval",
-        "rationale": "Gate memo for 'tr-tpu6e-base-q1': fit=False (co_sized_cpu_deficit), deliverability=True (none). Binding constraint: co_sized_cpu_deficit.",
+        "requires_human_approval": false,
+        "status": "proposed",
+        "rationale": "Gate memo for 'tr-tpu6e-base-q1': fit=True (none), deliverability=True (none). Binding constraint: none.",
         "evidence_class": "SIMULATED"
       },
       {
@@ -175,7 +175,7 @@
         "action_type": "tranche_gate_memo",
         "target_id": "tr-trn3-base-q1",
         "week": 104,
-        "pnl_impact_usd": 7212441.6,
+        "pnl_impact_usd": 0.0,
         "recovered_gpu_hours": 0.0,
         "confidence_low": 0.88,
         "confidence_high": 0.97,
@@ -184,9 +184,9 @@
           "fc-v1-w001",
           "var-w104"
         ],
-        "requires_human_approval": true,
-        "status": "pending_human_approval",
-        "rationale": "Gate memo for 'tr-trn3-base-q1': fit=False (co_sized_cpu_deficit), deliverability=True (none). Binding constraint: co_sized_cpu_deficit.",
+        "requires_human_approval": false,
+        "status": "proposed",
+        "rationale": "Gate memo for 'tr-trn3-base-q1': fit=True (none), deliverability=True (none). Binding constraint: none.",
         "evidence_class": "SIMULATED"
       },
       {
@@ -195,7 +195,7 @@
         "action_type": "tranche_gate_memo",
         "target_id": "tr-mi355x-base-q1",
         "week": 104,
-        "pnl_impact_usd": 11147136.0,
+        "pnl_impact_usd": 0.0,
         "recovered_gpu_hours": 0.0,
         "confidence_low": 0.88,
         "confidence_high": 0.97,
@@ -204,9 +204,9 @@
           "fc-v1-w001",
           "var-w104"
         ],
-        "requires_human_approval": true,
-        "status": "pending_human_approval",
-        "rationale": "Gate memo for 'tr-mi355x-base-q1': fit=False (co_sized_cpu_deficit), deliverability=True (none). Binding constraint: co_sized_cpu_deficit.",
+        "requires_human_approval": false,
+        "status": "proposed",
+        "rationale": "Gate memo for 'tr-mi355x-base-q1': fit=True (none), deliverability=True (none). Binding constraint: none.",
         "evidence_class": "SIMULATED"
       },
       {
@@ -215,7 +215,7 @@
         "action_type": "tranche_gate_memo",
         "target_id": "tr-h200-exp-q3",
         "week": 104,
-        "pnl_impact_usd": 20407027.2,
+        "pnl_impact_usd": 0.0,
         "recovered_gpu_hours": 0.0,
         "confidence_low": 0.88,
         "confidence_high": 0.97,
@@ -224,9 +224,9 @@
           "fc-v1-w001",
           "var-w104"
         ],
-        "requires_human_approval": true,
-        "status": "pending_human_approval",
-        "rationale": "Gate memo for 'tr-h200-exp-q3': fit=False (co_sized_cpu_deficit), deliverability=True (none). Binding constraint: co_sized_cpu_deficit.",
+        "requires_human_approval": false,
+        "status": "proposed",
+        "rationale": "Gate memo for 'tr-h200-exp-q3': fit=True (none), deliverability=True (none). Binding constraint: none.",
         "evidence_class": "SIMULATED"
       },
       {
@@ -235,7 +235,7 @@
         "action_type": "tranche_gate_memo",
         "target_id": "tr-tpu6e-exp-q2",
         "week": 104,
-        "pnl_impact_usd": 14592614.4,
+        "pnl_impact_usd": 0.0,
         "recovered_gpu_hours": 0.0,
         "confidence_low": 0.88,
         "confidence_high": 0.97,
@@ -244,9 +244,9 @@
           "fc-v1-w001",
           "var-w104"
         ],
-        "requires_human_approval": true,
-        "status": "pending_human_approval",
-        "rationale": "Gate memo for 'tr-tpu6e-exp-q2': fit=False (co_sized_cpu_deficit), deliverability=True (none). Binding constraint: co_sized_cpu_deficit.",
+        "requires_human_approval": false,
+        "status": "proposed",
+        "rationale": "Gate memo for 'tr-tpu6e-exp-q2': fit=True (none), deliverability=True (none). Binding constraint: none.",
         "evidence_class": "SIMULATED"
       },
       {
@@ -255,7 +255,7 @@
         "action_type": "tranche_gate_memo",
         "target_id": "tr-trn3-exp-q3",
         "week": 104,
-        "pnl_impact_usd": 7119974.4,
+        "pnl_impact_usd": 0.0,
         "recovered_gpu_hours": 0.0,
         "confidence_low": 0.88,
         "confidence_high": 0.97,
@@ -264,9 +264,9 @@
           "fc-v1-w001",
           "var-w104"
         ],
-        "requires_human_approval": true,
-        "status": "pending_human_approval",
-        "rationale": "Gate memo for 'tr-trn3-exp-q3': fit=False (co_sized_cpu_deficit), deliverability=True (none). Binding constraint: co_sized_cpu_deficit.",
+        "requires_human_approval": false,
+        "status": "proposed",
+        "rationale": "Gate memo for 'tr-trn3-exp-q3': fit=True (none), deliverability=True (none). Binding constraint: none.",
         "evidence_class": "SIMULATED"
       },
       {
@@ -275,7 +275,7 @@
         "action_type": "tranche_gate_memo",
         "target_id": "tr-mi355x-exp-q2",
         "week": 104,
-        "pnl_impact_usd": 10053120.0,
+        "pnl_impact_usd": 0.0,
         "recovered_gpu_hours": 0.0,
         "confidence_low": 0.88,
         "confidence_high": 0.97,
@@ -284,16 +284,16 @@
           "fc-v1-w001",
           "var-w104"
         ],
-        "requires_human_approval": true,
-        "status": "pending_human_approval",
-        "rationale": "Gate memo for 'tr-mi355x-exp-q2': fit=False (co_sized_cpu_deficit), deliverability=True (none). Binding constraint: co_sized_cpu_deficit.",
+        "requires_human_approval": false,
+        "status": "proposed",
+        "rationale": "Gate memo for 'tr-mi355x-exp-q2': fit=True (none), deliverability=True (none). Binding constraint: none.",
         "evidence_class": "SIMULATED"
       }
     ],
     "audit_trail": {
       "chain_valid": true,
       "event_count": 9,
-      "head_hash": "7263dcb950819f976fe8ed0bea88c6780711579c8d83e55cae759985e646ffb8",
+      "head_hash": "9680075589ece4b5264fd0c859d05af1930c85e551a30738e5c3abbe17d8f78c",
       "events": [
         {
           "seq": 1,
@@ -320,12 +320,12 @@
             "action_type": "tranche_gate_memo",
             "target_id": "tr-h200-base-q1",
             "week": 104,
-            "pnl_impact_usd": 24048460.8,
-            "requires_human_approval": true,
-            "status": "pending_human_approval"
+            "pnl_impact_usd": 0.0,
+            "requires_human_approval": false,
+            "status": "proposed"
           },
           "prev_hash": "89f5af6503cba166088b3820a0c7d08ddc607479296779d66a4ff5fb608d0119",
-          "event_hash": "9c8a7a8e60053a4c8b91c6eab468f80cb0fa3c034e529934d5492d0fb4406b80"
+          "event_hash": "5804ce5960fa517f7cd5f381d87f0f6868891e568512f650229ece2df6084efc"
         },
         {
           "seq": 3,
@@ -336,12 +336,12 @@
             "action_type": "tranche_gate_memo",
             "target_id": "tr-tpu6e-base-q1",
             "week": 104,
-            "pnl_impact_usd": 17444044.8,
-            "requires_human_approval": true,
-            "status": "pending_human_approval"
+            "pnl_impact_usd": 0.0,
+            "requires_human_approval": false,
+            "status": "proposed"
           },
-          "prev_hash": "9c8a7a8e60053a4c8b91c6eab468f80cb0fa3c034e529934d5492d0fb4406b80",
-          "event_hash": "d64a1cb085c9c428f502ef80c5f3cdfe8810767f976e3be29f6dd79ef151a550"
+          "prev_hash": "5804ce5960fa517f7cd5f381d87f0f6868891e568512f650229ece2df6084efc",
+          "event_hash": "73254e402493e18626c9c7bc4bfd6a38e7a6d69c338e23a3900ed5fe1ab90106"
         },
         {
           "seq": 4,
@@ -352,12 +352,12 @@
             "action_type": "tranche_gate_memo",
             "target_id": "tr-trn3-base-q1",
             "week": 104,
-            "pnl_impact_usd": 7212441.6,
-            "requires_human_approval": true,
-            "status": "pending_human_approval"
+            "pnl_impact_usd": 0.0,
+            "requires_human_approval": false,
+            "status": "proposed"
           },
-          "prev_hash": "d64a1cb085c9c428f502ef80c5f3cdfe8810767f976e3be29f6dd79ef151a550",
-          "event_hash": "b0c18631518f3c55cfffa21d8171f41b0a1e1180f866fdcfbb2ed747bc8a3a3e"
+          "prev_hash": "73254e402493e18626c9c7bc4bfd6a38e7a6d69c338e23a3900ed5fe1ab90106",
+          "event_hash": "684b467ff90dab94e752d315591e3ba75571cb7ed04b071b148332f0539bdf0a"
         },
         {
           "seq": 5,
@@ -368,12 +368,12 @@
             "action_type": "tranche_gate_memo",
             "target_id": "tr-mi355x-base-q1",
             "week": 104,
-            "pnl_impact_usd": 11147136.0,
-            "requires_human_approval": true,
-            "status": "pending_human_approval"
+            "pnl_impact_usd": 0.0,
+            "requires_human_approval": false,
+            "status": "proposed"
           },
-          "prev_hash": "b0c18631518f3c55cfffa21d8171f41b0a1e1180f866fdcfbb2ed747bc8a3a3e",
-          "event_hash": "84a1c86e69c6729a3068a31139dc49460e555ade3536788d3b51ce3fdddf803b"
+          "prev_hash": "684b467ff90dab94e752d315591e3ba75571cb7ed04b071b148332f0539bdf0a",
+          "event_hash": "dff86779803e5135f51b7715436abee667cc2346849e70b01b838c02cd46e3d0"
         },
         {
           "seq": 6,
@@ -384,12 +384,12 @@
             "action_type": "tranche_gate_memo",
             "target_id": "tr-h200-exp-q3",
             "week": 104,
-            "pnl_impact_usd": 20407027.2,
-            "requires_human_approval": true,
-            "status": "pending_human_approval"
+            "pnl_impact_usd": 0.0,
+            "requires_human_approval": false,
+            "status": "proposed"
           },
-          "prev_hash": "84a1c86e69c6729a3068a31139dc49460e555ade3536788d3b51ce3fdddf803b",
-          "event_hash": "69052ea198b257cb909796691ff75e41574bef969cd90830b0216a18c0351cd6"
+          "prev_hash": "dff86779803e5135f51b7715436abee667cc2346849e70b01b838c02cd46e3d0",
+          "event_hash": "ae2d5dd207bd85610fa330b9a3a738792de61853e4266ebbe983f562f95d2f0f"
         },
         {
           "seq": 7,
@@ -400,12 +400,12 @@
             "action_type": "tranche_gate_memo",
             "target_id": "tr-tpu6e-exp-q2",
             "week": 104,
-            "pnl_impact_usd": 14592614.4,
-            "requires_human_approval": true,
-            "status": "pending_human_approval"
+            "pnl_impact_usd": 0.0,
+            "requires_human_approval": false,
+            "status": "proposed"
           },
-          "prev_hash": "69052ea198b257cb909796691ff75e41574bef969cd90830b0216a18c0351cd6",
-          "event_hash": "93eb9ad003918460680c310310355e16c6959f4c0a787abab2b0751ed6e4ffb6"
+          "prev_hash": "ae2d5dd207bd85610fa330b9a3a738792de61853e4266ebbe983f562f95d2f0f",
+          "event_hash": "2b95841df2bc3b7990af11ab86f0e039e7f1fedc800dd7821da17a05ee2976aa"
         },
         {
           "seq": 8,
@@ -416,12 +416,12 @@
             "action_type": "tranche_gate_memo",
             "target_id": "tr-trn3-exp-q3",
             "week": 104,
-            "pnl_impact_usd": 7119974.4,
-            "requires_human_approval": true,
-            "status": "pending_human_approval"
+            "pnl_impact_usd": 0.0,
+            "requires_human_approval": false,
+            "status": "proposed"
           },
-          "prev_hash": "93eb9ad003918460680c310310355e16c6959f4c0a787abab2b0751ed6e4ffb6",
-          "event_hash": "893fdd832eaeadcd9f41d4a9786a9355861e19ae61df5ce77c80f70eaf3d3472"
+          "prev_hash": "2b95841df2bc3b7990af11ab86f0e039e7f1fedc800dd7821da17a05ee2976aa",
+          "event_hash": "f1d773252f0fa51db19c86307e51dd81e6e4b2b917ccb87f9475ac531e073594"
         },
         {
           "seq": 9,
@@ -432,12 +432,12 @@
             "action_type": "tranche_gate_memo",
             "target_id": "tr-mi355x-exp-q2",
             "week": 104,
-            "pnl_impact_usd": 10053120.0,
-            "requires_human_approval": true,
-            "status": "pending_human_approval"
+            "pnl_impact_usd": 0.0,
+            "requires_human_approval": false,
+            "status": "proposed"
           },
-          "prev_hash": "893fdd832eaeadcd9f41d4a9786a9355861e19ae61df5ce77c80f70eaf3d3472",
-          "event_hash": "7263dcb950819f976fe8ed0bea88c6780711579c8d83e55cae759985e646ffb8"
+          "prev_hash": "f1d773252f0fa51db19c86307e51dd81e6e4b2b917ccb87f9475ac531e073594",
+          "event_hash": "9680075589ece4b5264fd0c859d05af1930c85e551a30738e5c3abbe17d8f78c"
         }
       ],
       "evidence_class": "SIMULATED"
@@ -445,7 +445,7 @@
     "lineage_dag": {
       "dag_id": "ledgerline-balanced-s42-w104",
       "created_date": "2026-12-10",
-      "root_hash": "5c2015f8b8b1bc589056c8205492d3b0f088a992524025ae211c2e03908f9f25",
+      "root_hash": "438b7bed93e70267ae6e9253e1bed6c010df86899d0f7c2a1d35444c1327b1c0",
       "node_count": 40,
       "edge_count": 39,
       "nodes": [
@@ -472,7 +472,7 @@
           "node_type": "commitment",
           "week": 1,
           "layer": "commitments",
-          "digest_sha256": "74a489b30649384a3e415f8b7e3628918253e95b1fb2d29f29d7c50f6aed4f21",
+          "digest_sha256": "8439220cedf0550e1b88bc4dcd7cfd9e1bb00a4091d789e50b49d0bb8ea4cea0",
           "metadata": {},
           "evidence_class": "SIMULATED"
         },
@@ -481,7 +481,7 @@
           "node_type": "commitment",
           "week": 1,
           "layer": "commitments",
-          "digest_sha256": "6be3a467847b9110263c59d2693206361147f9c032d12c8307a0902e5a9b3bef",
+          "digest_sha256": "d8084a622e166c02f8b2f6d24d2d2c5f13d8fdabfe0b6179c2238eb0d02ab2c6",
           "metadata": {},
           "evidence_class": "SIMULATED"
         },
@@ -490,7 +490,7 @@
           "node_type": "commitment",
           "week": 1,
           "layer": "commitments",
-          "digest_sha256": "af65c2da137073947d00ddf9b1ff94886f59232dd8373db1a3e2c9500540e2ab",
+          "digest_sha256": "2a26edb5038044339a676635f3d85a96549d25387b9d179b94c37a2eeb0f8f09",
           "metadata": {},
           "evidence_class": "SIMULATED"
         },
@@ -499,7 +499,7 @@
           "node_type": "commitment",
           "week": 1,
           "layer": "commitments",
-          "digest_sha256": "954f2efa6a6bae06c694d4619149ed9a0ddb0307f24cdb8070809891ce901202",
+          "digest_sha256": "b51de4acf9fa3d1e7e1b10618c16bb6548e24725a3f4dfd6eee5d20dd42b19bb",
           "metadata": {},
           "evidence_class": "SIMULATED"
         },
@@ -508,7 +508,7 @@
           "node_type": "commitment",
           "week": 26,
           "layer": "commitments",
-          "digest_sha256": "22d8769b945b44c41655037d9830c5dc4ae322700271bb40a08e8044e4d049f4",
+          "digest_sha256": "8b45b872b3256d2ba4cc2429aeed79f4a52c037e1645df41f2705b225320c931",
           "metadata": {},
           "evidence_class": "SIMULATED"
         },
@@ -517,7 +517,7 @@
           "node_type": "commitment",
           "week": 18,
           "layer": "commitments",
-          "digest_sha256": "e4ce2c7910dfc231a0926718186a2f22c4b17641716e412647d7b66d22d2edc2",
+          "digest_sha256": "af2391e2f7763f47daa6b1fc7dab507522300ddac76b33f0a924bceb05819e40",
           "metadata": {},
           "evidence_class": "SIMULATED"
         },
@@ -526,7 +526,7 @@
           "node_type": "commitment",
           "week": 28,
           "layer": "commitments",
-          "digest_sha256": "9b460079ad64546cb265e37f8d546dca37ee52bdf62b5045a553bf15d10e19b9",
+          "digest_sha256": "e03bba426936252d39644d2ddf0dca3ed5e85cf9b1e6ef14a9102d128b77947e",
           "metadata": {},
           "evidence_class": "SIMULATED"
         },
@@ -535,7 +535,7 @@
           "node_type": "commitment",
           "week": 20,
           "layer": "commitments",
-          "digest_sha256": "f1325e6bda299eee44f696940cbed23c3e79e033480b789eea7b8e0a453d7741",
+          "digest_sha256": "64f9607b8a58a8a424f62e0047e6f188c28a0d70f839597804958238e5e67ba0",
           "metadata": {},
           "evidence_class": "SIMULATED"
         },
@@ -742,7 +742,7 @@
           "node_type": "agent_proposal",
           "week": 104,
           "layer": "agent_loop",
-          "digest_sha256": "d357d573abf64d2639c0d839b0b43cfe8bf6bae1547ad502081d5eda8180b7de",
+          "digest_sha256": "a435866b393923bae0f6ee11d91cd8dd527bad0ee911c41a9d7c66b62c7eb3c2",
           "metadata": {},
           "evidence_class": "SIMULATED"
         },
@@ -751,7 +751,7 @@
           "node_type": "agent_proposal",
           "week": 104,
           "layer": "agent_loop",
-          "digest_sha256": "264875820de7e2b29e82c05ac66a373b4593b0a0502586fd62a93b51f126f1da",
+          "digest_sha256": "b35232f067dd9d5b43e221e7cf8259a9940b3b6203e08aedeafbee107215e739",
           "metadata": {},
           "evidence_class": "SIMULATED"
         },
@@ -760,7 +760,7 @@
           "node_type": "agent_proposal",
           "week": 104,
           "layer": "agent_loop",
-          "digest_sha256": "a64b312d919fb9a836488909b35a51651cb4c49bd3c87f4ab1f6ab3b230cedfa",
+          "digest_sha256": "cacf1804ea5e27de1604f0464a47b80ddf672aef41b434828c56a5cbcd29f35e",
           "metadata": {},
           "evidence_class": "SIMULATED"
         },
@@ -769,7 +769,7 @@
           "node_type": "agent_proposal",
           "week": 104,
           "layer": "agent_loop",
-          "digest_sha256": "451bfb02073d8155d709e020efd0dd137cf640e4c4f672b8e8a93bb971014da8",
+          "digest_sha256": "596e2ea703e946e49e06a1c4bf2ae20718522879ba713181dfa0f4147ac6481f",
           "metadata": {},
           "evidence_class": "SIMULATED"
         },
@@ -778,7 +778,7 @@
           "node_type": "agent_proposal",
           "week": 104,
           "layer": "agent_loop",
-          "digest_sha256": "413192a185473699d8d854e384e7ed124716e83a9d3dddf3b5ecc4e661193e55",
+          "digest_sha256": "8cbe4573e72f6d9841a69ab82bf2b57050f21339911ebbee9506eed645f24b04",
           "metadata": {},
           "evidence_class": "SIMULATED"
         },
@@ -787,7 +787,7 @@
           "node_type": "agent_proposal",
           "week": 104,
           "layer": "agent_loop",
-          "digest_sha256": "5ff691703c5853e90a11a65a59e03b77302e33033da67a6850997186fef22529",
+          "digest_sha256": "85c6a4300d17d0c1123a5b1e0b013e1bc9db46fd1b5bb60add15f40510a27ef9",
           "metadata": {},
           "evidence_class": "SIMULATED"
         },
@@ -796,7 +796,7 @@
           "node_type": "agent_proposal",
           "week": 104,
           "layer": "agent_loop",
-          "digest_sha256": "845e91e4fb93eeb9739150c3559a534ef6856543db2d05965c094b62cf8ab5c3",
+          "digest_sha256": "cb71951524d8250d19497fc8fabc38bd32e623ef485f337d904dccf186a673cd",
           "metadata": {},
           "evidence_class": "SIMULATED"
         },
@@ -805,7 +805,7 @@
           "node_type": "agent_proposal",
           "week": 104,
           "layer": "agent_loop",
-          "digest_sha256": "dd830d4703ae2960fef2dd607ebaa91920ae8bde9da21936002169f082b0e127",
+          "digest_sha256": "72e7fb68743ca768c6f049e984aa21802f2f6f3f373ee33a01c6a0ece9d0d098",
           "metadata": {},
           "evidence_class": "SIMULATED"
         }
@@ -1026,7 +1026,7 @@
         },
         "sla_termination_grace_weeks": 4,
         "hourly_rate_usd": 3.1,
-        "co_sized_cpu_cores": 11544.0,
+        "co_sized_cpu_cores": 10921.88,
         "co_sized_storage_tbps": 2.176,
         "co_sized_egress_tb_wk": 1554.0,
         "telemetry_ready": true,
@@ -1048,7 +1048,7 @@
         },
         "sla_termination_grace_weeks": 4,
         "hourly_rate_usd": 1.95,
-        "co_sized_cpu_cores": 13312.0,
+        "co_sized_cpu_cores": 33809.26,
         "co_sized_storage_tbps": 1.936,
         "co_sized_egress_tb_wk": 1792.0,
         "telemetry_ready": true,
@@ -1070,7 +1070,7 @@
         },
         "sla_termination_grace_weeks": 4,
         "hourly_rate_usd": 2.15,
-        "co_sized_cpu_cores": 4992.0,
+        "co_sized_cpu_cores": 11559.44,
         "co_sized_storage_tbps": 0.88,
         "co_sized_egress_tb_wk": 672.0,
         "telemetry_ready": true,
@@ -1092,7 +1092,7 @@
         },
         "sla_termination_grace_weeks": 4,
         "hourly_rate_usd": 2.75,
-        "co_sized_cpu_cores": 6032.0,
+        "co_sized_cpu_cores": 8074.86,
         "co_sized_storage_tbps": 1.212,
         "co_sized_egress_tb_wk": 812.0,
         "telemetry_ready": true,
@@ -1114,7 +1114,7 @@
         },
         "sla_termination_grace_weeks": 4,
         "hourly_rate_usd": 3.1,
-        "co_sized_cpu_cores": 12896.0,
+        "co_sized_cpu_cores": 12216.69,
         "co_sized_storage_tbps": 2.384,
         "co_sized_egress_tb_wk": 1736.0,
         "telemetry_ready": true,
@@ -1136,7 +1136,7 @@
         },
         "sla_termination_grace_weeks": 4,
         "hourly_rate_usd": 1.95,
-        "co_sized_cpu_cores": 13312.0,
+        "co_sized_cpu_cores": 33809.26,
         "co_sized_storage_tbps": 1.936,
         "co_sized_egress_tb_wk": 1792.0,
         "telemetry_ready": true,
@@ -1158,7 +1158,7 @@
         },
         "sla_termination_grace_weeks": 4,
         "hourly_rate_usd": 2.15,
-        "co_sized_cpu_cores": 6656.0,
+        "co_sized_cpu_cores": 15412.59,
         "co_sized_storage_tbps": 1.04,
         "co_sized_egress_tb_wk": 896.0,
         "telemetry_ready": true,
@@ -1180,7 +1180,7 @@
         },
         "sla_termination_grace_weeks": 3,
         "hourly_rate_usd": 2.75,
-        "co_sized_cpu_cores": 6656.0,
+        "co_sized_cpu_cores": 8935.56,
         "co_sized_storage_tbps": 1.296,
         "co_sized_egress_tb_wk": 896.0,
         "telemetry_ready": true,
@@ -3779,12 +3779,12 @@
         "termination_alerts_count": 0,
         "terminable_capital_usd": 0,
         "proposals_count": 9,
-        "pending_human_approval_count": 9,
+        "pending_human_approval_count": 3,
         "owned_fabrics_count": 4,
         "spot_fabrics_count": 4,
-        "lineage_root_hash": "fd2d0fd11e51691dda4d3b41c8a00ad218937f43e71a02aed223b31b99b6288c",
+        "lineage_root_hash": "e66869efd6027a9cad451256534023bbcdd2427f79b3e4fa2767d79477416743",
         "audit_chain_valid": true,
-        "audit_head_hash": "da2006803c2c45f76f78e3fdfe5919df97e4536e5b8423d99363a529e07c960d",
+        "audit_head_hash": "03c2ac08019095c56b7590277dbb2865b6960b0c47a8b57c2c9f545455edf057",
         "evidence_class": "SIMULATED"
       },
       "error_metrics": {
@@ -3884,7 +3884,7 @@
           "action_type": "tranche_gate_memo",
           "target_id": "tr-h200-base-q1",
           "week": 104,
-          "pnl_impact_usd": 24048460.8,
+          "pnl_impact_usd": 0.0,
           "recovered_gpu_hours": 0.0,
           "confidence_low": 0.88,
           "confidence_high": 0.97,
@@ -3893,9 +3893,9 @@
             "fc-v1-w001",
             "var-w104"
           ],
-          "requires_human_approval": true,
-          "status": "pending_human_approval",
-          "rationale": "Gate memo for 'tr-h200-base-q1': fit=False (co_sized_cpu_deficit), deliverability=True (none). Binding constraint: co_sized_cpu_deficit.",
+          "requires_human_approval": false,
+          "status": "proposed",
+          "rationale": "Gate memo for 'tr-h200-base-q1': fit=True (none), deliverability=True (none). Binding constraint: none.",
           "evidence_class": "SIMULATED"
         },
         {
@@ -3924,7 +3924,7 @@
           "action_type": "tranche_gate_memo",
           "target_id": "tr-trn3-base-q1",
           "week": 104,
-          "pnl_impact_usd": 7212441.6,
+          "pnl_impact_usd": 0.0,
           "recovered_gpu_hours": 0.0,
           "confidence_low": 0.88,
           "confidence_high": 0.97,
@@ -3933,9 +3933,9 @@
             "fc-v1-w001",
             "var-w104"
           ],
-          "requires_human_approval": true,
-          "status": "pending_human_approval",
-          "rationale": "Gate memo for 'tr-trn3-base-q1': fit=False (co_sized_cpu_deficit), deliverability=True (none). Binding constraint: co_sized_cpu_deficit.",
+          "requires_human_approval": false,
+          "status": "proposed",
+          "rationale": "Gate memo for 'tr-trn3-base-q1': fit=True (none), deliverability=True (none). Binding constraint: none.",
           "evidence_class": "SIMULATED"
         },
         {
@@ -3944,7 +3944,7 @@
           "action_type": "tranche_gate_memo",
           "target_id": "tr-mi355x-base-q1",
           "week": 104,
-          "pnl_impact_usd": 11147136.0,
+          "pnl_impact_usd": 0.0,
           "recovered_gpu_hours": 0.0,
           "confidence_low": 0.88,
           "confidence_high": 0.97,
@@ -3953,9 +3953,9 @@
             "fc-v1-w001",
             "var-w104"
           ],
-          "requires_human_approval": true,
-          "status": "pending_human_approval",
-          "rationale": "Gate memo for 'tr-mi355x-base-q1': fit=False (co_sized_cpu_deficit), deliverability=True (none). Binding constraint: co_sized_cpu_deficit.",
+          "requires_human_approval": false,
+          "status": "proposed",
+          "rationale": "Gate memo for 'tr-mi355x-base-q1': fit=True (none), deliverability=True (none). Binding constraint: none.",
           "evidence_class": "SIMULATED"
         },
         {
@@ -3964,7 +3964,7 @@
           "action_type": "tranche_gate_memo",
           "target_id": "tr-h200-exp-q3",
           "week": 104,
-          "pnl_impact_usd": 20407027.2,
+          "pnl_impact_usd": 0.0,
           "recovered_gpu_hours": 0.0,
           "confidence_low": 0.88,
           "confidence_high": 0.97,
@@ -3973,9 +3973,9 @@
             "fc-v1-w001",
             "var-w104"
           ],
-          "requires_human_approval": true,
-          "status": "pending_human_approval",
-          "rationale": "Gate memo for 'tr-h200-exp-q3': fit=False (co_sized_cpu_deficit), deliverability=True (none). Binding constraint: co_sized_cpu_deficit.",
+          "requires_human_approval": false,
+          "status": "proposed",
+          "rationale": "Gate memo for 'tr-h200-exp-q3': fit=True (none), deliverability=True (none). Binding constraint: none.",
           "evidence_class": "SIMULATED"
         },
         {
@@ -4004,7 +4004,7 @@
           "action_type": "tranche_gate_memo",
           "target_id": "tr-trn3-exp-q3",
           "week": 104,
-          "pnl_impact_usd": 7119974.4,
+          "pnl_impact_usd": 0.0,
           "recovered_gpu_hours": 0.0,
           "confidence_low": 0.88,
           "confidence_high": 0.97,
@@ -4013,9 +4013,9 @@
             "fc-v1-w001",
             "var-w104"
           ],
-          "requires_human_approval": true,
-          "status": "pending_human_approval",
-          "rationale": "Gate memo for 'tr-trn3-exp-q3': fit=False (co_sized_cpu_deficit), deliverability=True (none). Binding constraint: co_sized_cpu_deficit.",
+          "requires_human_approval": false,
+          "status": "proposed",
+          "rationale": "Gate memo for 'tr-trn3-exp-q3': fit=True (none), deliverability=True (none). Binding constraint: none.",
           "evidence_class": "SIMULATED"
         },
         {
@@ -4024,7 +4024,7 @@
           "action_type": "tranche_gate_memo",
           "target_id": "tr-mi355x-exp-q2",
           "week": 104,
-          "pnl_impact_usd": 10053120.0,
+          "pnl_impact_usd": 0.0,
           "recovered_gpu_hours": 0.0,
           "confidence_low": 0.88,
           "confidence_high": 0.97,
@@ -4033,9 +4033,9 @@
             "fc-v1-w001",
             "var-w104"
           ],
-          "requires_human_approval": true,
-          "status": "pending_human_approval",
-          "rationale": "Gate memo for 'tr-mi355x-exp-q2': fit=False (co_sized_cpu_deficit), deliverability=True (none). Binding constraint: co_sized_cpu_deficit.",
+          "requires_human_approval": false,
+          "status": "proposed",
+          "rationale": "Gate memo for 'tr-mi355x-exp-q2': fit=True (none), deliverability=True (none). Binding constraint: none.",
           "evidence_class": "SIMULATED"
         }
       ],
@@ -5097,12 +5097,12 @@
         "termination_alerts_count": 2,
         "terminable_capital_usd": 27527001.6,
         "proposals_count": 11,
-        "pending_human_approval_count": 11,
+        "pending_human_approval_count": 5,
         "owned_fabrics_count": 4,
         "spot_fabrics_count": 4,
-        "lineage_root_hash": "001774ef5d219e5cbd0d7f87430a5f9fc14a1f154249f88b3c9e8056fdadfebe",
+        "lineage_root_hash": "fc285061d478da4ccaaf71c099c8750e3dd8f0cef25df3246221604e920e1c76",
         "audit_chain_valid": true,
-        "audit_head_hash": "4efca534f677a471d3cbb9d7dbf6fc41c4634709a356edf3b76bb416563d4e4f",
+        "audit_head_hash": "d3c4ade1c2f37922e3fe4059c1187d7e75f5ce674fda564746402380bf88152c",
         "evidence_class": "SIMULATED"
       },
       "error_metrics": {
@@ -5271,7 +5271,7 @@
           "action_type": "tranche_gate_memo",
           "target_id": "tr-h200-base-q1",
           "week": 104,
-          "pnl_impact_usd": 24048460.8,
+          "pnl_impact_usd": 0.0,
           "recovered_gpu_hours": 0.0,
           "confidence_low": 0.88,
           "confidence_high": 0.97,
@@ -5280,9 +5280,9 @@
             "fc-v1-w001",
             "var-w104"
           ],
-          "requires_human_approval": true,
-          "status": "pending_human_approval",
-          "rationale": "Gate memo for 'tr-h200-base-q1': fit=False (co_sized_cpu_deficit), deliverability=True (none). Binding constraint: co_sized_cpu_deficit.",
+          "requires_human_approval": false,
+          "status": "proposed",
+          "rationale": "Gate memo for 'tr-h200-base-q1': fit=True (none), deliverability=True (none). Binding constraint: none.",
           "evidence_class": "SIMULATED"
         },
         {
@@ -5291,7 +5291,7 @@
           "action_type": "tranche_gate_memo",
           "target_id": "tr-tpu6e-base-q1",
           "week": 104,
-          "pnl_impact_usd": 17444044.8,
+          "pnl_impact_usd": 0.0,
           "recovered_gpu_hours": 0.0,
           "confidence_low": 0.88,
           "confidence_high": 0.97,
@@ -5300,9 +5300,9 @@
             "fc-v1-w001",
             "var-w104"
           ],
-          "requires_human_approval": true,
-          "status": "pending_human_approval",
-          "rationale": "Gate memo for 'tr-tpu6e-base-q1': fit=False (co_sized_cpu_deficit), deliverability=True (none). Binding constraint: co_sized_cpu_deficit.",
+          "requires_human_approval": false,
+          "status": "proposed",
+          "rationale": "Gate memo for 'tr-tpu6e-base-q1': fit=True (none), deliverability=True (none). Binding constraint: none.",
           "evidence_class": "SIMULATED"
         },
         {
@@ -5311,7 +5311,7 @@
           "action_type": "tranche_gate_memo",
           "target_id": "tr-trn3-base-q1",
           "week": 104,
-          "pnl_impact_usd": 7212441.6,
+          "pnl_impact_usd": 0.0,
           "recovered_gpu_hours": 0.0,
           "confidence_low": 0.88,
           "confidence_high": 0.97,
@@ -5320,9 +5320,9 @@
             "fc-v1-w001",
             "var-w104"
           ],
-          "requires_human_approval": true,
-          "status": "pending_human_approval",
-          "rationale": "Gate memo for 'tr-trn3-base-q1': fit=False (co_sized_cpu_deficit), deliverability=True (none). Binding constraint: co_sized_cpu_deficit.",
+          "requires_human_approval": false,
+          "status": "proposed",
+          "rationale": "Gate memo for 'tr-trn3-base-q1': fit=True (none), deliverability=True (none). Binding constraint: none.",
           "evidence_class": "SIMULATED"
         },
         {
@@ -5331,7 +5331,7 @@
           "action_type": "tranche_gate_memo",
           "target_id": "tr-mi355x-base-q1",
           "week": 104,
-          "pnl_impact_usd": 11147136.0,
+          "pnl_impact_usd": 0.0,
           "recovered_gpu_hours": 0.0,
           "confidence_low": 0.88,
           "confidence_high": 0.97,
@@ -5340,9 +5340,9 @@
             "fc-v1-w001",
             "var-w104"
           ],
-          "requires_human_approval": true,
-          "status": "pending_human_approval",
-          "rationale": "Gate memo for 'tr-mi355x-base-q1': fit=False (co_sized_cpu_deficit), deliverability=True (none). Binding constraint: co_sized_cpu_deficit.",
+          "requires_human_approval": false,
+          "status": "proposed",
+          "rationale": "Gate memo for 'tr-mi355x-base-q1': fit=True (none), deliverability=True (none). Binding constraint: none.",
           "evidence_class": "SIMULATED"
         },
         {
@@ -5362,7 +5362,7 @@
           ],
           "requires_human_approval": true,
           "status": "pending_human_approval",
-          "rationale": "Gate memo for 'tr-h200-exp-q3': fit=False (co_sized_cpu_deficit), deliverability=True (none). Binding constraint: co_sized_cpu_deficit.",
+          "rationale": "Gate memo for 'tr-h200-exp-q3': fit=True (none), deliverability=False (sla_termination_triggered). Binding constraint: sla_termination_triggered.",
           "evidence_class": "SIMULATED"
         },
         {
@@ -5371,7 +5371,7 @@
           "action_type": "tranche_gate_memo",
           "target_id": "tr-tpu6e-exp-q2",
           "week": 104,
-          "pnl_impact_usd": 14592614.4,
+          "pnl_impact_usd": 0.0,
           "recovered_gpu_hours": 0.0,
           "confidence_low": 0.88,
           "confidence_high": 0.97,
@@ -5380,9 +5380,9 @@
             "fc-v1-w001",
             "var-w104"
           ],
-          "requires_human_approval": true,
-          "status": "pending_human_approval",
-          "rationale": "Gate memo for 'tr-tpu6e-exp-q2': fit=False (co_sized_cpu_deficit), deliverability=True (none). Binding constraint: co_sized_cpu_deficit.",
+          "requires_human_approval": false,
+          "status": "proposed",
+          "rationale": "Gate memo for 'tr-tpu6e-exp-q2': fit=True (none), deliverability=True (none). Binding constraint: none.",
           "evidence_class": "SIMULATED"
         },
         {
@@ -5402,7 +5402,7 @@
           ],
           "requires_human_approval": true,
           "status": "pending_human_approval",
-          "rationale": "Gate memo for 'tr-trn3-exp-q3': fit=False (co_sized_cpu_deficit), deliverability=True (none). Binding constraint: co_sized_cpu_deficit.",
+          "rationale": "Gate memo for 'tr-trn3-exp-q3': fit=True (none), deliverability=False (sla_termination_triggered). Binding constraint: sla_termination_triggered.",
           "evidence_class": "SIMULATED"
         },
         {
@@ -5411,7 +5411,7 @@
           "action_type": "tranche_gate_memo",
           "target_id": "tr-mi355x-exp-q2",
           "week": 104,
-          "pnl_impact_usd": 10053120.0,
+          "pnl_impact_usd": 0.0,
           "recovered_gpu_hours": 0.0,
           "confidence_low": 0.88,
           "confidence_high": 0.97,
@@ -5420,9 +5420,9 @@
             "fc-v1-w001",
             "var-w104"
           ],
-          "requires_human_approval": true,
-          "status": "pending_human_approval",
-          "rationale": "Gate memo for 'tr-mi355x-exp-q2': fit=False (co_sized_cpu_deficit), deliverability=True (none). Binding constraint: co_sized_cpu_deficit.",
+          "requires_human_approval": false,
+          "status": "proposed",
+          "rationale": "Gate memo for 'tr-mi355x-exp-q2': fit=True (none), deliverability=True (none). Binding constraint: none.",
           "evidence_class": "SIMULATED"
         }
       ],
@@ -6484,12 +6484,12 @@
         "termination_alerts_count": 1,
         "terminable_capital_usd": 9343488.0,
         "proposals_count": 10,
-        "pending_human_approval_count": 10,
+        "pending_human_approval_count": 3,
         "owned_fabrics_count": 4,
         "spot_fabrics_count": 4,
-        "lineage_root_hash": "cec089812bc373d00c016803b0368722a883881c7388a9d11f607184bcd4694a",
+        "lineage_root_hash": "1b898e88d1fa79bf03b7218899479ec2dcb7e5b53510bbf76a1e7ea92180f268",
         "audit_chain_valid": true,
-        "audit_head_hash": "186cd46e2b326cd8b96ff03b9b7db7f060491860b210eb126489fa1abf83f975",
+        "audit_head_hash": "058898dd578a1900bb88f882f04d41d64cb66fd13687bd55aade285ef5bf08ee",
         "evidence_class": "SIMULATED"
       },
       "error_metrics": {
@@ -6624,7 +6624,7 @@
           "action_type": "tranche_gate_memo",
           "target_id": "tr-h200-base-q1",
           "week": 104,
-          "pnl_impact_usd": 24048460.8,
+          "pnl_impact_usd": 0.0,
           "recovered_gpu_hours": 0.0,
           "confidence_low": 0.88,
           "confidence_high": 0.97,
@@ -6633,9 +6633,9 @@
             "fc-v1-w001",
             "var-w104"
           ],
-          "requires_human_approval": true,
-          "status": "pending_human_approval",
-          "rationale": "Gate memo for 'tr-h200-base-q1': fit=False (co_sized_cpu_deficit), deliverability=True (none). Binding constraint: co_sized_cpu_deficit.",
+          "requires_human_approval": false,
+          "status": "proposed",
+          "rationale": "Gate memo for 'tr-h200-base-q1': fit=True (none), deliverability=True (none). Binding constraint: none.",
           "evidence_class": "SIMULATED"
         },
         {
@@ -6644,7 +6644,7 @@
           "action_type": "tranche_gate_memo",
           "target_id": "tr-tpu6e-base-q1",
           "week": 104,
-          "pnl_impact_usd": 17444044.8,
+          "pnl_impact_usd": 0.0,
           "recovered_gpu_hours": 0.0,
           "confidence_low": 0.88,
           "confidence_high": 0.97,
@@ -6653,9 +6653,9 @@
             "fc-v1-w001",
             "var-w104"
           ],
-          "requires_human_approval": true,
-          "status": "pending_human_approval",
-          "rationale": "Gate memo for 'tr-tpu6e-base-q1': fit=False (co_sized_cpu_deficit), deliverability=True (none). Binding constraint: co_sized_cpu_deficit.",
+          "requires_human_approval": false,
+          "status": "proposed",
+          "rationale": "Gate memo for 'tr-tpu6e-base-q1': fit=True (none), deliverability=True (none). Binding constraint: none.",
           "evidence_class": "SIMULATED"
         },
         {
@@ -6664,7 +6664,7 @@
           "action_type": "tranche_gate_memo",
           "target_id": "tr-trn3-base-q1",
           "week": 104,
-          "pnl_impact_usd": 7212441.6,
+          "pnl_impact_usd": 0.0,
           "recovered_gpu_hours": 0.0,
           "confidence_low": 0.88,
           "confidence_high": 0.97,
@@ -6673,9 +6673,9 @@
             "fc-v1-w001",
             "var-w104"
           ],
-          "requires_human_approval": true,
-          "status": "pending_human_approval",
-          "rationale": "Gate memo for 'tr-trn3-base-q1': fit=False (co_sized_cpu_deficit), deliverability=True (none). Binding constraint: co_sized_cpu_deficit.",
+          "requires_human_approval": false,
+          "status": "proposed",
+          "rationale": "Gate memo for 'tr-trn3-base-q1': fit=True (none), deliverability=True (none). Binding constraint: none.",
           "evidence_class": "SIMULATED"
         },
         {
@@ -6684,7 +6684,7 @@
           "action_type": "tranche_gate_memo",
           "target_id": "tr-mi355x-base-q1",
           "week": 104,
-          "pnl_impact_usd": 11147136.0,
+          "pnl_impact_usd": 0.0,
           "recovered_gpu_hours": 0.0,
           "confidence_low": 0.88,
           "confidence_high": 0.97,
@@ -6693,9 +6693,9 @@
             "fc-v1-w001",
             "var-w104"
           ],
-          "requires_human_approval": true,
-          "status": "pending_human_approval",
-          "rationale": "Gate memo for 'tr-mi355x-base-q1': fit=False (co_sized_cpu_deficit), deliverability=True (none). Binding constraint: co_sized_cpu_deficit.",
+          "requires_human_approval": false,
+          "status": "proposed",
+          "rationale": "Gate memo for 'tr-mi355x-base-q1': fit=True (none), deliverability=True (none). Binding constraint: none.",
           "evidence_class": "SIMULATED"
         },
         {
@@ -6704,7 +6704,7 @@
           "action_type": "tranche_gate_memo",
           "target_id": "tr-h200-exp-q3",
           "week": 104,
-          "pnl_impact_usd": 20407027.2,
+          "pnl_impact_usd": 0.0,
           "recovered_gpu_hours": 0.0,
           "confidence_low": 0.88,
           "confidence_high": 0.97,
@@ -6713,9 +6713,9 @@
             "fc-v1-w001",
             "var-w104"
           ],
-          "requires_human_approval": true,
-          "status": "pending_human_approval",
-          "rationale": "Gate memo for 'tr-h200-exp-q3': fit=False (co_sized_cpu_deficit), deliverability=True (none). Binding constraint: co_sized_cpu_deficit.",
+          "requires_human_approval": false,
+          "status": "proposed",
+          "rationale": "Gate memo for 'tr-h200-exp-q3': fit=True (none), deliverability=True (none). Binding constraint: none.",
           "evidence_class": "SIMULATED"
         },
         {
@@ -6724,7 +6724,7 @@
           "action_type": "tranche_gate_memo",
           "target_id": "tr-tpu6e-exp-q2",
           "week": 104,
-          "pnl_impact_usd": 14592614.4,
+          "pnl_impact_usd": 0.0,
           "recovered_gpu_hours": 0.0,
           "confidence_low": 0.88,
           "confidence_high": 0.97,
@@ -6733,9 +6733,9 @@
             "fc-v1-w001",
             "var-w104"
           ],
-          "requires_human_approval": true,
-          "status": "pending_human_approval",
-          "rationale": "Gate memo for 'tr-tpu6e-exp-q2': fit=False (co_sized_cpu_deficit), deliverability=True (none). Binding constraint: co_sized_cpu_deficit.",
+          "requires_human_approval": false,
+          "status": "proposed",
+          "rationale": "Gate memo for 'tr-tpu6e-exp-q2': fit=True (none), deliverability=True (none). Binding constraint: none.",
           "evidence_class": "SIMULATED"
         },
         {
@@ -6744,7 +6744,7 @@
           "action_type": "tranche_gate_memo",
           "target_id": "tr-trn3-exp-q3",
           "week": 104,
-          "pnl_impact_usd": 7119974.4,
+          "pnl_impact_usd": 0.0,
           "recovered_gpu_hours": 0.0,
           "confidence_low": 0.88,
           "confidence_high": 0.97,
@@ -6753,9 +6753,9 @@
             "fc-v1-w001",
             "var-w104"
           ],
-          "requires_human_approval": true,
-          "status": "pending_human_approval",
-          "rationale": "Gate memo for 'tr-trn3-exp-q3': fit=False (co_sized_cpu_deficit), deliverability=True (none). Binding constraint: co_sized_cpu_deficit.",
+          "requires_human_approval": false,
+          "status": "proposed",
+          "rationale": "Gate memo for 'tr-trn3-exp-q3': fit=True (none), deliverability=True (none). Binding constraint: none.",
           "evidence_class": "SIMULATED"
         },
         {
@@ -6775,7 +6775,7 @@
           ],
           "requires_human_approval": true,
           "status": "pending_human_approval",
-          "rationale": "Gate memo for 'tr-mi355x-exp-q2': fit=False (co_sized_cpu_deficit), deliverability=False (sla_termination_triggered). Binding constraint: co_sized_cpu_deficit.",
+          "rationale": "Gate memo for 'tr-mi355x-exp-q2': fit=True (none), deliverability=False (sla_termination_triggered). Binding constraint: sla_termination_triggered.",
           "evidence_class": "SIMULATED"
         }
       ],
@@ -7837,12 +7837,12 @@
         "termination_alerts_count": 0,
         "terminable_capital_usd": 0,
         "proposals_count": 10,
-        "pending_human_approval_count": 10,
+        "pending_human_approval_count": 2,
         "owned_fabrics_count": 4,
         "spot_fabrics_count": 4,
-        "lineage_root_hash": "44265b6a016705baa270cc01334fc1678dfa1f2825c6c336e58b5a7a31f7ba20",
+        "lineage_root_hash": "9f2551991be4757ed9632be820d8a98a136a0ae33e2613e4eb2793fc4feefcd9",
         "audit_chain_valid": true,
-        "audit_head_hash": "60585d7e0dc609de4b34dbfb05409316018625e0a0b865a0c4cc17832fb0c7f4",
+        "audit_head_hash": "8c26c9c5b5c8d1f2e17781d914f0bcf3e1c971cc58d922db0dff552d809230b1",
         "evidence_class": "SIMULATED"
       },
       "error_metrics": {
@@ -7962,7 +7962,7 @@
           "action_type": "tranche_gate_memo",
           "target_id": "tr-h200-base-q1",
           "week": 104,
-          "pnl_impact_usd": 24048460.8,
+          "pnl_impact_usd": 0.0,
           "recovered_gpu_hours": 0.0,
           "confidence_low": 0.88,
           "confidence_high": 0.97,
@@ -7971,9 +7971,9 @@
             "fc-v1-w001",
             "var-w104"
           ],
-          "requires_human_approval": true,
-          "status": "pending_human_approval",
-          "rationale": "Gate memo for 'tr-h200-base-q1': fit=False (co_sized_cpu_deficit), deliverability=True (none). Binding constraint: co_sized_cpu_deficit.",
+          "requires_human_approval": false,
+          "status": "proposed",
+          "rationale": "Gate memo for 'tr-h200-base-q1': fit=True (none), deliverability=True (none). Binding constraint: none.",
           "evidence_class": "SIMULATED"
         },
         {
@@ -7982,7 +7982,7 @@
           "action_type": "tranche_gate_memo",
           "target_id": "tr-tpu6e-base-q1",
           "week": 104,
-          "pnl_impact_usd": 17444044.8,
+          "pnl_impact_usd": 0.0,
           "recovered_gpu_hours": 0.0,
           "confidence_low": 0.88,
           "confidence_high": 0.97,
@@ -7991,9 +7991,9 @@
             "fc-v1-w001",
             "var-w104"
           ],
-          "requires_human_approval": true,
-          "status": "pending_human_approval",
-          "rationale": "Gate memo for 'tr-tpu6e-base-q1': fit=False (co_sized_cpu_deficit), deliverability=True (none). Binding constraint: co_sized_cpu_deficit.",
+          "requires_human_approval": false,
+          "status": "proposed",
+          "rationale": "Gate memo for 'tr-tpu6e-base-q1': fit=True (none), deliverability=True (none). Binding constraint: none.",
           "evidence_class": "SIMULATED"
         },
         {
@@ -8002,7 +8002,7 @@
           "action_type": "tranche_gate_memo",
           "target_id": "tr-trn3-base-q1",
           "week": 104,
-          "pnl_impact_usd": 7212441.6,
+          "pnl_impact_usd": 0.0,
           "recovered_gpu_hours": 0.0,
           "confidence_low": 0.88,
           "confidence_high": 0.97,
@@ -8011,9 +8011,9 @@
             "fc-v1-w001",
             "var-w104"
           ],
-          "requires_human_approval": true,
-          "status": "pending_human_approval",
-          "rationale": "Gate memo for 'tr-trn3-base-q1': fit=False (co_sized_cpu_deficit), deliverability=True (none). Binding constraint: co_sized_cpu_deficit.",
+          "requires_human_approval": false,
+          "status": "proposed",
+          "rationale": "Gate memo for 'tr-trn3-base-q1': fit=True (none), deliverability=True (none). Binding constraint: none.",
           "evidence_class": "SIMULATED"
         },
         {
@@ -8022,7 +8022,7 @@
           "action_type": "tranche_gate_memo",
           "target_id": "tr-mi355x-base-q1",
           "week": 104,
-          "pnl_impact_usd": 11147136.0,
+          "pnl_impact_usd": 0.0,
           "recovered_gpu_hours": 0.0,
           "confidence_low": 0.88,
           "confidence_high": 0.97,
@@ -8031,9 +8031,9 @@
             "fc-v1-w001",
             "var-w104"
           ],
-          "requires_human_approval": true,
-          "status": "pending_human_approval",
-          "rationale": "Gate memo for 'tr-mi355x-base-q1': fit=False (co_sized_cpu_deficit), deliverability=True (none). Binding constraint: co_sized_cpu_deficit.",
+          "requires_human_approval": false,
+          "status": "proposed",
+          "rationale": "Gate memo for 'tr-mi355x-base-q1': fit=True (none), deliverability=True (none). Binding constraint: none.",
           "evidence_class": "SIMULATED"
         },
         {
@@ -8042,7 +8042,7 @@
           "action_type": "tranche_gate_memo",
           "target_id": "tr-h200-exp-q3",
           "week": 104,
-          "pnl_impact_usd": 20407027.2,
+          "pnl_impact_usd": 0.0,
           "recovered_gpu_hours": 0.0,
           "confidence_low": 0.88,
           "confidence_high": 0.97,
@@ -8051,9 +8051,9 @@
             "fc-v1-w001",
             "var-w104"
           ],
-          "requires_human_approval": true,
-          "status": "pending_human_approval",
-          "rationale": "Gate memo for 'tr-h200-exp-q3': fit=False (co_sized_cpu_deficit), deliverability=True (none). Binding constraint: co_sized_cpu_deficit.",
+          "requires_human_approval": false,
+          "status": "proposed",
+          "rationale": "Gate memo for 'tr-h200-exp-q3': fit=True (none), deliverability=True (none). Binding constraint: none.",
           "evidence_class": "SIMULATED"
         },
         {
@@ -8062,7 +8062,7 @@
           "action_type": "tranche_gate_memo",
           "target_id": "tr-tpu6e-exp-q2",
           "week": 104,
-          "pnl_impact_usd": 14592614.4,
+          "pnl_impact_usd": 0.0,
           "recovered_gpu_hours": 0.0,
           "confidence_low": 0.88,
           "confidence_high": 0.97,
@@ -8071,9 +8071,9 @@
             "fc-v1-w001",
             "var-w104"
           ],
-          "requires_human_approval": true,
-          "status": "pending_human_approval",
-          "rationale": "Gate memo for 'tr-tpu6e-exp-q2': fit=False (co_sized_cpu_deficit), deliverability=True (none). Binding constraint: co_sized_cpu_deficit.",
+          "requires_human_approval": false,
+          "status": "proposed",
+          "rationale": "Gate memo for 'tr-tpu6e-exp-q2': fit=True (none), deliverability=True (none). Binding constraint: none.",
           "evidence_class": "SIMULATED"
         },
         {
@@ -8082,7 +8082,7 @@
           "action_type": "tranche_gate_memo",
           "target_id": "tr-trn3-exp-q3",
           "week": 104,
-          "pnl_impact_usd": 7119974.4,
+          "pnl_impact_usd": 0.0,
           "recovered_gpu_hours": 0.0,
           "confidence_low": 0.88,
           "confidence_high": 0.97,
@@ -8091,9 +8091,9 @@
             "fc-v1-w001",
             "var-w104"
           ],
-          "requires_human_approval": true,
-          "status": "pending_human_approval",
-          "rationale": "Gate memo for 'tr-trn3-exp-q3': fit=False (co_sized_cpu_deficit), deliverability=True (none). Binding constraint: co_sized_cpu_deficit.",
+          "requires_human_approval": false,
+          "status": "proposed",
+          "rationale": "Gate memo for 'tr-trn3-exp-q3': fit=True (none), deliverability=True (none). Binding constraint: none.",
           "evidence_class": "SIMULATED"
         },
         {
@@ -8102,7 +8102,7 @@
           "action_type": "tranche_gate_memo",
           "target_id": "tr-mi355x-exp-q2",
           "week": 104,
-          "pnl_impact_usd": 10053120.0,
+          "pnl_impact_usd": 0.0,
           "recovered_gpu_hours": 0.0,
           "confidence_low": 0.88,
           "confidence_high": 0.97,
@@ -8111,9 +8111,9 @@
             "fc-v1-w001",
             "var-w104"
           ],
-          "requires_human_approval": true,
-          "status": "pending_human_approval",
-          "rationale": "Gate memo for 'tr-mi355x-exp-q2': fit=False (co_sized_cpu_deficit), deliverability=True (none). Binding constraint: co_sized_cpu_deficit.",
+          "requires_human_approval": false,
+          "status": "proposed",
+          "rationale": "Gate memo for 'tr-mi355x-exp-q2': fit=True (none), deliverability=True (none). Binding constraint: none.",
           "evidence_class": "SIMULATED"
         }
       ],
@@ -9175,12 +9175,12 @@
         "termination_alerts_count": 0,
         "terminable_capital_usd": 0,
         "proposals_count": 9,
-        "pending_human_approval_count": 9,
+        "pending_human_approval_count": 1,
         "owned_fabrics_count": 4,
         "spot_fabrics_count": 4,
-        "lineage_root_hash": "37b5a333a343c7a7f82d2eb6b52977f72b97894f13542e07bb72bcaf98ee8a0a",
+        "lineage_root_hash": "ce6e96f41ef35169fdd8b83b811431ca5b4bef552426f74c71ba60d3207304a1",
         "audit_chain_valid": true,
-        "audit_head_hash": "7263dcb950819f976fe8ed0bea88c6780711579c8d83e55cae759985e646ffb8",
+        "audit_head_hash": "9680075589ece4b5264fd0c859d05af1930c85e551a30738e5c3abbe17d8f78c",
         "evidence_class": "SIMULATED"
       },
       "error_metrics": {
@@ -9280,7 +9280,7 @@
           "action_type": "tranche_gate_memo",
           "target_id": "tr-h200-base-q1",
           "week": 104,
-          "pnl_impact_usd": 24048460.8,
+          "pnl_impact_usd": 0.0,
           "recovered_gpu_hours": 0.0,
           "confidence_low": 0.88,
           "confidence_high": 0.97,
@@ -9289,9 +9289,9 @@
             "fc-v1-w001",
             "var-w104"
           ],
-          "requires_human_approval": true,
-          "status": "pending_human_approval",
-          "rationale": "Gate memo for 'tr-h200-base-q1': fit=False (co_sized_cpu_deficit), deliverability=True (none). Binding constraint: co_sized_cpu_deficit.",
+          "requires_human_approval": false,
+          "status": "proposed",
+          "rationale": "Gate memo for 'tr-h200-base-q1': fit=True (none), deliverability=True (none). Binding constraint: none.",
           "evidence_class": "SIMULATED"
         },
         {
@@ -9300,7 +9300,7 @@
           "action_type": "tranche_gate_memo",
           "target_id": "tr-tpu6e-base-q1",
           "week": 104,
-          "pnl_impact_usd": 17444044.8,
+          "pnl_impact_usd": 0.0,
           "recovered_gpu_hours": 0.0,
           "confidence_low": 0.88,
           "confidence_high": 0.97,
@@ -9309,9 +9309,9 @@
             "fc-v1-w001",
             "var-w104"
           ],
-          "requires_human_approval": true,
-          "status": "pending_human_approval",
-          "rationale": "Gate memo for 'tr-tpu6e-base-q1': fit=False (co_sized_cpu_deficit), deliverability=True (none). Binding constraint: co_sized_cpu_deficit.",
+          "requires_human_approval": false,
+          "status": "proposed",
+          "rationale": "Gate memo for 'tr-tpu6e-base-q1': fit=True (none), deliverability=True (none). Binding constraint: none.",
           "evidence_class": "SIMULATED"
         },
         {
@@ -9320,7 +9320,7 @@
           "action_type": "tranche_gate_memo",
           "target_id": "tr-trn3-base-q1",
           "week": 104,
-          "pnl_impact_usd": 7212441.6,
+          "pnl_impact_usd": 0.0,
           "recovered_gpu_hours": 0.0,
           "confidence_low": 0.88,
           "confidence_high": 0.97,
@@ -9329,9 +9329,9 @@
             "fc-v1-w001",
             "var-w104"
           ],
-          "requires_human_approval": true,
-          "status": "pending_human_approval",
-          "rationale": "Gate memo for 'tr-trn3-base-q1': fit=False (co_sized_cpu_deficit), deliverability=True (none). Binding constraint: co_sized_cpu_deficit.",
+          "requires_human_approval": false,
+          "status": "proposed",
+          "rationale": "Gate memo for 'tr-trn3-base-q1': fit=True (none), deliverability=True (none). Binding constraint: none.",
           "evidence_class": "SIMULATED"
         },
         {
@@ -9340,7 +9340,7 @@
           "action_type": "tranche_gate_memo",
           "target_id": "tr-mi355x-base-q1",
           "week": 104,
-          "pnl_impact_usd": 11147136.0,
+          "pnl_impact_usd": 0.0,
           "recovered_gpu_hours": 0.0,
           "confidence_low": 0.88,
           "confidence_high": 0.97,
@@ -9349,9 +9349,9 @@
             "fc-v1-w001",
             "var-w104"
           ],
-          "requires_human_approval": true,
-          "status": "pending_human_approval",
-          "rationale": "Gate memo for 'tr-mi355x-base-q1': fit=False (co_sized_cpu_deficit), deliverability=True (none). Binding constraint: co_sized_cpu_deficit.",
+          "requires_human_approval": false,
+          "status": "proposed",
+          "rationale": "Gate memo for 'tr-mi355x-base-q1': fit=True (none), deliverability=True (none). Binding constraint: none.",
           "evidence_class": "SIMULATED"
         },
         {
@@ -9360,7 +9360,7 @@
           "action_type": "tranche_gate_memo",
           "target_id": "tr-h200-exp-q3",
           "week": 104,
-          "pnl_impact_usd": 20407027.2,
+          "pnl_impact_usd": 0.0,
           "recovered_gpu_hours": 0.0,
           "confidence_low": 0.88,
           "confidence_high": 0.97,
@@ -9369,9 +9369,9 @@
             "fc-v1-w001",
             "var-w104"
           ],
-          "requires_human_approval": true,
-          "status": "pending_human_approval",
-          "rationale": "Gate memo for 'tr-h200-exp-q3': fit=False (co_sized_cpu_deficit), deliverability=True (none). Binding constraint: co_sized_cpu_deficit.",
+          "requires_human_approval": false,
+          "status": "proposed",
+          "rationale": "Gate memo for 'tr-h200-exp-q3': fit=True (none), deliverability=True (none). Binding constraint: none.",
           "evidence_class": "SIMULATED"
         },
         {
@@ -9380,7 +9380,7 @@
           "action_type": "tranche_gate_memo",
           "target_id": "tr-tpu6e-exp-q2",
           "week": 104,
-          "pnl_impact_usd": 14592614.4,
+          "pnl_impact_usd": 0.0,
           "recovered_gpu_hours": 0.0,
           "confidence_low": 0.88,
           "confidence_high": 0.97,
@@ -9389,9 +9389,9 @@
             "fc-v1-w001",
             "var-w104"
           ],
-          "requires_human_approval": true,
-          "status": "pending_human_approval",
-          "rationale": "Gate memo for 'tr-tpu6e-exp-q2': fit=False (co_sized_cpu_deficit), deliverability=True (none). Binding constraint: co_sized_cpu_deficit.",
+          "requires_human_approval": false,
+          "status": "proposed",
+          "rationale": "Gate memo for 'tr-tpu6e-exp-q2': fit=True (none), deliverability=True (none). Binding constraint: none.",
           "evidence_class": "SIMULATED"
         },
         {
@@ -9400,7 +9400,7 @@
           "action_type": "tranche_gate_memo",
           "target_id": "tr-trn3-exp-q3",
           "week": 104,
-          "pnl_impact_usd": 7119974.4,
+          "pnl_impact_usd": 0.0,
           "recovered_gpu_hours": 0.0,
           "confidence_low": 0.88,
           "confidence_high": 0.97,
@@ -9409,9 +9409,9 @@
             "fc-v1-w001",
             "var-w104"
           ],
-          "requires_human_approval": true,
-          "status": "pending_human_approval",
-          "rationale": "Gate memo for 'tr-trn3-exp-q3': fit=False (co_sized_cpu_deficit), deliverability=True (none). Binding constraint: co_sized_cpu_deficit.",
+          "requires_human_approval": false,
+          "status": "proposed",
+          "rationale": "Gate memo for 'tr-trn3-exp-q3': fit=True (none), deliverability=True (none). Binding constraint: none.",
           "evidence_class": "SIMULATED"
         },
         {
@@ -9420,7 +9420,7 @@
           "action_type": "tranche_gate_memo",
           "target_id": "tr-mi355x-exp-q2",
           "week": 104,
-          "pnl_impact_usd": 10053120.0,
+          "pnl_impact_usd": 0.0,
           "recovered_gpu_hours": 0.0,
           "confidence_low": 0.88,
           "confidence_high": 0.97,
@@ -9429,9 +9429,9 @@
             "fc-v1-w001",
             "var-w104"
           ],
-          "requires_human_approval": true,
-          "status": "pending_human_approval",
-          "rationale": "Gate memo for 'tr-mi355x-exp-q2': fit=False (co_sized_cpu_deficit), deliverability=True (none). Binding constraint: co_sized_cpu_deficit.",
+          "requires_human_approval": false,
+          "status": "proposed",
+          "rationale": "Gate memo for 'tr-mi355x-exp-q2': fit=True (none), deliverability=True (none). Binding constraint: none.",
           "evidence_class": "SIMULATED"
         }
       ],
@@ -10493,12 +10493,12 @@
         "termination_alerts_count": 0,
         "terminable_capital_usd": 0,
         "proposals_count": 9,
-        "pending_human_approval_count": 9,
+        "pending_human_approval_count": 1,
         "owned_fabrics_count": 4,
         "spot_fabrics_count": 4,
-        "lineage_root_hash": "d6ef90bed524b4d576c7faea923b0770d0b6e4cef2ddcbf61c8e5dab62e23b61",
+        "lineage_root_hash": "40d767d083c50fa08a1563c0f84284ff90f5d983cc14c9a802738a12616bc41b",
         "audit_chain_valid": true,
-        "audit_head_hash": "5d3449b889c8c9bbaeda3f88f0e3ce17f4e05e93a777052d5b108f3bfb0e5139",
+        "audit_head_hash": "2053c847b91bc40cd0651d4258de63c5246fc42adc695d52b3cc1fd6b44d1cfd",
         "evidence_class": "SIMULATED"
       },
       "error_metrics": {
@@ -10598,7 +10598,7 @@
           "action_type": "tranche_gate_memo",
           "target_id": "tr-h200-base-q1",
           "week": 104,
-          "pnl_impact_usd": 24048460.8,
+          "pnl_impact_usd": 0.0,
           "recovered_gpu_hours": 0.0,
           "confidence_low": 0.88,
           "confidence_high": 0.97,
@@ -10607,9 +10607,9 @@
             "fc-v1-w001",
             "var-w104"
           ],
-          "requires_human_approval": true,
-          "status": "pending_human_approval",
-          "rationale": "Gate memo for 'tr-h200-base-q1': fit=False (co_sized_cpu_deficit), deliverability=True (none). Binding constraint: co_sized_cpu_deficit.",
+          "requires_human_approval": false,
+          "status": "proposed",
+          "rationale": "Gate memo for 'tr-h200-base-q1': fit=True (none), deliverability=True (none). Binding constraint: none.",
           "evidence_class": "SIMULATED"
         },
         {
@@ -10618,7 +10618,7 @@
           "action_type": "tranche_gate_memo",
           "target_id": "tr-tpu6e-base-q1",
           "week": 104,
-          "pnl_impact_usd": 17444044.8,
+          "pnl_impact_usd": 0.0,
           "recovered_gpu_hours": 0.0,
           "confidence_low": 0.88,
           "confidence_high": 0.97,
@@ -10627,9 +10627,9 @@
             "fc-v1-w001",
             "var-w104"
           ],
-          "requires_human_approval": true,
-          "status": "pending_human_approval",
-          "rationale": "Gate memo for 'tr-tpu6e-base-q1': fit=False (co_sized_cpu_deficit), deliverability=True (none). Binding constraint: co_sized_cpu_deficit.",
+          "requires_human_approval": false,
+          "status": "proposed",
+          "rationale": "Gate memo for 'tr-tpu6e-base-q1': fit=True (none), deliverability=True (none). Binding constraint: none.",
           "evidence_class": "SIMULATED"
         },
         {
@@ -10638,7 +10638,7 @@
           "action_type": "tranche_gate_memo",
           "target_id": "tr-trn3-base-q1",
           "week": 104,
-          "pnl_impact_usd": 7212441.6,
+          "pnl_impact_usd": 0.0,
           "recovered_gpu_hours": 0.0,
           "confidence_low": 0.88,
           "confidence_high": 0.97,
@@ -10647,9 +10647,9 @@
             "fc-v1-w001",
             "var-w104"
           ],
-          "requires_human_approval": true,
-          "status": "pending_human_approval",
-          "rationale": "Gate memo for 'tr-trn3-base-q1': fit=False (co_sized_cpu_deficit), deliverability=True (none). Binding constraint: co_sized_cpu_deficit.",
+          "requires_human_approval": false,
+          "status": "proposed",
+          "rationale": "Gate memo for 'tr-trn3-base-q1': fit=True (none), deliverability=True (none). Binding constraint: none.",
           "evidence_class": "SIMULATED"
         },
         {
@@ -10658,7 +10658,7 @@
           "action_type": "tranche_gate_memo",
           "target_id": "tr-mi355x-base-q1",
           "week": 104,
-          "pnl_impact_usd": 11147136.0,
+          "pnl_impact_usd": 0.0,
           "recovered_gpu_hours": 0.0,
           "confidence_low": 0.88,
           "confidence_high": 0.97,
@@ -10667,9 +10667,9 @@
             "fc-v1-w001",
             "var-w104"
           ],
-          "requires_human_approval": true,
-          "status": "pending_human_approval",
-          "rationale": "Gate memo for 'tr-mi355x-base-q1': fit=False (co_sized_cpu_deficit), deliverability=True (none). Binding constraint: co_sized_cpu_deficit.",
+          "requires_human_approval": false,
+          "status": "proposed",
+          "rationale": "Gate memo for 'tr-mi355x-base-q1': fit=True (none), deliverability=True (none). Binding constraint: none.",
           "evidence_class": "SIMULATED"
         },
         {
@@ -10678,7 +10678,7 @@
           "action_type": "tranche_gate_memo",
           "target_id": "tr-h200-exp-q3",
           "week": 104,
-          "pnl_impact_usd": 20407027.2,
+          "pnl_impact_usd": 0.0,
           "recovered_gpu_hours": 0.0,
           "confidence_low": 0.88,
           "confidence_high": 0.97,
@@ -10687,9 +10687,9 @@
             "fc-v1-w001",
             "var-w104"
           ],
-          "requires_human_approval": true,
-          "status": "pending_human_approval",
-          "rationale": "Gate memo for 'tr-h200-exp-q3': fit=False (co_sized_cpu_deficit), deliverability=True (none). Binding constraint: co_sized_cpu_deficit.",
+          "requires_human_approval": false,
+          "status": "proposed",
+          "rationale": "Gate memo for 'tr-h200-exp-q3': fit=True (none), deliverability=True (none). Binding constraint: none.",
           "evidence_class": "SIMULATED"
         },
         {
@@ -10698,7 +10698,7 @@
           "action_type": "tranche_gate_memo",
           "target_id": "tr-tpu6e-exp-q2",
           "week": 104,
-          "pnl_impact_usd": 14592614.4,
+          "pnl_impact_usd": 0.0,
           "recovered_gpu_hours": 0.0,
           "confidence_low": 0.88,
           "confidence_high": 0.97,
@@ -10707,9 +10707,9 @@
             "fc-v1-w001",
             "var-w104"
           ],
-          "requires_human_approval": true,
-          "status": "pending_human_approval",
-          "rationale": "Gate memo for 'tr-tpu6e-exp-q2': fit=False (co_sized_cpu_deficit), deliverability=True (none). Binding constraint: co_sized_cpu_deficit.",
+          "requires_human_approval": false,
+          "status": "proposed",
+          "rationale": "Gate memo for 'tr-tpu6e-exp-q2': fit=True (none), deliverability=True (none). Binding constraint: none.",
           "evidence_class": "SIMULATED"
         },
         {
@@ -10718,7 +10718,7 @@
           "action_type": "tranche_gate_memo",
           "target_id": "tr-trn3-exp-q3",
           "week": 104,
-          "pnl_impact_usd": 7119974.4,
+          "pnl_impact_usd": 0.0,
           "recovered_gpu_hours": 0.0,
           "confidence_low": 0.88,
           "confidence_high": 0.97,
@@ -10727,9 +10727,9 @@
             "fc-v1-w001",
             "var-w104"
           ],
-          "requires_human_approval": true,
-          "status": "pending_human_approval",
-          "rationale": "Gate memo for 'tr-trn3-exp-q3': fit=False (co_sized_cpu_deficit), deliverability=True (none). Binding constraint: co_sized_cpu_deficit.",
+          "requires_human_approval": false,
+          "status": "proposed",
+          "rationale": "Gate memo for 'tr-trn3-exp-q3': fit=True (none), deliverability=True (none). Binding constraint: none.",
           "evidence_class": "SIMULATED"
         },
         {
@@ -10738,7 +10738,7 @@
           "action_type": "tranche_gate_memo",
           "target_id": "tr-mi355x-exp-q2",
           "week": 104,
-          "pnl_impact_usd": 10053120.0,
+          "pnl_impact_usd": 0.0,
           "recovered_gpu_hours": 0.0,
           "confidence_low": 0.88,
           "confidence_high": 0.97,
@@ -10747,9 +10747,9 @@
             "fc-v1-w001",
             "var-w104"
           ],
-          "requires_human_approval": true,
-          "status": "pending_human_approval",
-          "rationale": "Gate memo for 'tr-mi355x-exp-q2': fit=False (co_sized_cpu_deficit), deliverability=True (none). Binding constraint: co_sized_cpu_deficit.",
+          "requires_human_approval": false,
+          "status": "proposed",
+          "rationale": "Gate memo for 'tr-mi355x-exp-q2': fit=True (none), deliverability=True (none). Binding constraint: none.",
           "evidence_class": "SIMULATED"
         }
       ],
@@ -11943,8 +11943,8 @@
       }
     ],
     "lineage_trace": {
-      "baseline_root_hash": "5c2015f8b8b1bc589056c8205492d3b0f088a992524025ae211c2e03908f9f25",
-      "stressed_root_hash": "e6cf974aba0b211a3f89e08c292cfffa257b494d80d4d9a6e32cb0d881b4922c",
+      "baseline_root_hash": "438b7bed93e70267ae6e9253e1bed6c010df86899d0f7c2a1d35444c1327b1c0",
+      "stressed_root_hash": "e96fd13755b1232d79ad338dddfc4bb1faffdd04498c8558e556762f58525747",
       "stressed_node_count": 42,
       "stressed_edge_count": 41
     },
@@ -12371,55 +12371,55 @@
       {
         "benchmark_id": "meta_llama3_405b_2024",
         "title": "Meta Llama 3 405B Pre-Training Cluster (16,384 H100 GPUs)",
-        "source_citation": "Dubey et al., 'The Llama 3 Herd of Models', arXiv:2407.21783",
-        "publication_date": "2024-07-23",
+        "source_citation": "Dubey et al., 'The Llama 3 Herd of Models', arXiv:2407.21783v3",
+        "publication_date": "2024-11-23",
         "cluster_gpus": {
           "value": 16384,
-          "source_locator": "arXiv:2407.21783 \u00a73.3.2",
-          "quote": "16K H100 GPUs",
+          "source_locator": "arXiv:2407.21783v3 Table 4",
+          "quote": "",
           "evidence_class": "EXTERNAL"
         },
         "observation_window": {
           "value": "54 days",
-          "source_locator": "arXiv:2407.21783 \u00a73.3.2",
-          "quote": "54-day snapshot of pre-training",
+          "source_locator": "arXiv:2407.21783v3 \u00a73.3.4",
+          "quote": "",
           "evidence_class": "EXTERNAL"
         },
         "unexpected_interruptions": {
           "value": 419,
-          "source_locator": "arXiv:2407.21783 \u00a73.3.2, Table 4",
-          "quote": "419 unexpected interruptions",
+          "source_locator": "arXiv:2407.21783v3 \u00a73.3.4, Table 5",
+          "quote": "",
           "evidence_class": "EXTERNAL"
         },
         "mtbf_hours": {
           "value": null,
-          "source_locator": "arXiv:2407.21783 \u00a73.3.2 (MTBF not explicitly stated; see derived_metrics)",
+          "source_locator": "arXiv:2407.21783v3 \u00a73.3.4 (MTBF not explicitly stated; see derived_metrics)",
           "quote": "",
           "evidence_class": "EXTERNAL"
         },
         "effective_training_time": {
           "value": ">90%",
-          "source_locator": "arXiv:2407.21783 \u00a73.3.2",
-          "quote": "effective training time of over 90%",
+          "source_locator": "arXiv:2407.21783v3 \u00a73.3.4",
+          "quote": "",
           "evidence_class": "EXTERNAL"
         },
         "reported_mfu": {
           "value": "38-43%",
-          "source_locator": "arXiv:2407.21783 \u00a73.3.2",
-          "quote": "38-43% BF16 MFU",
+          "source_locator": "arXiv:2407.21783v3 Table 4 (all configurations)",
+          "quote": "",
           "evidence_class": "EXTERNAL"
         },
         "key_failure_driver": {
-          "value": "30.1% GPU/NVLink + 17.2% HBM3; 3 of 419 required manual intervention",
-          "source_locator": "arXiv:2407.21783 \u00a73.3.2, Table 4",
-          "quote": "only 3 of these interruptions required significant manual intervention",
+          "value": "148 faulty-GPU events (Table 5 prints 30.1%), 72 HBM3 events, 3 significant manual interventions.",
+          "source_locator": "arXiv:2407.21783v3 \u00a73.3.4, Table 5",
+          "quote": "",
           "evidence_class": "EXTERNAL"
         },
         "additional_stated_fields": {},
         "derived_metrics": {
           "mean_hours_between_unexpected_interruptions": {
             "value": 3.09,
-            "formula": "(54 days * 24 hours/day) / 419 unexpected interruptions",
+            "formula": "(54 calendar days * 24 hours/day) / 419 unexpected interruptions",
             "evidence_class": "derived"
           }
         },
@@ -12550,8 +12550,12 @@
     "llama3_fault_storm_replay": {
       "cluster_gpus": 16384,
       "derived_mean_hours_between_interruptions": 3.09,
-      "derived_formula": "(54 days * 24 hours/day) / 419 unexpected interruptions",
+      "calendar_hours_per_unexpected_event": 3.09,
+      "derived_formula": "(54 calendar days * 24 hours/day) / 419 unexpected interruptions",
       "derived_evidence_class": "derived",
+      "assumed_uptime_hours": 3.09,
+      "assumed_manual_recovery_hours": 0.75,
+      "assumed_automated_recovery_hours": 0.083,
       "manual_recovery_availability": 0.8047,
       "automated_isolation_availability": 0.9738,
       "availability_gain_pp": 16.92,
@@ -12582,7 +12586,7 @@
         "tco_per_useful_gpu_hour_usd": 2.4779,
         "annual_ebitda_usd": 1337333108.74,
         "dscr": 2.04,
-        "inspired_by": "Meta Llama 3 (arXiv:2407.21783 \u00a73.3.2: 3/419 manual) & MegaScale (arXiv:2402.15627 \u00a75)",
+        "inspired_by": "Meta Llama 3 (arXiv:2407.21783v3 \u00a73.3.4: 3 significant manual interventions) & MegaScale (arXiv:2402.15627 \u00a75)",
         "is_pure_assumption": false,
         "evidence_class": "SIMULATED"
       },
@@ -12707,7 +12711,7 @@
         "category": "simulation",
         "description": "Byte-identical deterministic replay under 6-shock hurricane",
         "passed": true,
-        "observed_behavior": "Root hash fa10af8026f79a63 matched exactly",
+        "observed_behavior": "Root hash 2da884c98f60dac6 matched exactly",
         "evidence_class": "SIMULATED"
       },
       {

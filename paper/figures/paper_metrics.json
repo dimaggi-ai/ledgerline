@@ -14,12 +14,12 @@
     "termination_alerts_count": 0,
     "terminable_capital_usd": 0,
     "proposals_count": 9,
-    "pending_human_approval_count": 9,
+    "pending_human_approval_count": 1,
     "owned_fabrics_count": 4,
     "spot_fabrics_count": 4,
-    "lineage_root_hash": "5c2015f8b8b1bc589056c8205492d3b0f088a992524025ae211c2e03908f9f25",
+    "lineage_root_hash": "5f8f61745f8dc2d84bbd808e0234a6fbe2498ff474c3a4ccda9df34e275964f7",
     "audit_chain_valid": true,
-    "audit_head_hash": "7263dcb950819f976fe8ed0bea88c6780711579c8d83e55cae759985e646ffb8",
+    "audit_head_hash": "9680075589ece4b5264fd0c859d05af1930c85e551a30738e5c3abbe17d8f78c",
     "evidence_class": "SIMULATED"
   },
   "baseline_error_metrics": {
@@ -56,12 +56,12 @@
         "termination_alerts_count": 0,
         "terminable_capital_usd": 0,
         "proposals_count": 9,
-        "pending_human_approval_count": 9,
+        "pending_human_approval_count": 3,
         "owned_fabrics_count": 4,
         "spot_fabrics_count": 4,
-        "lineage_root_hash": "fd2d0fd11e51691dda4d3b41c8a00ad218937f43e71a02aed223b31b99b6288c",
+        "lineage_root_hash": "e5c111f5a570eedb4aaffe856d68fe8762fea0e3cc67ea40263142cf2354f426",
         "audit_chain_valid": true,
-        "audit_head_hash": "da2006803c2c45f76f78e3fdfe5919df97e4536e5b8423d99363a529e07c960d",
+        "audit_head_hash": "03c2ac08019095c56b7590277dbb2865b6960b0c47a8b57c2c9f545455edf057",
         "evidence_class": "SIMULATED"
       },
       "error_metrics": {
@@ -98,12 +98,12 @@
         "termination_alerts_count": 2,
         "terminable_capital_usd": 27527001.6,
         "proposals_count": 11,
-        "pending_human_approval_count": 11,
+        "pending_human_approval_count": 5,
         "owned_fabrics_count": 4,
         "spot_fabrics_count": 4,
-        "lineage_root_hash": "001774ef5d219e5cbd0d7f87430a5f9fc14a1f154249f88b3c9e8056fdadfebe",
+        "lineage_root_hash": "04d16051a51814433668925cb6b3e98a98cb0751fc82c1f9b4660eebe016e82c",
         "audit_chain_valid": true,
-        "audit_head_hash": "4efca534f677a471d3cbb9d7dbf6fc41c4634709a356edf3b76bb416563d4e4f",
+        "audit_head_hash": "d3c4ade1c2f37922e3fe4059c1187d7e75f5ce674fda564746402380bf88152c",
         "evidence_class": "SIMULATED"
       },
       "error_metrics": {
@@ -140,12 +140,12 @@
         "termination_alerts_count": 1,
         "terminable_capital_usd": 9343488.0,
         "proposals_count": 10,
-        "pending_human_approval_count": 10,
+        "pending_human_approval_count": 3,
         "owned_fabrics_count": 4,
         "spot_fabrics_count": 4,
-        "lineage_root_hash": "cec089812bc373d00c016803b0368722a883881c7388a9d11f607184bcd4694a",
+        "lineage_root_hash": "b01e38314cf292e57b2698c8b5627e517806d8947da82173f680157c124e33bb",
         "audit_chain_valid": true,
-        "audit_head_hash": "186cd46e2b326cd8b96ff03b9b7db7f060491860b210eb126489fa1abf83f975",
+        "audit_head_hash": "058898dd578a1900bb88f882f04d41d64cb66fd13687bd55aade285ef5bf08ee",
         "evidence_class": "SIMULATED"
       },
       "error_metrics": {
@@ -182,12 +182,12 @@
         "termination_alerts_count": 0,
         "terminable_capital_usd": 0,
         "proposals_count": 10,
-        "pending_human_approval_count": 10,
+        "pending_human_approval_count": 2,
         "owned_fabrics_count": 4,
         "spot_fabrics_count": 4,
-        "lineage_root_hash": "44265b6a016705baa270cc01334fc1678dfa1f2825c6c336e58b5a7a31f7ba20",
+        "lineage_root_hash": "57aa4d4ffdfbdce6e2455437f3da44e39a183f8f4358d68714fa42b010939e42",
         "audit_chain_valid": true,
-        "audit_head_hash": "60585d7e0dc609de4b34dbfb05409316018625e0a0b865a0c4cc17832fb0c7f4",
+        "audit_head_hash": "8c26c9c5b5c8d1f2e17781d914f0bcf3e1c971cc58d922db0dff552d809230b1",
         "evidence_class": "SIMULATED"
       },
       "error_metrics": {
@@ -224,12 +224,12 @@
         "termination_alerts_count": 0,
         "terminable_capital_usd": 0,
         "proposals_count": 9,
-        "pending_human_approval_count": 9,
+        "pending_human_approval_count": 1,
         "owned_fabrics_count": 4,
         "spot_fabrics_count": 4,
-        "lineage_root_hash": "37b5a333a343c7a7f82d2eb6b52977f72b97894f13542e07bb72bcaf98ee8a0a",
+        "lineage_root_hash": "cd0ec49d0ecf2a47e4c012ba630df75c2192b464407491689861845aba68d3ec",
         "audit_chain_valid": true,
-        "audit_head_hash": "7263dcb950819f976fe8ed0bea88c6780711579c8d83e55cae759985e646ffb8",
+        "audit_head_hash": "9680075589ece4b5264fd0c859d05af1930c85e551a30738e5c3abbe17d8f78c",
         "evidence_class": "SIMULATED"
       },
       "error_metrics": {
@@ -266,12 +266,12 @@
         "termination_alerts_count": 0,
         "terminable_capital_usd": 0,
         "proposals_count": 9,
-        "pending_human_approval_count": 9,
+        "pending_human_approval_count": 1,
         "owned_fabrics_count": 4,
         "spot_fabrics_count": 4,
-        "lineage_root_hash": "d6ef90bed524b4d576c7faea923b0770d0b6e4cef2ddcbf61c8e5dab62e23b61",
+        "lineage_root_hash": "03ce5cd888be5719fa444adb58e61121cef5f1e1ae9731d8a2eb6c2d4b2dbf5b",
         "audit_chain_valid": true,
-        "audit_head_hash": "5d3449b889c8c9bbaeda3f88f0e3ce17f4e05e93a777052d5b108f3bfb0e5139",
+        "audit_head_hash": "2053c847b91bc40cd0651d4258de63c5246fc42adc695d52b3cc1fd6b44d1cfd",
         "evidence_class": "SIMULATED"
       },
       "error_metrics": {
@@ -440,8 +440,8 @@
       }
     ],
     "lineage_trace": {
-      "baseline_root_hash": "5c2015f8b8b1bc589056c8205492d3b0f088a992524025ae211c2e03908f9f25",
-      "stressed_root_hash": "e6cf974aba0b211a3f89e08c292cfffa257b494d80d4d9a6e32cb0d881b4922c",
+      "baseline_root_hash": "5f8f61745f8dc2d84bbd808e0234a6fbe2498ff474c3a4ccda9df34e275964f7",
+      "stressed_root_hash": "a39cf1abef93e6996449d0e65a807d7d9724d9e9c24a4156339dca35abf1607b",
       "stressed_node_count": 42,
       "stressed_edge_count": 41
     },
@@ -868,55 +868,55 @@
       {
         "benchmark_id": "meta_llama3_405b_2024",
         "title": "Meta Llama 3 405B Pre-Training Cluster (16,384 H100 GPUs)",
-        "source_citation": "Dubey et al., 'The Llama 3 Herd of Models', arXiv:2407.21783",
-        "publication_date": "2024-07-23",
+        "source_citation": "Dubey et al., 'The Llama 3 Herd of Models', arXiv:2407.21783v3",
+        "publication_date": "2024-11-23",
         "cluster_gpus": {
           "value": 16384,
-          "source_locator": "arXiv:2407.21783 \u00a73.3.2",
-          "quote": "16K H100 GPUs",
+          "source_locator": "arXiv:2407.21783v3 Table 4",
+          "quote": "",
           "evidence_class": "EXTERNAL"
         },
         "observation_window": {
           "value": "54 days",
-          "source_locator": "arXiv:2407.21783 \u00a73.3.2",
-          "quote": "54-day snapshot of pre-training",
+          "source_locator": "arXiv:2407.21783v3 \u00a73.3.4",
+          "quote": "",
           "evidence_class": "EXTERNAL"
         },
         "unexpected_interruptions": {
           "value": 419,
-          "source_locator": "arXiv:2407.21783 \u00a73.3.2, Table 4",
-          "quote": "419 unexpected interruptions",
+          "source_locator": "arXiv:2407.21783v3 \u00a73.3.4, Table 5",
+          "quote": "",
           "evidence_class": "EXTERNAL"
         },
         "mtbf_hours": {
           "value": null,
-          "source_locator": "arXiv:2407.21783 \u00a73.3.2 (MTBF not explicitly stated; see derived_metrics)",
+          "source_locator": "arXiv:2407.21783v3 \u00a73.3.4 (MTBF not explicitly stated; see derived_metrics)",
           "quote": "",
           "evidence_class": "EXTERNAL"
         },
         "effective_training_time": {
           "value": ">90%",
-          "source_locator": "arXiv:2407.21783 \u00a73.3.2",
-          "quote": "effective training time of over 90%",
+          "source_locator": "arXiv:2407.21783v3 \u00a73.3.4",
+          "quote": "",
           "evidence_class": "EXTERNAL"
         },
         "reported_mfu": {
           "value": "38-43%",
-          "source_locator": "arXiv:2407.21783 \u00a73.3.2",
-          "quote": "38-43% BF16 MFU",
+          "source_locator": "arXiv:2407.21783v3 Table 4 (all configurations)",
+          "quote": "",
           "evidence_class": "EXTERNAL"
         },
         "key_failure_driver": {
-          "value": "30.1% GPU/NVLink + 17.2% HBM3; 3 of 419 required manual intervention",
-          "source_locator": "arXiv:2407.21783 \u00a73.3.2, Table 4",
-          "quote": "only 3 of these interruptions required significant manual intervention",
+          "value": "148 faulty-GPU events (Table 5 prints 30.1%), 72 HBM3 events, 3 significant manual interventions.",
+          "source_locator": "arXiv:2407.21783v3 \u00a73.3.4, Table 5",
+          "quote": "",
           "evidence_class": "EXTERNAL"
         },
         "additional_stated_fields": {},
         "derived_metrics": {
           "mean_hours_between_unexpected_interruptions": {
             "value": 3.09,
-            "formula": "(54 days * 24 hours/day) / 419 unexpected interruptions",
+            "formula": "(54 calendar days * 24 hours/day) / 419 unexpected interruptions",
             "evidence_class": "derived"
           }
         },
@@ -1047,8 +1047,12 @@
     "llama3_fault_storm_replay": {
       "cluster_gpus": 16384,
       "derived_mean_hours_between_interruptions": 3.09,
-      "derived_formula": "(54 days * 24 hours/day) / 419 unexpected interruptions",
+      "calendar_hours_per_unexpected_event": 3.09,
+      "derived_formula": "(54 calendar days * 24 hours/day) / 419 unexpected interruptions",
       "derived_evidence_class": "derived",
+      "assumed_uptime_hours": 3.09,
+      "assumed_manual_recovery_hours": 0.75,
+      "assumed_automated_recovery_hours": 0.083,
       "manual_recovery_availability": 0.8047,
       "automated_isolation_availability": 0.9738,
       "availability_gain_pp": 16.92,
@@ -1079,7 +1083,7 @@
         "tco_per_useful_gpu_hour_usd": 2.4779,
         "annual_ebitda_usd": 1337333108.74,
         "dscr": 2.04,
-        "inspired_by": "Meta Llama 3 (arXiv:2407.21783 \u00a73.3.2: 3/419 manual) & MegaScale (arXiv:2402.15627 \u00a75)",
+        "inspired_by": "Meta Llama 3 (arXiv:2407.21783v3 \u00a73.3.4: 3 significant manual interventions) & MegaScale (arXiv:2402.15627 \u00a75)",
         "is_pure_assumption": false,
         "evidence_class": "SIMULATED"
       },
@@ -1204,7 +1208,7 @@
         "category": "simulation",
         "description": "Byte-identical deterministic replay under 6-shock hurricane",
         "passed": true,
-        "observed_behavior": "Root hash fa10af8026f79a63 matched exactly",
+        "observed_behavior": "Root hash ad2750aafeac933d matched exactly",
         "evidence_class": "SIMULATED"
       },
       {
