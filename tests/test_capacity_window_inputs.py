@@ -8,7 +8,8 @@ from dataclasses import replace
 from capacity_window_shared import block_view, plan_view, what_if
 
 from ledgerline.capacity_window import cases, demand as dm, sensitivity as sn
-from ledgerline.capacity_window.base import InputError, Record, as_of, at_week, convert, iso
+from ledgerline.capacity_window.base import EVIDENCE_ORDER, REFUSED_EVIDENCE, SOURCE_TYPES, InputError, Record, as_of, at_week, convert, iso, weakest
+from ledgerline.fabric import VALID_EVIDENCE_CLASSES
 
 NAN, INF = float("nan"), float("inf")
 
@@ -142,6 +143,27 @@ class TestRecords(unittest.TestCase):
     def test_the_same_version_twice_is_refused(self):
         with self.assertRaises(InputError):
             as_of([Record(**self.good), Record(**{**self.good, "value": 1.3})], at_week(5))
+
+    def test_no_input_can_claim_more_than_it_shows(self):
+        """Ledgerline may add or drop classes of its own. None of them gets in here without a rule."""
+        self.assertLessEqual(set(EVIDENCE_ORDER), set(VALID_EVIDENCE_CLASSES))
+        self.assertLessEqual(set(VALID_EVIDENCE_CLASSES), set(EVIDENCE_ORDER) | set(REFUSED_EVIDENCE))
+        for name in sorted(set(VALID_EVIDENCE_CLASSES) | set(REFUSED_EVIDENCE) | {"measured", ""}):
+            if name in EVIDENCE_ORDER:
+                continue
+            for source_type in SOURCE_TYPES:
+                with self.subTest(name=name, source_type=source_type), self.assertRaisesRegex(InputError, REFUSED_EVIDENCE.get(name, "not allowed")):
+                    Record(**{**self.good, "source_type": source_type, "evidence_class": name})
+            with self.subTest(name=name, derived=True), self.assertRaises(InputError):
+                weakest(["MEASURED", name])
+
+    def test_only_an_observed_value_is_measured(self):
+        self.assertEqual(Record(**{**self.good, "source_type": "observed", "evidence_class": "MEASURED"}).evidence_class, "MEASURED")
+        for source_type in ("assumed", "simulated", "derived"):
+            with self.subTest(source_type), self.assertRaisesRegex(InputError, "only an observed value"):
+                Record(**{**self.good, "source_type": source_type, "evidence_class": "MEASURED"})
+        self.assertEqual(weakest(["MEASURED", "SIMULATED"]), "SIMULATED")
+        self.assertEqual(weakest(["MEASURED"]), "MEASURED")
 
     def test_a_fact_is_visible_from_its_own_instant(self):
         row = Record(**self.good)

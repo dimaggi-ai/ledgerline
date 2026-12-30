@@ -4,11 +4,12 @@ from collections import Counter, defaultdict
 from copy import deepcopy
 import unittest
 
+from ledgerline import fabric
 from ledgerline.pop_plan import FUTURE, RESOURCES
 from ledgerline.pop_plan.choices import plan
 from ledgerline.pop_plan.demand import corrected, factor, forecast, scores
 from ledgerline.pop_plan.example import tables
-from ledgerline.pop_plan.physical import envelope
+from ledgerline.pop_plan.physical import design_profile, envelope
 from ledgerline.pop_plan.sensitivity import compare
 
 
@@ -119,6 +120,33 @@ class TestPhysicalAndAcquisition(unittest.TestCase):
                            ("topology", "unknown"), ("congestion_control", "unknown")):
             with self.subTest(field=key):
                 self.assertEqual(envelope({**site, key: value}, block)["capacity_blocks"], 0)
+
+    def test_checkpoint_requirement_names_the_block_design_as_its_source(self):
+        site, block = self.data["sites"][0], self.data["block"][0]
+        path = "storage.checkpoint_bandwidth_gbps_per_accelerator"
+        profile = design_profile(site, block)
+        entry = profile["provenance"][path]
+        self.assertEqual((entry["value"], entry["basis"], entry["as_of"]), (5.0, "SIMULATED", "2026-12-01"))
+        self.assertIn("block design", entry["source"])
+        self.assertNotIn(site["pop_id"], entry["source"])
+        self.assertEqual(profile["storage"], {"checkpoint_bandwidth_gbps_per_accelerator": entry["value"]})
+        # What the site delivers is a separate limit and never changes the requirement.
+        self.assertEqual(design_profile({**site, "checkpoint_gbps": 1}, block), profile)
+        self.assertEqual(envelope({**site, "checkpoint_gbps": 319}, block)["checkpoint_limit_blocks"], 0)
+        self.assertEqual(fabric.validate_fabric_qualification_profile(profile), [])
+
+    @unittest.skipUnless(hasattr(fabric, "NEEDS_RECEIPT"), "the validator doesn't check checkpoint sources before pull request 2")
+    def test_a_missing_or_future_checkpoint_source_is_refused(self):
+        path = "storage.checkpoint_bandwidth_gbps_per_accelerator"
+        profile = design_profile(self.data["sites"][0], self.data["block"][0])
+        source = profile["provenance"][path]
+        without = {k: v for k, v in profile["provenance"].items() if k != path}
+        for name, provenance in (("missing", without), ("future", {**without, path: {**source, "as_of": "2999-01-01"}}),
+                                 ("undated", {**without, path: {**source, "as_of": "2026-12"}}), ("unnamed", {**without, path: {**source, "source": " "}}),
+                                 ("another number", {**without, path: {**source, "value": 4.0}})):
+            with self.subTest(name):
+                errors = fabric.validate_fabric_qualification_profile({**profile, "provenance": provenance})
+                self.assertTrue(any(path in e for e in errors), errors)
 
     def test_cross_site_fragments_and_late_options_do_not_create_capacity(self):
         data = deepcopy(self.data)

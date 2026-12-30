@@ -12,15 +12,19 @@ from datetime import datetime, timedelta, timezone
 from fractions import Fraction
 from typing import Any, Iterable, Mapping
 
-from ledgerline.fabric import VALID_EVIDENCE_CLASSES
-
 WEEK0 = datetime(2027, 1, 4, tzinfo=timezone.utc)  # Monday 00:00 UTC. Every offset starts here.
 HOURS_PER_WEEK = 168
 
 SOURCE_TYPES = ("observed", "simulated", "assumed", "derived")
-# Weakest first. A derived value takes the weakest class among its inputs.
-EVIDENCE_ORDER = ("SIMULATED", "MEASURED", "PRODUCTION_QUALIFIED")
-assert set(EVIDENCE_ORDER) == set(VALID_EVIDENCE_CLASSES)
+# The classes a value here may carry, weakest first. A derived value takes the weakest class among its inputs.
+EVIDENCE_ORDER = ("SIMULATED", "MEASURED")
+# Every other class is refused. These are the ones Ledgerline uses elsewhere, so the message says what to do instead.
+REFUSED_EVIDENCE = {
+    "PRODUCTION_QUALIFIED": "it cannot be granted by an input or a calculation, only by a person",
+    "ASSUMPTION": "use SIMULATED with source_type 'assumed'",
+    "scenario": "use SIMULATED with source_type 'simulated' or 'assumed'",
+    "EMULATED-MEASURED": "an emulated run is not a measurement, so use SIMULATED",
+}
 
 
 class InputError(ValueError):
@@ -163,7 +167,8 @@ def weakest(classes: Iterable[str]) -> str:
         raise InputError("A derived value needs at least one input.")
     for item in found:
         if item not in EVIDENCE_ORDER:
-            raise InputError(f"Evidence class '{item}' is not allowed in the planning pipeline.")
+            why = f": {REFUSED_EVIDENCE[item]}" if item in REFUSED_EVIDENCE else ""
+            raise InputError(f"Evidence class {item!r} is not allowed in the planning pipeline{why}.")
     return min(found, key=EVIDENCE_ORDER.index)
 
 
@@ -196,6 +201,8 @@ class Record:
         if self.unit not in UNITS:
             raise InputError(f"{self.record_id}.{self.field}: unknown unit '{self.unit}'.")
         weakest([self.evidence_class])
+        if self.evidence_class == "MEASURED" and self.source_type != "observed":
+            raise InputError(f"{self.record_id}.{self.field}: only an observed value can be MEASURED (this one is {self.source_type}).")
         if isinstance(self.version, bool) or not isinstance(self.version, int) or self.version < 1:
             raise InputError(f"{self.record_id}.{self.field}: version must be an integer >= 1.")
         happened = parse_utc(self.event_time_utc, "event_time_utc")

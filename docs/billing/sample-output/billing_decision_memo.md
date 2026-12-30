@@ -9,7 +9,7 @@
 | Which dollars can we explain? (Case A) | $55,500.00 billed and reconciled to the printed total. Paid idle commitments: $12,000.00 (sunk). Same-SKU same-region on-demand that idle capacity could at most absorb: $12,000.00 (us-east only; commitments are regional). | a commitment were transferable across regions, which this contract does not allow |
 | Which workloads could actually move? (Case A) | From monthly totals alone: unknown (ceiling $12,000.00). With matching intervals and compatible capacity: $12,000.00 avoidable, modeled bill $43,500.00. With zero overlap and no rescheduling: $0.00. | interval telemetry and placement evidence arrive; see required_telemetry in the report |
 | Why did spend rise? (Case B) | Underlying spend rose $108,800.00. Accelerators explain $88,800.00, all of it from on-demand charges (eu-west $8,800.00, us-east $80,000.00). In us-east $64,000.00 is work that left idle gpu-h100-80gb commitments for on demand and $16,000.00 is consumption growth. The invoice alone cannot explain why the work ran on demand. | scheduler or placement records show why the work left the commitment |
-| Should we buy the extra 1,000 hours? (Case C, high-demand scenario) | With all checks passing: buy. With a failed readiness check: hold (buying would save $1,200.00 in scenario 'high', but it cannot proceed as proposed: readiness_calendar fail (power_readiness slips 6 week(s) past contracted start_week 10. Maximum readiness slip (6w) exceeds SLA termination grace (2w).)). | buying breaks even at 500 remaining eligible gpu-h100-80gb hours in us-east; above that it saves money, below it costs more |
+| Should we buy the extra 1,000 hours? (Case C, high-demand scenario) | With all checks passing: buy. With a failed readiness check: hold (buying would save $1,200.00 in scenario 'high', but it cannot proceed as proposed: readiness_calendar fail (power_readiness slips 6 week(s) past contracted start_week 10. Readiness calendar slip (6w) exceeds SLA termination grace (2w). This is a projection. No observed delay exceeds the grace.)). | buying breaks even at 500 remaining eligible gpu-h100-80gb hours in us-east; above that it saves money, below it costs more |
 | Does missing evidence change the purchase? (Case A feeding Case C) | Monthly totals only: defer_pending_evidence. With interval and placement evidence: buy. East effective committed rate 2.86/used GPU-hour, break-even utilisation 50%. | buying breaks even at 500 remaining eligible gpu-h100-80gb hours in us-east; above that it saves money, below it costs more; interval telemetry and placement evidence for the unverified reuse |
 
 ## Case A: one bill, three evidence states
@@ -59,7 +59,7 @@ Readiness failure in the 800-hour case:
 - **region_compliance**: pass. region and data policy compatible
 - **delivery_alignment**: pass. delivery aligns with the demand gap
 - **supporting_envelope**: pass. co-sized envelope covers requirement
-- **readiness_calendar**: fail. power_readiness slips 6 week(s) past contracted start_week 10. Maximum readiness slip (6w) exceeds SLA termination grace (2w).
+- **readiness_calendar**: fail. power_readiness slips 6 week(s) past contracted start_week 10. Readiness calendar slip (6w) exceeds SLA termination grace (2w). This is a projection. No observed delay exceeds the grace.
 
 ## Hygiene fixtures
 

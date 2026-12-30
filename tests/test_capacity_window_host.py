@@ -13,11 +13,11 @@ import numpy as np
 from capacity_window_shared import SRC, quarter, stored, what_if
 
 from ledgerline import cli
-from ledgerline.agents import PolicyFirewall
+from ledgerline.agents import PolicyFirewall, VarianceDetectiveAgent
 from ledgerline.capacity_window import adapter as ad, decide as dc, plan as pl, weekly as wk
 from ledgerline.commitments import evaluate_fit_to_forecast_gate
 from ledgerline.feedback import FeedbackLoopEngine
-from ledgerline.finance import AttributionError, verify_non_accel_attribution
+from ledgerline.finance import AttributionError, build_error_attribution_tree, compute_forecast_error_metrics, verify_non_accel_attribution
 
 UNMEASURED = ("S-east.vcpu_free_after_serving", "S-east.checkpoint_gb_per_s_free", "J1.vcpu_per_device", "J1.checkpoint_gb", "J1.checkpoint_flush_seconds")
 
@@ -169,6 +169,20 @@ class TestRoundTrips(unittest.TestCase):
                 self.assertEqual(problems(value, schema), [])
                 self.assertNotEqual(problems({**value, "week": "soon", "surprise": 1}, schema), [])  # the check itself can fail
 
+    def test_an_unknown_impact_is_only_for_a_forecast_review_that_waits_for_a_person(self):
+        schema = json.loads((SRC / "ledgerline/schemas/agent_proposal.schema.json").read_text(encoding="utf-8"))
+        tree = build_error_attribution_tree(1000, {"vendor_delivery_slip": 400})
+        proposal, = VarianceDetectiveAgent().analyze([], compute_forecast_error_metrics([100, 100], [150, 160]), tree, 4, ["n"])
+        unknown = json.loads(json.dumps(proposal.to_dict()))
+        self.assertIsNone(unknown["pnl_impact_usd"])
+        self.assertEqual(problems(unknown, schema), [])
+        for name, value in (("agent_name", "ReclamationBrokerAgent"), ("action_type", "tranche_gate_memo"), ("requires_human_approval", False)):
+            with self.subTest(name):
+                changed = {**unknown, name: value}
+                self.assertEqual(problems(changed, schema), [f"$.{name}: {value!r} breaks const {unknown[name]}"])
+                self.assertEqual(problems({**changed, "pnl_impact_usd": 0.0}, schema), [])  # each value is fine once the impact is known
+        self.assertIn("$: no pnl_impact_usd", problems({k: v for k, v in unknown.items() if k != "pnl_impact_usd"}, schema))
+
 
 class TestWhatTheHostCannotHold(unittest.TestCase):
     """Each entry of ``NOT_HELD`` that hides something from the host's gates."""
@@ -203,11 +217,11 @@ class TestWhatTheHostCannotHold(unittest.TestCase):
 
     def test_a_silent_team_is_a_gap_and_never_idle(self):
         supply = [{"actual_usable_hours": 1680, "planned_usable_hours": 1680}]
-        silent = ad.to_telemetry(0, supply, 0, 0, {"a": 840}, {"a": None}, {})
-        self.assertNotIn("a", silent.team_observed_occupancy)
+        silent = ad.to_telemetry(0, supply, 0, 0, {"a": 840, "ab": 840}, {"a": None, "ab": 0}, {})
+        self.assertEqual(silent.team_observed_occupancy, {"ab": 0})  # a reading of zero is still a reading
         record = FeedbackLoopEngine().process_week(silent)
         self.assertIsNone(record.raw_occupancy_gap_hours)
-        self.assertTrue(any("a" in str(gap) for gap in record.coverage_gaps))
+        self.assertEqual(record.coverage_gaps, ["a"])
 
 
 class TestTheHostGatesOnTheSameOffers(unittest.TestCase):

@@ -33,12 +33,13 @@ from typing import Any, Mapping, Sequence
 from ledgerline.commitments import (
     SupplyTranche,
     TerminationRadarAlert,
+    checked_delivery_delays,
     evaluate_deliverability_gate,
     evaluate_fit_to_forecast_gate,
 )
 from ledgerline.fabric import ACCELERATOR_FAMILIES
 from ledgerline.feedback import WeeklyVarianceRecord
-from ledgerline.finance import ErrorAttributionTree, ForecastErrorMetrics
+from ledgerline.finance import EVIDENCED_ATTRIBUTION_CAUSES, ErrorAttributionTree, ForecastErrorMetrics
 from ledgerline.forecast import DemandForecastWeek
 from ledgerline.ledger import ReclamationCreditMarket, TeamQuota
 
@@ -456,20 +457,24 @@ class VarianceDetectiveAgent:
         lineage_node_ids: Sequence[str],
     ) -> list[AgentProposal]:
         proposals: list[AgentProposal] = []
-        metrics = [error_metrics.tracking_signal, error_metrics.asymmetric_cfe_usd]
+        evidence = [error_metrics.mad, error_metrics.tracking_signal, error_metrics.asymmetric_cfe_usd]
         if error_metrics.wape is not None:  # undefined when no hours were used
-            metrics.append(error_metrics.wape)
-        if not all(_is_finite_number(value) for value in metrics):
+            evidence.append(error_metrics.wape)
+        evidence.extend(n.variance_usd for n in attribution_tree.nodes)
+        if not all(_is_finite_number(value) for value in evidence):
             raise ValueError("Forecast evidence must be finite.")
-        # A parameter update needs an evidenced cause. The unexplained residual is never a target.
-        evidenced = [n for n in attribution_tree.nodes if n.cause != "unexplained_residual"]
+        # A parameter update needs an evidenced cause with dollars behind it. The unexplained residual is never a
+        # target. It is left to investigation.
+        evidenced = [
+            n for n in attribution_tree.nodes if n.cause in EVIDENCED_ATTRIBUTION_CAUSES and n.variance_usd != 0.0
+        ]
+        # Without any forecast error there is nothing to correct, whatever the regime flag says.
+        if not evidenced or error_metrics.mad == 0.0:
+            return proposals
         top_node = max(evidenced, key=lambda n: abs(n.variance_usd))
         residual = next(
             (n.variance_usd for n in attribution_tree.nodes if n.cause == "unexplained_residual"), 0.0
         )
-        # No evidenced dollars: a parameter update would rest on nothing; leave the residual to investigation.
-        if top_node.variance_usd == 0.0:
-            return proposals
         if error_metrics.regime_shift_flagged or error_metrics.error_exceeds(0.12):
             proposals.append(
                 AgentProposal(
@@ -652,11 +657,11 @@ class TrancheGatekeeperAgent:
         lineage_node_ids: Sequence[str],
         observed_delivery_delays: Mapping[str, int] | None = None,
     ) -> list[AgentProposal]:
-        delays = observed_delivery_delays or {}
+        delays = checked_delivery_delays(tranches, observed_delivery_delays or {})
         proposals: list[AgentProposal] = []
         for tranche in tranches:
             fit = evaluate_fit_to_forecast_gate(tranche, forecast)
-            deliv = evaluate_deliverability_gate(tranche, delays.get(tranche.tranche_id, 0))
+            deliv = evaluate_deliverability_gate(tranche, delays[tranche.tranche_id])
             passed_both = fit.passed and deliv.passed
             binding = (
                 "none"
