@@ -22,6 +22,7 @@ from ledgerline import (  # noqa: E402
     RECEIPT_FIELDS,
     VALID_EVIDENCE_CLASSES,
     WORKLOAD_FABRIC_PROFILES,
+    FabricClusterSpec,
     FabricValidationError,
     WorkloadFabricProfile,
     effective_cluster_goodput,
@@ -39,21 +40,25 @@ _VALID_RECEIPT = {
 }
 
 
+def _sweep(base: FabricClusterSpec, section: str, **changes: int | float) -> FabricClusterSpec:
+    """Record each synthetic network assumption separately from the catalog value."""
+    provenance = dict(base.provenance)
+    for key, value in changes.items():
+        provenance[f"{section}.{key}"] = {
+            "source": "SIMULATED goodput sensitivity sweep", "as_of": base.parameter_date,
+            "basis": "SIMULATED", "value": value,
+        }
+    updated = dataclasses.replace(getattr(base, section), **changes)
+    return dataclasses.replace(base, provenance=provenance, **{section: updated})
+
+
 class TestLG1BottleneckSensitiveGoodput(unittest.TestCase):
     def test_lg1_default_profile_sensitive_to_all_three_fabric_resources(self) -> None:
         base = get_fabric_spec("nvidia_h200_nvl")
         g_base = effective_cluster_goodput(base, 256)
 
-        low_su = dataclasses.replace(
-            base,
-            scale_up=dataclasses.replace(
-                base.scale_up, bandwidth_gbps_per_accelerator_unidirectional=100.0
-            ),
-        )
-        low_so = dataclasses.replace(
-            base,
-            scale_out=dataclasses.replace(base.scale_out, bandwidth_gbps_per_accelerator=10.0),
-        )
+        low_su = _sweep(base, "scale_up", bandwidth_gbps_per_accelerator_unidirectional=100.0)
+        low_so = _sweep(base, "scale_out", bandwidth_gbps_per_accelerator=10.0)
         low_ck = dataclasses.replace(base, checkpoint_storage_gbps_per_accel=0.5)
 
         g_su = effective_cluster_goodput(low_su, 256)
@@ -69,12 +74,7 @@ class TestLG1BottleneckSensitiveGoodput(unittest.TestCase):
         bws = (400.0, 900.0, 1800.0, 3600.0, 7200.0)
         useful_vals: list[float] = []
         for bw in bws:
-            spec = dataclasses.replace(
-                base,
-                scale_up=dataclasses.replace(
-                    base.scale_up, bandwidth_gbps_per_accelerator_unidirectional=bw
-                ),
-            )
+            spec = _sweep(base, "scale_up", bandwidth_gbps_per_accelerator_unidirectional=bw)
             res = effective_cluster_goodput(spec, 256, workload_profile="scale_up_bound")
             self.assertEqual(res["limiting_resource"], "scale_up")
             useful_vals.append(res["useful_accelerator_equivalents"])
@@ -82,12 +82,8 @@ class TestLG1BottleneckSensitiveGoodput(unittest.TestCase):
             self.assertLess(earlier, later)
 
         # TP=8 spills out of 4-way NVLink domain onto scale-out, strictly reducing goodput vs 8-way domain
-        dom4 = dataclasses.replace(
-            base, scale_up=dataclasses.replace(base.scale_up, domain_size=4)
-        )
-        dom8 = dataclasses.replace(
-            base, scale_up=dataclasses.replace(base.scale_up, domain_size=8)
-        )
+        dom4 = _sweep(base, "scale_up", domain_size=4)
+        dom8 = _sweep(base, "scale_up", domain_size=8)
         g_dom4 = effective_cluster_goodput(dom4, 256, workload_profile="scale_up_bound")
         g_dom8 = effective_cluster_goodput(dom8, 256, workload_profile="scale_up_bound")
         self.assertLess(g_dom4["useful_accelerator_equivalents"], g_dom8["useful_accelerator_equivalents"])
@@ -97,10 +93,7 @@ class TestLG1BottleneckSensitiveGoodput(unittest.TestCase):
         bws = (50.0, 100.0, 200.0, 400.0, 800.0)
         useful_bw: list[float] = []
         for bw in bws:
-            spec = dataclasses.replace(
-                base,
-                scale_out=dataclasses.replace(base.scale_out, bandwidth_gbps_per_accelerator=bw),
-            )
+            spec = _sweep(base, "scale_out", bandwidth_gbps_per_accelerator=bw)
             res = effective_cluster_goodput(spec, 256, workload_profile="scale_out_bound")
             self.assertEqual(res["limiting_resource"], "scale_out")
             useful_bw.append(res["useful_accelerator_equivalents"])
@@ -110,9 +103,7 @@ class TestLG1BottleneckSensitiveGoodput(unittest.TestCase):
         oversubs = (1.0, 1.5, 2.0, 4.0)
         useful_os: list[float] = []
         for os_ratio in oversubs:
-            spec = dataclasses.replace(
-                base, scale_out=dataclasses.replace(base.scale_out, oversubscription=os_ratio)
-            )
+            spec = _sweep(base, "scale_out", oversubscription=os_ratio)
             res = effective_cluster_goodput(spec, 256, workload_profile="scale_out_bound")
             useful_os.append(res["useful_accelerator_equivalents"])
         for earlier, later in zip(useful_os, useful_os[1:]):
@@ -163,6 +154,47 @@ class TestLG1BottleneckSensitiveGoodput(unittest.TestCase):
 
 
 class TestLG2EvidenceReceiptsAndNoProductionQualification(unittest.TestCase):
+    def test_parameter_date_cannot_postdate_the_replay_cutoff(self) -> None:
+        spec = dataclasses.replace(get_fabric_spec("nvidia_h200_nvl"), parameter_date="2026-12-20")
+        for raw in (spec, spec.to_dict()):
+            with self.assertRaisesRegex(FabricValidationError, "parameter_date"):
+                validate_fabric_spec(raw, reference_date="2026-12-15")
+            self.assertEqual(validate_fabric_spec(raw, reference_date="2026-12-20").parameter_date, "2026-12-20")
+        for bad in ("2026-02-29", "2026-W50-4", "20261210", "2026-12-10\n", "2999-01-01", True):
+            with self.subTest(day=bad), self.assertRaisesRegex(FabricValidationError, "parameter_date"):
+                validate_fabric_spec(dataclasses.replace(spec, parameter_date=bad))
+
+    def test_receipt_aliases_cannot_disagree_on_specs_profiles_or_claims(self) -> None:
+        base = get_fabric_spec("nvidia_h200_nvl")
+        profile = base.to_fabric_qualification_profile()
+        claim = {
+            "schema": FABRIC_QUALIFICATION_SCHEMA, "kind": "claim", "accelerators": 1, "fabric": profile,
+            "useful_capacity": {"value": 1, "unit": "accelerators", "measure": "useful_accelerator_equivalents"},
+        }
+        for evidence in NEEDS_RECEIPT:
+            same = dict(reversed(list(_VALID_RECEIPT.items())))
+            pair = dict(evidence_class=evidence, evidence_receipt=_VALID_RECEIPT, measurement_receipt=same)
+            self.assertEqual(validate_fabric_spec(dict(base.to_dict(), **pair)).evidence_receipt, _VALID_RECEIPT)
+            self.assertEqual(validate_fabric_qualification_profile(dict(profile, **pair)), [])
+            self.assertEqual(validate_fabric_qualification_claim(dict(claim, **pair)), [])
+            # A native spec serializes its unpopulated evidence_receipt as None.
+            native = dict(base.to_dict(), evidence_class=evidence, measurement_receipt=same)
+            self.assertIsNone(native["evidence_receipt"])
+            checked = validate_fabric_spec(native)
+            self.assertEqual(checked.measurement_receipt, _VALID_RECEIPT)
+            self.assertEqual(validate_fabric_spec(checked.to_dict()), checked)
+            self.assertEqual(validate_fabric_spec(dict(checked.to_dict(), measurement_receipt=None)), checked)
+            with self.assertRaisesRegex(FabricValidationError, "receipt"):
+                validate_fabric_spec(dict(native, measurement_receipt=None))
+            for alias in ("evidence_receipt", "measurement_receipt"):
+                for other in (dict(same, as_of="2999-01-01"), dict(same, run_id="different"), False, [], {}):
+                    with self.subTest(evidence=evidence, alias=alias, other=other):
+                        conflict = {**pair, alias: other}
+                        with self.assertRaisesRegex(FabricValidationError, "receipt"):
+                            validate_fabric_spec(dict(base.to_dict(), **conflict))
+                        self.assertTrue(validate_fabric_qualification_profile(dict(profile, **conflict)))
+                        self.assertTrue(validate_fabric_qualification_claim(dict(claim, **conflict)))
+
     def test_lg2_constants_match_shared_contract(self) -> None:
         self.assertEqual(
             EVIDENCE_CLASSES,

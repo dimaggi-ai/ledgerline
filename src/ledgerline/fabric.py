@@ -156,6 +156,15 @@ def _profile_errors(doc: Any, reference_date: str | None, *, simulation_only: bo
         errors += _num_errors(path, block[field_name])
         if path not in prov:
             errors.append(f"provenance[{path}]: missing")
+        # A v1 source need not repeat the number. If it does, the value
+        # must satisfy the same numeric contract as the declared parameter.
+        source = prov.get(path)
+        if isinstance(source, Mapping) and "value" in source:
+            stated = source["value"]
+            if _num_errors(path, stated):
+                errors.append(f"provenance[{path}].value: invalid number for {path}")
+            elif stated != block[field_name]:
+                errors.append(f"provenance[{path}].value: does not match {path}")
     for path, entry in prov.items():
         if not isinstance(path, str) or not path.strip():
             errors.append("provenance: keys must be non-empty strings")
@@ -203,8 +212,7 @@ def _profile_errors(doc: Any, reference_date: str | None, *, simulation_only: bo
         or any(not isinstance(fd, str) or not fd.strip() for fd in fdoms)
     ):
         errors.append("failure_domains: must be a non-empty list of non-empty strings")
-    if "evidence_class" in doc:
-        errors += _check_evidence(doc, reference_date=reference_date)
+    errors += _check_evidence(doc, reference_date=reference_date)
     return errors
 
 
@@ -247,10 +255,12 @@ def _check_evidence(doc: Mapping[str, Any], reference_date: str | None = None) -
             f"evidence_class: must be one of {EVIDENCE_CLASSES}; production qualification "
             "cannot be granted by a schema validator"
         ]
+    if "measurement_receipt" in doc and "evidence_receipt" in doc:
+        primary, alias = doc["measurement_receipt"], doc["evidence_receipt"]
+        if not isinstance(primary, Mapping) or not isinstance(alias, Mapping) or primary != alias:
+            return ["measurement_receipt and evidence_receipt must be identical objects when both are supplied"]
     if ev in NEEDS_RECEIPT:
-        r = doc.get("measurement_receipt")
-        if r is None:
-            r = doc.get("evidence_receipt")
+        r = doc.get("measurement_receipt", doc.get("evidence_receipt"))
         if not isinstance(r, Mapping):
             return [f"evidence_class {ev}: needs a measurement_receipt with {RECEIPT_FIELDS}"]
         missing = [f for f in RECEIPT_FIELDS if not isinstance(r.get(f), str) or not r[f].strip()]
@@ -1160,9 +1170,13 @@ def validate_fabric_spec(
     family = _require_non_empty_str(raw_map["family"], "family")
     display_name = _require_non_empty_str(raw_map["display_name"], "display_name")
     parameter_date = raw_map["parameter_date"]
-    if not isinstance(parameter_date, str) or _date_cutoff(parameter_date) is None:
+    cutoff = _date_cutoff(reference_date)
+    if cutoff is None:
+        raise FabricValidationError("reference_date: must be an ISO date no later than today (UTC)")
+    parameter_day = _parse_iso_date(parameter_date)
+    if parameter_day is None or parameter_day > cutoff:
         raise FabricValidationError(
-            "Undated, future or malformed 'parameter_date': expected YYYY-MM-DD no later than today (UTC)."
+            f"Undated, future or malformed 'parameter_date': expected YYYY-MM-DD no later than {cutoff}."
         )
 
     single_coherent = raw_map["single_coherent_fabric"]
@@ -1227,17 +1241,17 @@ def validate_fabric_spec(
         k: dict(v) if isinstance(v, Mapping) else {} for k, v in raw_prov.items()
     }
 
+    # Native to_dict() includes an empty receipt slot. Keep both populated
+    # aliases until their consistency has been checked.
     raw_ev = raw_map.get("evidence_class", "SIMULATED")
-    raw_receipt = raw_map.get("evidence_receipt")
-    if raw_receipt is None:
-        raw_receipt = raw_map.get("measurement_receipt")
-    ev_errors = _check_evidence(
-        {"evidence_class": raw_ev, "measurement_receipt": raw_receipt},
-        reference_date=reference_date,
-    )
+    receipts = {
+        key: raw_map[key] for key in ("measurement_receipt", "evidence_receipt") if raw_map.get(key) is not None
+    }
+    ev_errors = _check_evidence({"evidence_class": raw_ev, **receipts}, reference_date=reference_date)
     if ev_errors:
         raise FabricValidationError("; ".join(ev_errors))
     evidence_class = str(raw_ev)
+    raw_receipt = receipts.get("measurement_receipt", receipts.get("evidence_receipt"))
     evidence_receipt_copy: dict[str, Any] | None = (
         dict(raw_receipt) if isinstance(raw_receipt, Mapping) else None
     )

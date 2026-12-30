@@ -88,7 +88,7 @@ To check a prediction later, run `PYTHONPATH=src python3 -m ledgerline.shortfall
 
 ## Weekly alert evidence
 
-Supply tranches, allocation records, agent proposals, lineage nodes, weekly records and alerts accept only `SIMULATED` or `MEASURED`. Weekly telemetry keeps legacy labels for replay. A weekly record or alert reports `MEASURED` only when every reading it uses is marked `MEASURED`. Any other label, including `PRODUCTION_QUALIFIED`, counts as `SIMULATED` in feedback. Production qualification requires human review.
+Supply tranches, allocation records, agent proposals, lineage nodes, weekly records and alerts accept only `SIMULATED` or `MEASURED`. Weekly telemetry keeps legacy labels for replay. A weekly record or alert reports `MEASURED` only when every reading it uses is marked `MEASURED`. This includes the weeks behind a stale-hold alert and the previous week's quota when reporting a drop. Any other label, including `PRODUCTION_QUALIFIED`, counts as `SIMULATED` in feedback. Production qualification requires human review.
 
 A low-use alert needs three consecutive weeks in which the team's use was observed and stayed below 35% of its quota.
 
