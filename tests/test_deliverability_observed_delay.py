@@ -131,6 +131,48 @@ class TestObservedDelay(unittest.TestCase):
                 with self.subTest(delay=delay), self.assertRaisesRegex(ValueError, "non-negative integer"):
                     check()
 
+    def test_contract_weeks_must_be_whole_numbers_in_order(self) -> None:
+        """NaN passes every "less than" test, so a NaN grace period once turned no delay into a termination."""
+        not_weeks = (float("nan"), float("inf"), float("-inf"), 10.0, 10.5, True, False, None, "10")
+        for name, lowest in (("start_week", 1), ("end_week", 1), ("sla_termination_grace_weeks", 0)):
+            for value in (*not_weeks, lowest - 1, -5):
+                with self.subTest(name=name, value=value), self.assertRaisesRegex(ValueError, f"{name} must be an integer >= {lowest}"):
+                    replace(_tranche(), **{name: value})
+        with self.assertRaisesRegex(ValueError, "Invalid contract window"):
+            replace(_tranche(), end_week=9)
+        self.assertEqual(replace(_tranche(), end_week=10).end_week, 10)  # one week is a valid contract
+
+    def test_direct_helpers_refuse_the_same_weeks(self) -> None:
+        """The radar and the shared readiness check can be called without a contract that was checked before."""
+        calendar = _tranche().readiness_calendar
+        for value in (float("nan"), float("inf"), 10.0, True, None, "10", -1):
+            for name, check in (
+                ("current_week", lambda: scan_contract_termination_radar([_tranche()], value, {"tr-late": 5})),
+                ("start_week", lambda: readiness_slips(calendar, start_week=value, sla_termination_grace_weeks=4)),
+                ("sla_termination_grace_weeks", lambda: readiness_slips(calendar, start_week=10, sla_termination_grace_weeks=value)),
+            ):
+                with self.subTest(name=name, value=value), self.assertRaisesRegex(ValueError, f"{name} must be an integer"):
+                    check()
+        for name, check in (
+            ("current_week", lambda: scan_contract_termination_radar([], 0, {})),
+            ("start_week", lambda: readiness_slips(calendar, start_week=0, sla_termination_grace_weeks=4)),
+        ):
+            with self.subTest(name=name, value=0), self.assertRaisesRegex(ValueError, f"{name} must be an integer >= 1"):
+                check()
+
+    def test_a_contract_can_have_no_grace(self) -> None:
+        strict = replace(_tranche(), sla_termination_grace_weeks=0)
+        for delay, constraint in ((0, "none"), (1, "sla_termination_triggered")):
+            with self.subTest(delay=delay):
+                self.assertEqual(evaluate_deliverability_gate(strict, delay).binding_constraint, constraint)
+                self.assertEqual(len(scan_contract_termination_radar([strict], 10, {"tr-late": delay})), delay)
+
+    def test_an_alert_counts_the_last_week_and_ends_with_the_contract(self) -> None:
+        last = replace(_tranche(), end_week=10)
+        alert, = scan_contract_termination_radar([last], 10, {"tr-late": 5})
+        self.assertEqual(alert.remaining_contract_weeks, 1)
+        self.assertEqual(scan_contract_termination_radar([last], 11, {"tr-late": 5}), [])
+
     def test_a_delay_for_an_unknown_tranche_is_refused(self) -> None:
         forecast = run_simulation(horizon_weeks=30).forecast
         for name in ("tr-late ", " tr-late", "TR-LATE", "tr-other", "", None):

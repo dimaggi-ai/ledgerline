@@ -28,6 +28,13 @@ HOURS_PER_WEEK = 168.0
 VALID_COMMITMENT_TYPES = frozenset({"fixed_take_or_pay", "flexible_spot"})
 
 
+def _checked_weeks(name: str, value: int, lowest: int = 1) -> int:
+    """Refuse anything but a whole number. NaN passes every comparison with a limit, so a limit alone lets it in."""
+    if isinstance(value, bool) or not isinstance(value, int) or value < lowest:
+        raise ValueError(f"{name} must be an integer >= {lowest} (got {value!r}).")
+    return value
+
+
 @dataclass(frozen=True)
 class ReadinessCalendar:
     """Physical bring-up readiness schedule (week numbers) for a supply tranche."""
@@ -104,12 +111,11 @@ class SupplyTranche:
             raise ValueError(
                 f"Invalid commitment_type '{self.commitment_type}'. Valid: {sorted(VALID_COMMITMENT_TYPES)}."
             )
-        if self.start_week < 1 or self.end_week < self.start_week:
+        if _checked_weeks("end_week", self.end_week) < _checked_weeks("start_week", self.start_week):
             raise ValueError(
                 f"Invalid contract window: start_week={self.start_week}, end_week={self.end_week}."
             )
-        if self.sla_termination_grace_weeks < 0:
-            raise ValueError("sla_termination_grace_weeks must be >= 0.")
+        _checked_weeks("sla_termination_grace_weeks", self.sla_termination_grace_weeks, 0)
         if not math.isfinite(self.hourly_rate_usd) or self.hourly_rate_usd <= 0.0:
             raise ValueError(f"hourly_rate_usd must be finite and > 0 (got {self.hourly_rate_usd}).")
         for name, val in (
@@ -420,6 +426,8 @@ def readiness_slips(
     Past the grace period the binding constraint is `sla_termination_triggered` if the observed delay
     exceeds it, as in the termination radar, and `projected_sla_grace_exceeded` if only the calendar does.
     """
+    _checked_weeks("start_week", start_week)
+    _checked_weeks("sla_termination_grace_weeks", sla_termination_grace_weeks, 0)
     _checked_delay("this offer", observed_delay_weeks)
     slips = {
         "power_readiness": max(0, cal.power_ready_week - start_week),
@@ -547,8 +555,7 @@ def scan_contract_termination_radar(
     Only an observed delay raises an alert. A readiness calendar beyond the grace period fails the deliverability
     gate as `projected_sla_grace_exceeded`. A delay for an unknown tranche is refused.
     """
-    if current_week < 1:
-        raise ValueError(f"current_week must be >= 1 (got {current_week}).")
+    _checked_weeks("current_week", current_week)
 
     delays = checked_delivery_delays(tranches, observed_delivery_delays)
     alerts: list[TerminationRadarAlert] = []
