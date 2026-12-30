@@ -407,7 +407,9 @@ class Sites(unittest.TestCase):
         self.assertEqual([q["event_id"] for q in build_report(doc)["evidence"]["quarantined"]], ["o-2"])
 
     def test_fabric_facts_need_a_real_date_no_later_than_the_decision(self) -> None:
-        for as_of in ("yesterday", "2099-01-01", "", 5):
+        # 2026-W23-1 is a week date. Python reads it from 3.11 on, but the published schema has no such form.
+        for as_of in ("yesterday", "2099-01-01", "", 5, None, "2026-W23-1", "2026-W23", "20261210", "2026-344", "2026-02-30", "2026-12-10\n", " 2026-12-10",
+                      "2026-12-1", "\u0662\u0660\u0662\u0666-12-10"):
             doc = examples.two_jobs()
             doc["fabrics"]["A"]["as_of"] = as_of
             with self.subTest(as_of), self.assertRaises(InputError):
