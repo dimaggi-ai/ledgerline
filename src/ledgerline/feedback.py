@@ -26,6 +26,7 @@ from dataclasses import asdict, dataclass, field
 from typing import Any, Mapping, Sequence
 
 from ledgerline.fabric import ACCELERATOR_FAMILIES, FAMILY_NAMES
+from ledgerline.lineage import validate_record_evidence
 
 HOURS_PER_WEEK = 168.0
 STALE_UTIL_THRESHOLD = 0.35
@@ -163,6 +164,9 @@ class AnomalyFinding:
     description: str
     evidence_class: str = "SIMULATED"
 
+    def __post_init__(self) -> None:
+        validate_record_evidence(self.evidence_class)
+
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
 
@@ -184,6 +188,9 @@ class WeeklyVarianceRecord:
     coverage_gaps: list[str] = field(default_factory=list)  # teams not observed for the whole week
     supply_limited: list[str] = field(default_factory=list)  # teams that could not use their whole quota
     dropped_quotas: list[str] = field(default_factory=list)  # teams with a quota last week and none now
+
+    def __post_init__(self) -> None:
+        validate_record_evidence(self.evidence_class)
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -315,6 +322,15 @@ class FeedbackLoopEngine:
         anomalies.extend(self._detect_fragmented_slice(telemetry))
         anomalies.extend(self._detect_policy_drift(telemetry))
 
+        dropped = [
+            t for t, q in sorted(previous.team_planned_quotas.items()) if q > 0.0 and t not in held
+        ] if previous else []
+        # A reported drop depends on the previous quota. Each alert already
+        # accounts for the particular weeks that support its own finding.
+        evidence = [telemetry.evidence_class, *(a.evidence_class for a in anomalies)]
+        if dropped and previous is not None:
+            evidence.append(previous.evidence_class)
+
         return WeeklyVarianceRecord(
             week=telemetry.week,
             family=telemetry.family,
@@ -327,10 +343,8 @@ class FeedbackLoopEngine:
             anomalies=anomalies,
             coverage_gaps=coverage_gaps,
             supply_limited=[t for t, q in sorted(held.items()) if telemetry.usable_quota(t) < q],
-            dropped_quotas=[
-                t for t, q in sorted(previous.team_planned_quotas.items()) if q > 0.0 and t not in held
-            ] if previous else [],
-            evidence_class=telemetry.evidence_class,
+            dropped_quotas=dropped,
+            evidence_class=_weakest(*evidence),
         )
 
     def _low_streak(self, team_id: str, family: str, week: int) -> int:
@@ -359,7 +373,7 @@ class FeedbackLoopEngine:
             in_use = t.occupancy_bounds(team_id)[0] / quota >= STALE_UTIL_THRESHOLD
             util = occ / quota if t.low_use(team_id) or in_use else None
             used_weeks = range(t.week - streak + 1, t.week) if low_use else ()
-            classes = {t.evidence_class} | {self._telemetry[t.family, w].evidence_class for w in used_weeks}
+            prior_classes = (self._telemetry[t.family, w].evidence_class for w in used_weeks)
             reason_parts = []
             if low_use:
                 reason_parts.append(
@@ -380,7 +394,7 @@ class FeedbackLoopEngine:
                     metric_value=None if util is None else round(util, 4),
                     threshold=STALE_UTIL_THRESHOLD,
                     description=f"Team '{team_id}' stale hold on {t.family}: {'; '.join(reason_parts)}.",
-                    evidence_class=_weakest(classes),
+                    evidence_class=_weakest(t.evidence_class, *prior_classes),
                 )
             )
         return findings
@@ -422,7 +436,7 @@ class FeedbackLoopEngine:
                                 f"+{excess:.1f} accels ({ratio:.1%}) while '{under_team}' dropped symmetrically "
                                 f"by -{shortfall:.1f} accels."
                             ),
-                            evidence_class=t.evidence_class,
+                            evidence_class=_weakest(t.evidence_class),
                         )
                     )
                     break
@@ -447,7 +461,7 @@ class FeedbackLoopEngine:
                         f"Coherent-slice fragmentation on {t.family}: placeable ratio {placeable_ratio:.1%} "
                         f"< {FRAGMENTATION_PLACEABLE_RATIO:.0%} threshold."
                     ),
-                    evidence_class=t.evidence_class,
+                    evidence_class=_weakest(t.evidence_class),
                 )
             ]
         return []
@@ -470,17 +484,18 @@ class FeedbackLoopEngine:
                     f"Scheduler policy drift on {t.family}: {t.preemption_violations} preemption "
                     f"and {t.backfill_violations} backfill violation(s)."
                 ),
-                evidence_class=t.evidence_class,
+                evidence_class=_weakest(t.evidence_class),
             )
         ]
 
 
-def _weakest(classes: set[str]) -> str:
-    """An alert is only as strong as its weakest week. Unknown classes count as simulated."""
-    for evidence_class in ("PRODUCTION_QUALIFIED", "MEASURED"):
-        if classes == {evidence_class}:
-            return evidence_class
-    return "MEASURED" if classes == {"PRODUCTION_QUALIFIED", "MEASURED"} else "SIMULATED"
+def _weakest(*classes: str) -> str:
+    """Report a measurement only when every contributing week is measured.
+
+    Keep the original labels on telemetry for replay and conflict detection.
+    A legacy qualification label alone supplies no evidence of measurement.
+    """
+    return "MEASURED" if classes and all(c == "MEASURED" for c in classes) else "SIMULATED"
 
 
 def missing_weeks(

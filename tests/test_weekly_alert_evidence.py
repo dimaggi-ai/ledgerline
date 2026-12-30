@@ -141,14 +141,78 @@ class StreakEvidence(unittest.TestCase):
         def last(*classes: str) -> str:
             records = evaluate_weekly_feedback(
                 [week(i, 1, evidence_class=c) for i, c in enumerate(classes, start=1)])
+            self.assertEqual(records[-1].evidence_class, records[-1].anomalies[0].evidence_class)
             return records[-1].anomalies[0].evidence_class
 
         self.assertEqual(last("SIMULATED", "SIMULATED", "MEASURED"), "SIMULATED")
         self.assertEqual(last("MEASURED", "MEASURED", "MEASURED"), "MEASURED")
-        self.assertEqual(last("PRODUCTION_QUALIFIED", "MEASURED", "PRODUCTION_QUALIFIED"), "MEASURED")
+        # A legacy qualification label supplies no measurement for that week.
+        self.assertEqual(last("PRODUCTION_QUALIFIED", "MEASURED", "PRODUCTION_QUALIFIED"), "SIMULATED")
+        self.assertEqual(last("MEASURED", "PRODUCTION_QUALIFIED", "MEASURED"), "SIMULATED")
+        self.assertEqual(last("PRODUCTION_QUALIFIED", "PRODUCTION_QUALIFIED", "PRODUCTION_QUALIFIED"), "SIMULATED")
+
+    def test_record_and_single_week_alerts_report_only_supported_evidence(self) -> None:
+        for label in ("MEASURED", "SIMULATED", "PRODUCTION_QUALIFIED", "EMULATED-MEASURED", "unknown"):
+            with self.subTest(label=label):
+                reading = week(
+                    2, 0, evidence_class=label, team_ttl_weeks={"research": 1},
+                    team_observed_occupancy={"research": 0, "other": 16},
+                    placeable_accels=4, preemption_violations=1,
+                )
+                engine = FeedbackLoopEngine()
+                record = engine.process_week(reading)
+                self.assertEqual({a.anomaly_type for a in record.anomalies}, {
+                    "stale_hold", "unrecorded_side_trade", "fragmented_slice", "policy_drift",
+                })
+                expected = "MEASURED" if label == "MEASURED" else "SIMULATED"
+                self.assertEqual(record.evidence_class, expected)
+                self.assertEqual({a.evidence_class for a in record.anomalies}, {expected})
+                self.assertEqual([e.alert.evidence_class for e in engine.alert_history], [expected])
+                self.assertEqual(reading.evidence_class, label)
+
+    def test_direct_record_and_alert_construction_cannot_grant_qualification(self) -> None:
+        record = evaluate_weekly_feedback([week(1, 1, preemption_violations=1)])[0]
+        for item in (record, record.anomalies[0]):
+            with self.subTest(item=type(item).__name__), self.assertRaisesRegex(ValueError, "evidence_class"):
+                replace(item, evidence_class="PRODUCTION_QUALIFIED")
 
 
 class Corrections(unittest.TestCase):
+    def test_dropped_quota_uses_previous_evidence_only_for_the_week_it_affects(self) -> None:
+        engine = FeedbackLoopEngine()
+        first = week(1, 6, evidence_class="SIMULATED")
+        current = week(2, None, evidence_class="MEASURED", team_planned_quotas={"other": 8.0})
+        following = replace(current, week=3)
+        engine.process_week(current)
+        engine.process_week(following)
+        self.assertEqual([r.evidence_class for r in engine.records()], ["MEASURED", "MEASURED"])
+        engine.process_week(first)
+        self.assertEqual(engine.records()[1].dropped_quotas, ["research"])
+        self.assertEqual([r.evidence_class for r in engine.records()], ["SIMULATED", "SIMULATED", "MEASURED"])
+        corrected = replace(first, revision=2, evidence_class="MEASURED")
+        engine.process_week(corrected)
+        engine.process_week(first)
+        self.assertEqual(engine.records(), evaluate_weekly_feedback([following, first, current, corrected]))
+        self.assertEqual([r.evidence_class for r in engine.records()], ["MEASURED"] * 3)
+
+    def test_evidence_revision_relabels_dependent_alerts_without_rewriting_history(self) -> None:
+        engine = FeedbackLoopEngine()
+        for i in (1, 2, 3):
+            engine.process_week(week(i, 1, evidence_class="MEASURED"))
+        engine.process_week(week(2, 1, evidence_class="PRODUCTION_QUALIFIED", revision=2))
+        self.assertEqual(engine.records()[1].evidence_class, "SIMULATED")
+        self.assertEqual(engine.records()[2].evidence_class, "SIMULATED")
+        self.assertEqual(engine.records()[2].anomalies[0].evidence_class, "SIMULATED")
+        with self.assertRaises(ConflictingTelemetryError):
+            engine.process_week(week(2, 1, evidence_class="SIMULATED", revision=2))
+        engine.process_week(week(2, 1, evidence_class="MEASURED", revision=3))
+        self.assertEqual(engine.records()[2].evidence_class, "MEASURED")
+        self.assertEqual(
+            [(e.status, e.alert.evidence_class) for e in engine.alert_history],
+            [("raised", "MEASURED"), ("retracted", "MEASURED"), ("raised", "SIMULATED"),
+             ("retracted", "SIMULATED"), ("raised", "MEASURED")],
+        )
+
     def test_conflicting_reading_at_one_revision_is_rejected(self) -> None:
         with self.assertRaisesRegex(ConflictingTelemetryError, "higher revision"):
             evaluate_weekly_feedback([week(1, 1), week(1, 6)])

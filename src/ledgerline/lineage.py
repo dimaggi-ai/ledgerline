@@ -43,6 +43,12 @@ NODE_TYPE_TO_LAYER: dict[str, str] = {
 VALID_RELATIONS = frozenset({"constrains", "feeds", "gates", "reconciles", "audits"})
 
 
+def validate_record_evidence(evidence_class: str, *, error_type: type[ValueError] = ValueError) -> None:
+    """Check the two evidence labels allowed on Ledgerline records and lineage nodes."""
+    if not isinstance(evidence_class, str) or evidence_class not in ("SIMULATED", "MEASURED"):
+        raise error_type("evidence_class must be SIMULATED or MEASURED.")
+
+
 def _sha256_canonical(payload: Any) -> str:
     raw = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
     return hashlib.sha256(raw).hexdigest()
@@ -59,6 +65,9 @@ class LineageNode:
     digest_sha256: str
     metadata: dict[str, Any] = field(default_factory=dict)
     evidence_class: str = "SIMULATED"
+
+    def __post_init__(self) -> None:
+        validate_record_evidence(self.evidence_class)
 
     def to_schema_dict(self) -> dict[str, Any]:
         return {

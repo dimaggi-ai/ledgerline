@@ -125,7 +125,7 @@
     },
     "evidence_class": {
       "type": "string",
-      "enum": ["SIMULATED", "MEASURED", "PRODUCTION_QUALIFIED"]
+      "enum": ["SIMULATED", "MEASURED"]
     }
   }
 }

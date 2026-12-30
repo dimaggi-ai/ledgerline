@@ -42,6 +42,7 @@ from ledgerline.feedback import WeeklyVarianceRecord
 from ledgerline.finance import EVIDENCED_ATTRIBUTION_CAUSES, ErrorAttributionTree, ForecastErrorMetrics
 from ledgerline.forecast import DemandForecastWeek
 from ledgerline.ledger import ReclamationCreditMarket, TeamQuota
+from ledgerline.lineage import validate_record_evidence
 
 HIGH_IMPACT_USD_THRESHOLD = 50_000.0
 DEFAULT_AUTO_APPROVE_BELOW_USD = 0.0
@@ -105,6 +106,7 @@ class AgentProposal:
     evidence_class: str = "SIMULATED"
 
     def __post_init__(self) -> None:
+        validate_record_evidence(self.evidence_class)
         # Freeze lineage_node_ids as an immutable tuple to prevent caller mutation
         object.__setattr__(self, "lineage_node_ids", tuple(self.lineage_node_ids))
 

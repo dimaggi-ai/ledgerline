@@ -23,6 +23,7 @@ from ledgerline.fabric import (
     validate_fabric_spec,
 )
 from ledgerline.forecast import DemandForecastWeek
+from ledgerline.lineage import validate_record_evidence
 
 HOURS_PER_WEEK = 168.0
 VALID_COMMITMENT_TYPES = frozenset({"fixed_take_or_pay", "flexible_spot"})
@@ -101,6 +102,7 @@ class SupplyTranche:
     evidence_class: str = "SIMULATED"
 
     def __post_init__(self) -> None:
+        validate_record_evidence(self.evidence_class)
         if not self.tranche_id or not self.tranche_id.strip():
             raise ValueError("tranche_id must be a non-empty string.")
         if self.family not in ACCELERATOR_FAMILIES:
