@@ -28,6 +28,31 @@ class TestCIGuardrails(unittest.TestCase):
         violations = cg.check_python_source(path, source, rules=(rule,))
         self.assertEqual([v.rule for v in violations], [rule] if expected else [], source)
 
+    def test_dg002_checks_each_expression_in_its_own_scope(self) -> None:
+        for guard, forbidden in (
+            ("if isinstance(self.rack_u_height, bool): raise ValueError", True),
+            ("def other(self): return isinstance(self.available_rack_slots, bool)", True),
+            ("# isinstance(self.available_rack_slots, bool)", True),
+            ("if isinstance(self.available_rack_slots, bool): raise ValueError", False),
+            ("if type(self.available_rack_slots) is bool: raise ValueError", False),
+        ):
+            with self.subTest(guard=guard):
+                source = f"def check(self):\n    {guard}\n    return isinstance(self.available_rack_slots, int)"
+                self.assertRule("DG002", source, forbidden)
+        self.assertRule("DG002", "def f(x):\n    if not isinstance(x, bool): return isinstance(x, int)", False)
+        self.assertRule("DG002", "def f(x):\n    if isinstance(x, bool): return\n    return lambda x: isinstance(x, int)", True)
+
+    def test_dg002_requires_every_input_to_be_checked(self) -> None:
+        week = "def valid(p): return isinstance(p.week, int) and _is_finite_number(p.week)"
+        self.assertRule("DG002", week, False)
+        self.assertRule("DG002", week.replace("number(p.week)", "number(p.cost)"), True)
+        pair = (
+            "def agree(a, b):\n    if isinstance(a, bool) or isinstance(b, bool): return a is b\n"
+            "    return all(isinstance(v, (int, float)) for v in (a, b))"
+        )
+        self.assertRule("DG002", pair, False)
+        self.assertRule("DG002", pair.replace(" or isinstance(b, bool)", ""), True)
+
     def test_thresholds_distinguish_a_fraction_metric_from_exact_currency(self) -> None:
         self.assertRule("DG004", "def f(x): return abs(exact(x)) > Fraction(1, 100)", False)
         for value in ("x", "fraction", "r['fraction']", "impact", "pnl", "exact(x) - unsafe"):

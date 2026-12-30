@@ -70,6 +70,22 @@ class TestTies(unittest.TestCase):
 class TestWhatMayHostTheRun(unittest.TestCase):
     """P3: an unqualified or expired option cannot satisfy the run, whatever its price."""
 
+    def test_block_sites_are_checked_before_iteration(self):
+        bad = {**X, "J1": {**X["J1"], "sites": "sin-10"}}
+        with self.assertRaisesRegex(InputError, "eligible_sites"):
+            pl.block_job(bad)
+        with self.assertRaisesRegex(InputError, "eligible_sites"):
+            pl.gate(bad, None, DEMAND, placed(()))
+        with self.assertRaisesRegex(InputError, "eligible_sites"):
+            what_if({"J1.sites": "sin-10"})
+        self.assertEqual(what_if({"J1.sites": ["east"]}).headline, "reserve O2")
+
+    def test_block_sites_must_be_a_nonempty_subset_of_the_two_planned_sites(self):
+        for sites in ([], [None], [" "], ["sin-10"], ["east", "missing"], ["east", "east"], [[]]):
+            with self.subTest(sites=sites), self.assertRaisesRegex(InputError, r"J1\.sites"):
+                what_if({"J1.sites": sites})
+        self.assertEqual(what_if({"J1.sites": ("west", "east")}).headline, "reserve O2")
+
     def test_a_block_without_its_support_never_hosts_the_run(self):
         for change in (
             {"S-east.vcpu_free_after_serving": 4095}, {"S-east.vcpu_free_after_serving": None}, {"S-east.checkpoint_gb_per_s_free": 39.9}, {"S-east.checkpoint_gb_per_s_free": None},

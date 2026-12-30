@@ -68,6 +68,9 @@ class Job:
     start_slack_hours: Fraction = Fraction(0)  # how long after the need date it may still start
 
     def __post_init__(self) -> None:
+        if not isinstance(self.eligible_sites, (list, tuple)):
+            raise InputError("eligible_sites must be a list or tuple of site names.")
+        object.__setattr__(self, "eligible_sites", tuple(self.eligible_sites))
         whole(self.connected_devices, "connected_devices", minimum=1)
         exact(self.duration_hours, "duration_hours", positive=True)
         slack = exact(self.start_slack_hours, "start_slack_hours", minimum=0)
@@ -202,7 +205,7 @@ def most_free_on(island: Island, islands: Iterable[Island], serving_devices: int
 
 
 def _island_checks(job: Job, island: Island, islands: Sequence[Island], serving: Mapping[str, int]) -> list[Check]:
-    sites = job.eligible_sites or ()
+    sites = job.eligible_sites
     checks = [
         _category("site", sites, island.site,
                   f"make {island.site} eligible, or move the block to {' or '.join(map(str, sites))} and check it there"),

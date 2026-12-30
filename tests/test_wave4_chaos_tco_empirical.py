@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import unittest
+from dataclasses import replace
 
 from ledgerline.chaos import run_chaos_suite
 from ledgerline.datacenter_tco import (
@@ -53,6 +54,16 @@ class TestWave4ChaosTcoEmpirical(unittest.TestCase):
         # Refuses thermodynamically invalid PUE < 1.0 or NaN power
         with self.assertRaises(PhysicalEnvelopeError):
             DataCenterSiteSpec("bad", float("nan"), 1.25, "air_40kw", 40.0, 100, 42, 1, 10, 0.07)
+
+    def test_one_rack_slot_is_valid_but_true_is_not(self) -> None:
+        site = DataCenterSiteSpec(
+            "single-rack", 100.0, 1.25, "direct_liquid_120kw", 120.0,
+            available_rack_slots=1, rack_u_height=48, power_ready_week=24,
+            transformer_lead_weeks=52, electricity_usd_per_kwh=0.068,
+        )
+        self.assertEqual(site.physical_capacity_envelope()["effective_max_accelerators"], 64)
+        with self.assertRaisesRegex(PhysicalEnvelopeError, "available_rack_slots"):
+            replace(site, available_rack_slots=True)
 
     def test_transparent_tco_pnl_and_financing_ordering(self) -> None:
         analysis = default_distributed_build_analysis(goodput_ratio=0.6815)

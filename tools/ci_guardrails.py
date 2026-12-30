@@ -195,41 +195,74 @@ def check_dg001_strict_json(path: str, tree: ast.AST, lines: Sequence[str]) -> L
     return out
 
 
+def _bool_guards(test: ast.expr, reject: bool = True) -> Set[str]:
+    """Expressions that cannot be bool if the rejecting condition is avoided."""
+    if isinstance(test, ast.BoolOp) and isinstance(test.op, ast.Or) == reject:
+        return set().union(*(_bool_guards(part, reject) for part in test.values))
+    if isinstance(test, ast.UnaryOp) and isinstance(test.op, ast.Not):
+        return _bool_guards(test.operand, not reject)
+    if isinstance(test, ast.Call) and isinstance(test.func, ast.Name):
+        if (reject and test.func.id == "isinstance" and len(test.args) == 2
+                and isinstance(test.args[1], ast.Name) and test.args[1].id == "bool"):
+            return {ast.dump(test.args[0])}
+        if not reject and test.func.id == "_is_finite_number" and len(test.args) == 1:
+            return {ast.dump(test.args[0])}
+    if (isinstance(test, ast.Compare) and len(test.ops) == 1
+            and isinstance(test.ops[0], (ast.Is, ast.Eq) if reject else (ast.IsNot, ast.NotEq))
+            and isinstance(test.comparators[0], ast.Name) and test.comparators[0].id == "bool"
+            and isinstance(test.left, ast.Call) and _call_name(test.left) == "type" and len(test.left.args) == 1):
+        return {ast.dump(test.left.args[0])}
+    return set()
+
+
+def _bool_guarded(check: ast.Call, parents: Dict[int, ast.AST]) -> bool:
+    """Match the tested expression in its condition or an earlier guard in the same scope."""
+    value = check.args[0]
+    needed = {ast.dump(value)}
+    child: ast.AST = check
+    while (parent := parents.get(id(child))) is not None:
+        if isinstance(parent, ast.BoolOp):
+            needed -= _bool_guards(parent, isinstance(parent.op, ast.Or))
+        if isinstance(parent, (ast.If, ast.IfExp)) and child is not parent.test:
+            alternate = child in parent.orelse if isinstance(parent, ast.If) else child is parent.orelse
+            needed -= _bool_guards(parent.test, reject=alternate)
+        if isinstance(parent, (ast.GeneratorExp, ast.ListComp, ast.SetComp, ast.DictComp)):
+            # A check over a literal sequence requires a guard for every input.
+            gen = parent.generators[0]
+            if not (len(parent.generators) == 1 and isinstance(value, ast.Name)
+                    and isinstance(gen.target, ast.Name) and gen.target.id == value.id
+                    and isinstance(gen.iter, (ast.Tuple, ast.List))):
+                return False
+            needed = {ast.dump(item) for item in gen.iter.elts}
+        if isinstance(child, ast.stmt):
+            for _, block in ast.iter_fields(parent):
+                if isinstance(block, list) and child in block:
+                    for stmt in block[:block.index(child)]:
+                        if isinstance(stmt, ast.If) and isinstance(stmt.body[-1], (ast.Return, ast.Raise, ast.Break, ast.Continue)):
+                            needed -= _bool_guards(stmt.test)
+        if not needed:
+            return True
+        if isinstance(parent, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda, ast.ClassDef)):
+            break
+        child = parent
+    return False
+
+
 def check_dg002_bool_safe_numeric(path: str, tree: ast.AST, lines: Sequence[str]) -> List[Violation]:
     """DG002: isinstance(x, int) or isinstance(x, (int, float)) must guard against bool."""
     out: List[Violation] = []
-    for parent in ast.walk(tree):
-        if not isinstance(parent, (ast.FunctionDef, ast.AsyncFunctionDef)):
+    parents = _build_parent_map(tree)
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call) or _call_name(node) != "isinstance" or len(node.args) != 2:
             continue
-        fn_src = _source_segment(lines, parent)
-        for node in ast.walk(parent):
-            if not isinstance(node, ast.Call) or _call_name(node) != "isinstance" or len(node.args) != 2:
-                continue
-            type_arg = node.args[1]
-            names: Set[str] = set()
-            if isinstance(type_arg, ast.Name):
-                names.add(type_arg.id)
-            elif isinstance(type_arg, ast.Tuple):
-                for elt in type_arg.elts:
-                    if isinstance(elt, ast.Name):
-                        names.add(elt.id)
-            if "int" not in names or "bool" in names:
-                continue
-            line_src = lines[node.lineno - 1] if 1 <= node.lineno <= len(lines) else ""
-            has_bool_guard = (
-                ("isinstance(" in fn_src and ", bool)" in fn_src)
-                or ("type(" in fn_src and "bool" in fn_src)
-                or ("bool" in line_src)
-            )
-            if not has_bool_guard and "DG002" not in _ignored_rules(lines, node.lineno):
-                out.append(
-                    Violation(
-                        "DG002",
-                        path,
-                        node.lineno,
-                        "isinstance(..., int) without explicit bool guard (bool is a subclass of int)",
-                    )
-                )
+        arg = node.args[1]
+        types = arg.elts if isinstance(arg, ast.Tuple) else [arg]
+        names = {t.id for t in types if isinstance(t, ast.Name)}
+        if "int" not in names or "bool" in names or _bool_guarded(node, parents):
+            continue
+        if "DG002" not in _ignored_rules(lines, node.lineno):
+            out.append(Violation("DG002", path, node.lineno,
+                                 "isinstance(..., int) without explicit bool guard (bool is a subclass of int)"))
     return out
 
 

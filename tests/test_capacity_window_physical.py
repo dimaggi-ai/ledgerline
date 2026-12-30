@@ -66,6 +66,16 @@ class TestAgainstTheAnswerKey(unittest.TestCase):
 class TestLooksUsable(unittest.TestCase):
     """P3: capacity that is in the wrong place, in pieces, spoken for or without its support never hosts the job."""
 
+    def test_eligible_sites_are_whole_names(self):
+        case = cases.build(cases.vary(BASE, {"supply.site": "sin-1", "serving.site": "sin-1"}))
+        for scalar in ("sin-10", b"sin-10", 1):
+            with self.subTest(scalar=scalar), self.assertRaisesRegex(InputError, "eligible_sites"):
+                replace(case.job, eligible_sites=scalar)
+        for sites, expected in ((["sin-10"], "fail"), (("sin-10", "sin-1"), "pass"), ([], "unresolved"), ([None], "unresolved")):
+            with self.subTest(sites=sites):
+                result = cases.judge(replace(case, job=replace(case.job, eligible_sites=sites)))
+                self.assertEqual((result.check("site").status, result.status), (expected, expected))
+
     def test_missing_labels_do_not_qualify_a_block_or_price_a_reservation(self):
         for value in (None, "", "  "):
             for check, changes in (
