@@ -1,0 +1,85 @@
+{
+ "scorer": "second agent",
+ "scores": {
+  "case-01": {
+   "cause": 1,
+   "next_check": 0,
+   "reason": "It says the queue's 8-GPU quota is fully held by train-a, but checking free GPUs on a node only informs whether to raise the quota and neither confirms nor refutes quota exhaustion."
+  },
+  "case-02": {
+   "cause": 1,
+   "next_check": 1,
+   "reason": "It names the NotReady node gpu-c02-n2 as the lost half of the pool with the other node full, and reading that node's Ready condition would confirm or refute this."
+  },
+  "case-03": {
+   "cause": 1,
+   "next_check": 1,
+   "reason": "It says 12 GPUs are left in total but no node has 8 free, and listing allocatable and requested GPUs per node tests that directly."
+  },
+  "case-04": {
+   "cause": 1,
+   "next_check": 1,
+   "reason": "It says neither node can supply 64 CPUs and rules out GPUs and quota, and comparing allocatable and requested CPU per node tests that directly."
+  },
+  "case-05": {
+   "cause": 1,
+   "next_check": 1,
+   "reason": "It says the borrowing limit blocks the job while the cohort has 32 unused GPUs, and reading the ClusterQueue spec would confirm or refute the limit."
+  },
+  "case-06": {
+   "cause": 0,
+   "next_check": 1,
+   "reason": "The main cause says only that the queue is inactive and calls the reason unknown, without saying it is stopped or on hold, but reading spec.stopPolicy and the Active condition would reveal the true cause."
+  },
+  "case-07": {
+   "cause": 1,
+   "next_check": 0,
+   "reason": "It names the untolerated dedicated=inference taint on both nodes, but asking who set the taint and whether it is intended guides the fix and does not test whether the taint blocks the job."
+  },
+  "case-08": {
+   "cause": 1,
+   "next_check": 1,
+   "reason": "It says 8 GPUs of quota are unused while train-a holds the GPUs on both nodes, and comparing the nodes' allocatable GPUs with the quota would confirm or refute that."
+  },
+  "case-09": {
+   "cause": 1,
+   "next_check": 1,
+   "reason": "It says the job's selector asks for a GPU product label that the flavor and nodes lack, and listing that label across nodes tests this directly."
+  },
+  "case-10": {
+   "cause": 1,
+   "next_check": 1,
+   "reason": "It says Kueue admitted the job but one pod is stuck because the remaining node lacks 8 free GPUs, and comparing that node's allocatable GPUs with its pods tests this directly."
+  },
+  "case-11": {
+   "cause": 1,
+   "next_check": 1,
+   "reason": "It says neither node has 64 CPU cores free and that GPUs and quota are not short, and comparing allocatable with allocated CPU tests this directly."
+  },
+  "case-12": {
+   "cause": 1,
+   "next_check": 1,
+   "reason": "It names the NotReady node gpu-c12-n2 as unavailable to the pod with the other node occupied, and reading its Ready condition and heartbeat would confirm or refute this."
+  },
+  "case-13": {
+   "cause": 1,
+   "next_check": 0,
+   "reason": "It names the untolerated dedicated=inference taint on both nodes, but checking who set the taint and when addresses intent and does not test whether the taint blocks the job."
+  },
+  "case-14": {
+   "cause": 1,
+   "next_check": 1,
+   "reason": "It says the job's selector asks for a product label that the only flavor does not carry, and listing node product labels would confirm or refute the mismatch."
+  },
+  "case-15": {
+   "cause": 1,
+   "next_check": 1,
+   "reason": "It says about 12 unused GPUs are spread across four nodes with none having 8 free, and comparing allocatable with allocated GPUs per node tests this directly."
+  },
+  "case-16": {
+   "cause": 1,
+   "next_check": 1,
+   "reason": "It says 8 GPUs of quota were available while train-a already uses the GPUs on both nodes, leaving no free hardware, and comparing summed allocatable GPUs with the quota would confirm or refute that."
+  }
+ }
+}

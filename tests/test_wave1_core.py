@@ -205,7 +205,8 @@ class TestCommitments(unittest.TestCase):
         )
         deliv_fail = evaluate_deliverability_gate(slipped)
         self.assertFalse(deliv_fail.passed)
-        self.assertEqual(deliv_fail.binding_constraint, "sla_termination_triggered")
+        self.assertEqual(deliv_fail.binding_constraint, "projected_sla_grace_exceeded")
+        self.assertEqual(evaluate_deliverability_gate(slipped, 6).binding_constraint, "sla_termination_triggered")
 
         alerts = scan_contract_termination_radar(
             tranches=[self.healthy_tranche, slipped],

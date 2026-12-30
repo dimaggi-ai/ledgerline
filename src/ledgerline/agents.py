@@ -28,19 +28,21 @@ import hashlib
 import json
 import math
 from dataclasses import asdict, dataclass, replace
-from typing import Any, Sequence
+from typing import Any, Mapping, Sequence
 
 from ledgerline.commitments import (
     SupplyTranche,
     TerminationRadarAlert,
+    checked_delivery_delays,
     evaluate_deliverability_gate,
     evaluate_fit_to_forecast_gate,
 )
 from ledgerline.fabric import ACCELERATOR_FAMILIES
 from ledgerline.feedback import WeeklyVarianceRecord
-from ledgerline.finance import ErrorAttributionTree, ForecastErrorMetrics
+from ledgerline.finance import EVIDENCED_ATTRIBUTION_CAUSES, ErrorAttributionTree, ForecastErrorMetrics
 from ledgerline.forecast import DemandForecastWeek
 from ledgerline.ledger import ReclamationCreditMarket, TeamQuota
+from ledgerline.lineage import validate_record_evidence
 
 HIGH_IMPACT_USD_THRESHOLD = 50_000.0
 DEFAULT_AUTO_APPROVE_BELOW_USD = 0.0
@@ -92,7 +94,7 @@ class AgentProposal:
     action_type: str
     target_id: str
     week: int
-    pnl_impact_usd: float
+    pnl_impact_usd: float | None
     recovered_gpu_hours: float
     confidence_low: float
     confidence_high: float
@@ -104,6 +106,7 @@ class AgentProposal:
     evidence_class: str = "SIMULATED"
 
     def __post_init__(self) -> None:
+        validate_record_evidence(self.evidence_class)
         # Freeze lineage_node_ids as an immutable tuple to prevent caller mutation
         object.__setattr__(self, "lineage_node_ids", tuple(self.lineage_node_ids))
 
@@ -263,6 +266,15 @@ class PolicyFirewall:
             ("confidence_low", proposal.confidence_low),
             ("confidence_high", proposal.confidence_high),
         ):
+            # An unpriced forecast review must remain advisory and always go to a human.
+            if (
+                field_name == "pnl_impact_usd"
+                and val is None
+                and proposal.agent_name == VarianceDetectiveAgent.NAME
+                and proposal.action_type == "update_forecast_parameter"
+                and proposal.requires_human_approval is True
+            ):
+                continue
             if not _is_finite_number(val):
                 self.audit_trail.record(
                     event_type="PROPOSAL_REJECTED_NON_FINITE",
@@ -305,8 +317,7 @@ class PolicyFirewall:
         self._validate_proposal_numerics(proposal)
 
         is_always_human_action = proposal.action_type in ALWAYS_HUMAN_APPROVAL_ACTIONS
-        exceeds_high_impact = abs(proposal.pnl_impact_usd) > self.high_impact_usd_threshold
-        exceeds_auto_guardrail = abs(proposal.pnl_impact_usd) > self.auto_approve_below_usd
+        impact = None if proposal.pnl_impact_usd is None else abs(proposal.pnl_impact_usd)
 
         # By default (auto_approve_below_usd=0.0), ANY non-zero impact or ANY allocation/quota
         # mutation requires human approval. Advisory zero-impact memos (e.g. passing gate memos)
@@ -314,8 +325,9 @@ class PolicyFirewall:
         must_approve = (
             proposal.requires_human_approval
             or is_always_human_action
-            or exceeds_high_impact
-            or (exceeds_auto_guardrail and abs(proposal.pnl_impact_usd) > 0.0)
+            or impact is None
+            or impact > self.high_impact_usd_threshold
+            or impact > self.auto_approve_below_usd
         )
         new_status = "pending_human_approval" if must_approve else "proposed"
 
@@ -447,9 +459,25 @@ class VarianceDetectiveAgent:
         lineage_node_ids: Sequence[str],
     ) -> list[AgentProposal]:
         proposals: list[AgentProposal] = []
-        top_node = max(attribution_tree.nodes, key=lambda n: abs(n.variance_usd))
-        if error_metrics.regime_shift_flagged or error_metrics.wape > 0.12:
-            est_savings = round(min(abs(error_metrics.asymmetric_cfe_usd) * 0.22, 2_500_000.0), 2)
+        evidence = [error_metrics.mad, error_metrics.tracking_signal, error_metrics.asymmetric_cfe_usd]
+        if error_metrics.wape is not None:  # undefined when no hours were used
+            evidence.append(error_metrics.wape)
+        evidence.extend(n.variance_usd for n in attribution_tree.nodes)
+        if not all(_is_finite_number(value) for value in evidence):
+            raise ValueError("Forecast evidence must be finite.")
+        # A parameter update needs an evidenced cause with dollars behind it. The unexplained residual is never a
+        # target. It is left to investigation.
+        evidenced = [
+            n for n in attribution_tree.nodes if n.cause in EVIDENCED_ATTRIBUTION_CAUSES and n.variance_usd != 0.0
+        ]
+        # Without any forecast error there is nothing to correct, whatever the regime flag says.
+        if not evidenced or error_metrics.mad == 0.0:
+            return proposals
+        top_node = max(evidenced, key=lambda n: abs(n.variance_usd))
+        residual = next(
+            (n.variance_usd for n in attribution_tree.nodes if n.cause == "unexplained_residual"), 0.0
+        )
+        if error_metrics.regime_shift_flagged or error_metrics.error_exceeds(0.12):
             proposals.append(
                 AgentProposal(
                     proposal_id=f"vd-w{week:03d}-regime",
@@ -457,7 +485,7 @@ class VarianceDetectiveAgent:
                     action_type="update_forecast_parameter",
                     target_id=top_node.cause,
                     week=week,
-                    pnl_impact_usd=est_savings,
+                    pnl_impact_usd=None,
                     recovered_gpu_hours=0.0,
                     confidence_low=0.68,
                     confidence_high=0.86,
@@ -465,10 +493,12 @@ class VarianceDetectiveAgent:
                     lineage_node_ids=tuple(lineage_node_ids),
                     requires_human_approval=True,
                     rationale=(
-                        f"WAPE={error_metrics.wape:.1%}, Tracking Signal={error_metrics.tracking_signal:.2f} "
+                        f"WAPE={error_metrics.wape_text}, Tracking Signal={error_metrics.tracking_signal:.2f} "
                         f"(regime_shift={error_metrics.regime_shift_flagged}). Top variance driver: "
-                        f"{top_node.cause} (${top_node.variance_usd:,.0f}). Propose baseline recalibration "
-                        "excluding vendor delivery slippage."
+                        f"{top_node.cause} (${top_node.variance_usd:,.2f}). The unexplained residual "
+                        f"is ${residual:,.2f}. Asymmetric CFE is a modeled forecast error cost "
+                        f"of ${error_metrics.asymmetric_cfe_usd:,.2f}. Review the driver and investigate "
+                        "the residual separately. Recoverable P&L is unknown without a calibrated counterfactual."
                     ),
                 )
             )
@@ -489,19 +519,28 @@ class ReclamationBrokerAgent:
         lineage_node_ids: Sequence[str],
     ) -> list[AgentProposal]:
         quota_lookup = {(q.team_id, q.family): q for q in quotas}
-        stale_counts: dict[tuple[str, str], int] = {}
+        stale_weeks: dict[tuple[str, str], set[int]] = {}
+        current: set[tuple[str, str]] = set()
         for rec in variance_records:
+            if rec.week > week:
+                continue
             for anom in rec.anomalies:
                 if anom.anomaly_type == "stale_hold" and anom.team_id:
                     key = (anom.team_id, rec.family)
-                    stale_counts[key] = stale_counts.get(key, 0) + 1
+                    stale_weeks.setdefault(key, set()).add(rec.week)
+                    # Reclaim only on an alert from ``week`` itself whose use was measured.
+                    if rec.week == week and anom.metric_value is not None:
+                        current.add(key)
+        stale_counts = {key: len(weeks) for key, weeks in stale_weeks.items() if key in current}
 
         proposals: list[AgentProposal] = []
         for idx, ((team_id, family), hits) in enumerate(
             sorted(stale_counts.items(), key=lambda kv: kv[1], reverse=True)
         ):
             quota = quota_lookup.get((team_id, family))
-            reclaim_accels = round(quota.allocated_accels * 0.35, 2) if quota else 32.0
+            if quota is None:
+                continue
+            reclaim_accels = round(quota.allocated_accels * 0.35, 2)
             if reclaim_accels <= 0.0:
                 continue
             recovered_hours = round(reclaim_accels * 168.0 * 4.0, 2)
@@ -618,11 +657,13 @@ class TrancheGatekeeperAgent:
         forecast: Sequence[DemandForecastWeek],
         week: int,
         lineage_node_ids: Sequence[str],
+        observed_delivery_delays: Mapping[str, int] | None = None,
     ) -> list[AgentProposal]:
+        delays = checked_delivery_delays(tranches, observed_delivery_delays or {})
         proposals: list[AgentProposal] = []
         for tranche in tranches:
             fit = evaluate_fit_to_forecast_gate(tranche, forecast)
-            deliv = evaluate_deliverability_gate(tranche)
+            deliv = evaluate_deliverability_gate(tranche, delays[tranche.tranche_id])
             passed_both = fit.passed and deliv.passed
             binding = (
                 "none"

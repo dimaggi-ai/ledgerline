@@ -56,7 +56,14 @@
           "minLength": 1
         },
         "evidence_class": {
-          "type": "string"
+          "type": "string",
+          "enum": [
+            "ASSUMPTION",
+            "scenario",
+            "SIMULATED",
+            "EMULATED-MEASURED",
+            "MEASURED"
+          ]
         },
         "scale_up": {
           "type": "object",

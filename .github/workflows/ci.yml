@@ -22,5 +22,15 @@ jobs:
         run: PYTHONPATH=src python3 -m unittest discover -s tests -v
       - name: Verify CLI end-to-end replay and invariants
         run: PYTHONPATH=src python3 -m ledgerline.cli verify-invariants
+      - name: Reproduce the example shortfall memo
+        run: PYTHONPATH=src python3 -m ledgerline.shortfall report examples/shortfall/two-jobs.json | diff - examples/shortfall/two-jobs.memo.md
       - name: Check web JS syntax
         run: node --check web/app.js
+      - name: Install pinned paper renderer in a separate environment
+        run: |
+          python3 -m venv "$RUNNER_TEMP/ledgerline-figures"
+          "$RUNNER_TEMP/ledgerline-figures/bin/python3" -m pip install --no-cache-dir '.[figures]'
+      - name: Test figure reproduction and drift detection
+        run: '"$RUNNER_TEMP/ledgerline-figures/bin/python3" -m unittest paper.test_generate_figures'
+      - name: Verify committed paper figures and metrics
+        run: '"$RUNNER_TEMP/ledgerline-figures/bin/python3" paper/generate_figures.py --check'

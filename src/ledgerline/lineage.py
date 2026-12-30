@@ -43,6 +43,12 @@ NODE_TYPE_TO_LAYER: dict[str, str] = {
 VALID_RELATIONS = frozenset({"constrains", "feeds", "gates", "reconciles", "audits"})
 
 
+def validate_record_evidence(evidence_class: str, *, error_type: type[ValueError] = ValueError) -> None:
+    """Check the two evidence labels allowed on Ledgerline records and lineage nodes."""
+    if not isinstance(evidence_class, str) or evidence_class not in ("SIMULATED", "MEASURED"):
+        raise error_type("evidence_class must be SIMULATED or MEASURED.")
+
+
 def _sha256_canonical(payload: Any) -> str:
     raw = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
     return hashlib.sha256(raw).hexdigest()
@@ -59,6 +65,9 @@ class LineageNode:
     digest_sha256: str
     metadata: dict[str, Any] = field(default_factory=dict)
     evidence_class: str = "SIMULATED"
+
+    def __post_init__(self) -> None:
+        validate_record_evidence(self.evidence_class)
 
     def to_schema_dict(self) -> dict[str, Any]:
         return {
@@ -308,6 +317,13 @@ def lint_bigquery_sql(sql_text: str) -> list[str]:
     return errors
 
 
+def _ratio_parity(sql_value: float | None, py_value: float | None) -> bool:
+    """An undefined ratio matches only another undefined ratio, never zero."""
+    if sql_value is None or py_value is None:
+        return sql_value is None and py_value is None
+    return abs(sql_value - py_value) <= 1e-5
+
+
 def export_to_sqlite(sim_result: Any, db_path: str | pathlib.Path = ":memory:") -> dict[str, Any]:
     """Populate SQLite DB, execute SQLite views.sql, and verify view parity against Python."""
     sql_script = _views_sql_path("sqlite").read_text(encoding="utf-8")
@@ -458,8 +474,8 @@ def export_to_sqlite(sim_result: Any, db_path: str | pathlib.Path = ":memory:") 
             "conservation_max_discrepancy_ok": (max_cons_disc or 0.0) <= 1e-6,
             "vendor_slip_parity_ok": abs((sql_vendor_slip or 0.0) - py_vendor_slip) <= 1e-2,
             "non_accel_ratio_parity_ok": abs((sql_avg_mapped_ratio or 0.0) - py_avg_mapped) <= 1e-4,
-            "wape_parity_ok": abs((sql_wape or 0.0) - sim_result.error_metrics.wape) <= 1e-5,
-            "signed_bias_parity_ok": abs((sql_bias or 0.0) - sim_result.error_metrics.signed_bias) <= 1e-5,
+            "wape_parity_ok": _ratio_parity(sql_wape, sim_result.error_metrics.wape),
+            "signed_bias_parity_ok": _ratio_parity(sql_bias, sim_result.error_metrics.signed_bias),
             "tracking_signal_parity_ok": abs((sql_ts or 0.0) - sim_result.error_metrics.tracking_signal) <= 1e-3,
             "cfe_parity_ok": abs((sql_cfe or 0.0) - sim_result.error_metrics.asymmetric_cfe_usd) <= 1.0,
         }
@@ -471,8 +487,8 @@ def export_to_sqlite(sim_result: Any, db_path: str | pathlib.Path = ":memory:") 
                 "max_conservation_discrepancy": round(float(max_cons_disc or 0.0), 9),
                 "total_vendor_slip_hours": round(float(sql_vendor_slip or 0.0), 4),
                 "avg_non_accel_mapped_ratio": round(float(sql_avg_mapped_ratio or 0.0), 6),
-                "wape": round(float(sql_wape or 0.0), 6),
-                "signed_bias": round(float(sql_bias or 0.0), 6),
+                "wape": None if sql_wape is None else round(float(sql_wape), 6),
+                "signed_bias": None if sql_bias is None else round(float(sql_bias), 6),
                 "tracking_signal": round(float(sql_ts or 0.0), 4),
                 "asymmetric_cfe_usd": round(float(sql_cfe or 0.0), 2),
             },

@@ -7,6 +7,8 @@ Subcommands:
   - export-sql --out <path.db>
   - export-web-data --out web/data/ledgerline_bundle.json
   - verify-invariants
+  - billing-decision [--out-dir reports/billing] [--no-simulation]
+  - capacity-window decide|run|query|replay
 """
 
 from __future__ import annotations
@@ -17,6 +19,7 @@ import pathlib
 import sys
 from typing import Any, Sequence
 
+from ledgerline.capacity_window.commands import add_parser as add_capacity_window
 from ledgerline.chaos import run_chaos_suite
 from ledgerline.datacenter_tco import default_distributed_build_analysis
 from ledgerline.empirical_benchmarks import evaluate_empirical_scale_calibration
@@ -55,13 +58,16 @@ def _cmd_simulate(args: argparse.Namespace) -> int:
         print(json.dumps(res.to_dict(), indent=2))
     else:
         s = res.summary
+        em = res.error_metrics
+        wape = "undefined" if em.wape is None else f"{em.wape:.2%}"
+        bias = "undefined" if em.signed_bias is None else f"{em.signed_bias:+.2%}"
         print(f"Ledgerline Simulation [SIMULATED] | strategy={res.strategy} | weeks={res.horizon_weeks} | shocks={shocks or ['none']}")
         print(f"  Total Cluster Cost:       ${s['total_cluster_cost_usd']:,.2f}")
         print(f"  Paid Idle Waste:          ${s['paid_idle_waste_usd']:,.2f}")
         print(f"  Spot Burst Premium:       ${s['spot_burst_premium_usd']:,.2f}")
         print(f"  Avg Goodput Ratio:        {s['avg_goodput_ratio']:.2%}")
         print(f"  Non-Accel Mapped Ratio:   {s['avg_non_accel_mapped_ratio']:.2%}")
-        print(f"  WAPE / Bias / TS:         {res.error_metrics.wape:.2%} / {res.error_metrics.signed_bias:+.2%} / {res.error_metrics.tracking_signal:+.2f}")
+        print(f"  WAPE / Bias / TS:         {wape} / {bias} / {res.error_metrics.tracking_signal:+.2f}")
         print(f"  Termination Alerts:       {s['termination_alerts_count']} (${s['terminable_capital_usd']:,.2f})")
         print(f"  Agent Proposals:          {s['proposals_count']} ({s['pending_human_approval_count']} pending human approval)")
         print(f"  Lineage Root SHA-256:     {s['lineage_root_hash'][:16]}...")
@@ -175,6 +181,23 @@ def _cmd_chaos(args: argparse.Namespace) -> int:
     return 0 if report["all_passed"] else 1
 
 
+def _cmd_billing_decision(args: argparse.Namespace) -> int:
+    from ledgerline.billing.report import build_report, render_memo
+
+    report = build_report(include_simulation=not args.no_simulation)
+    out_dir = pathlib.Path(args.out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    json_path = out_dir / "billing_decision_report.json"
+    memo_path = out_dir / "billing_decision_memo.md"
+    json_path.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n")
+    memo_path.write_text(render_memo(report))
+    print(f"Billing decision report [SIMULATED, schema-validated]: {json_path}")
+    print(f"Decision memo: {memo_path}")
+    for item in report["decision_summary"]:
+        print(f"- {item['question']} {item['answer']}")
+    return 0
+
+
 def _cmd_verify_invariants(args: argparse.Namespace) -> int:
     # 1. Baseline 104-week run + deterministic replay identity
     base_a = run_simulation(horizon_weeks=104, shocks=[], strategy="balanced", seed=42)
@@ -253,6 +276,14 @@ def build_parser() -> argparse.ArgumentParser:
     p_ver = sub.add_parser("verify-invariants", help="Verify all mathematical, SQL, lineage, and audit invariants")
     p_ver.set_defaults(func=_cmd_verify_invariants)
 
+    p_bill = sub.add_parser(
+        "billing-decision",
+        help="Reconcile synthetic invoices, test what can move and write a decision memo + validated JSON",
+    )
+    p_bill.add_argument("--out-dir", default="reports/billing")
+    p_bill.add_argument("--no-simulation", action="store_true", help="Skip the 104-week simulation attribution row")
+    p_bill.set_defaults(func=_cmd_billing_decision)
+
     p_tco = sub.add_parser("tco", help="Run transparent data center rack/power/IT-load TCO, P&L, financing & k-model alignment")
     p_tco.add_argument("--goodput", type=float, default=0.6815)
     p_tco.set_defaults(func=_cmd_tco)
@@ -264,6 +295,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_chaos = sub.add_parser("chaos", help="Run 12-scenario adversarial & physical chaos test suite")
     p_chaos.add_argument("--seed", type=int, default=42)
     p_chaos.set_defaults(func=_cmd_chaos)
+
+    add_capacity_window(sub)
 
     return parser
 
