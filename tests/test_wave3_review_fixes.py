@@ -30,6 +30,7 @@ from ledgerline import (  # noqa: E402
     PolicyFirewallViolation,
     ScaleOutNetwork,
     TeamWorkloadSpec,
+    VarianceDetectiveAgent,
     assemble_conservation_record,
     compute_checkpoint_stalls,
     compute_exposed_collectives,
@@ -340,6 +341,44 @@ class TestL4PolicyFirewallFixes(unittest.TestCase):
             prop = self._make_proposal(**bad_kwargs)
             with self.assertRaises(PolicyFirewallViolation):
                 fw.submit_proposal(prop)
+        self.assertTrue(fw.audit_trail.verify_chain())
+
+    def test_oversized_integers_are_refused_and_audited(self) -> None:
+        fw = PolicyFirewall()
+        for exponent in (400, 5000):
+            value = 10**exponent
+            for name in ("high_impact_usd_threshold", "auto_approve_below_usd"):
+                with self.subTest(name=name, exponent=exponent), self.assertRaisesRegex(ValueError, name):
+                    PolicyFirewall(**{name: value})
+            for field in ("pnl_impact_usd", "recovered_gpu_hours", "confidence_low", "confidence_high"):
+                with self.subTest(field=field, exponent=exponent):
+                    count = len(fw.audit_trail.events)
+                    with self.assertRaisesRegex(PolicyFirewallViolation, field):
+                        fw.submit_proposal(self._make_proposal(**{field: value}))
+                    self.assertEqual(len(fw.audit_trail.events), count + 1)
+                    event = fw.audit_trail.events[-1]
+                    self.assertEqual(event.event_type, "PROPOSAL_REJECTED_NON_FINITE")
+                    self.assertEqual(event.details["field"], field)
+                    self.assertTrue(event.details["value"])
+        self.assertEqual(fw.proposals, [])
+        self.assertEqual(fw.submit_proposal(self._make_proposal()).status, "pending_human_approval")
+        self.assertTrue(fw.audit_trail.verify_chain())
+
+    def test_only_a_human_review_of_forecast_parameters_can_be_unpriced(self) -> None:
+        fw = PolicyFirewall(auto_approve_below_usd=100_000)
+        review = self._make_proposal(
+            agent_name=VarianceDetectiveAgent.NAME, action_type="update_forecast_parameter",
+            pnl_impact_usd=None, requires_human_approval=True,
+        )
+        for patch in ({"agent_name": "ReclamationBrokerAgent"}, {"action_type": "update_forecast_baseline"},
+                      {"requires_human_approval": False}, {"requires_human_approval": 1}, {"confidence_low": None}):
+            with self.subTest(patch=patch), self.assertRaises(PolicyFirewallViolation):
+                fw.submit_proposal(dataclasses.replace(review, **patch))
+        self.assertEqual(fw.proposals, [])
+        stored = fw.submit_proposal(review)
+        self.assertEqual(stored.status, "pending_human_approval")
+        self.assertIsNone(stored.pnl_impact_usd)
+        self.assertIsNone(fw.audit_trail.events[-1].details["pnl_impact_usd"])
         self.assertTrue(fw.audit_trail.verify_chain())
 
     def test_l4b_refuses_self_approval_and_agent_approvers(self) -> None:

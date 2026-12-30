@@ -2,13 +2,18 @@
 """Generate publication-grade 300-DPI PNG and SVG figures for the Ledgerline technical paper.
 
 All outputs are computed directly from the deterministic Ledgerline simulation engine
-(seed=42, horizon=104 weeks, parameter_date=2026-12-10) and explicitly labeled SIMULATED.
+(seed=42, horizon=104 weeks, parameter_date=2026-12-10) and are modeled; the paper captions state sources.
 """
 
 from __future__ import annotations
 
+import argparse
 import json
+import re
+import shutil
 import sys
+import tempfile
+from importlib.metadata import version
 from pathlib import Path
 
 import matplotlib
@@ -16,6 +21,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
+from PIL import Image
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 SRC_PATH = REPO_ROOT / "src"
@@ -33,7 +39,7 @@ from ledgerline.simulation import (  # noqa: E402
 )
 
 FIG_DIR = REPO_ROOT / "paper" / "figures"
-FIG_DIR.mkdir(parents=True, exist_ok=True)
+FIGURE_DATE = "2026-12-13T00:00:00+00:00"
 
 # Okabe-Ito colorblind-safe palette + DIMAGGI teal
 C_BLUE = "#0072B2"
@@ -47,9 +53,11 @@ C_SLATE = "#475569"
 C_DARK = "#0F172A"
 C_GRID = "#E2E8F0"
 
+plt.rcdefaults()
 plt.rcParams.update(
     {
         "font.family": "DejaVu Sans",
+        "svg.hashsalt": "ledgerline-paper-v1",
         "font.size": 10,
         "axes.titlesize": 12,
         "axes.titleweight": "bold",
@@ -67,26 +75,17 @@ plt.rcParams.update(
 )
 
 
-def _save(fig: plt.Figure, stem: str) -> None:
+def _save(fig: plt.Figure, stem: str, source: str | None = None) -> None:
+    """`source` goes into the file's own metadata, so a copied figure still says where its inputs came from."""
     png_path = FIG_DIR / f"{stem}.png"
     svg_path = FIG_DIR / f"{stem}.svg"
-    fig.savefig(png_path, dpi=300, bbox_inches="tight")
-    fig.savefig(svg_path, bbox_inches="tight")
+    fig.savefig(png_path, dpi=300, bbox_inches="tight", metadata={"Source": source} if source else None)
+    fig.savefig(svg_path, bbox_inches="tight", metadata={"Date": FIGURE_DATE, **({"Source": source} if source else {})})
+    # Keep generated path data free of trailing spaces in version control.
+    svg = svg_path.read_text(encoding="utf-8")
+    svg_path.write_text(re.sub(r" +\n", "\n", svg), encoding="utf-8", newline="\n")
     plt.close(fig)
     print(f"Saved {png_path.name} and {svg_path.name}")
-
-
-def _badge(fig: plt.Figure, text: str = "SIMULATED · Synthetic Offline Model (seed=42, params=2026-12-10)") -> None:
-    fig.text(
-        0.99,
-        0.01,
-        text,
-        ha="right",
-        va="bottom",
-        fontsize=8,
-        color="#64748B",
-        style="italic",
-    )
 
 
 def fig1_demand_and_conservation(baseline_dict: dict, surge_dict: dict) -> None:
@@ -153,7 +152,6 @@ def fig1_demand_and_conservation(baseline_dict: dict, surge_dict: dict) -> None:
 
     fig.suptitle("Ledgerline: Probabilistic Demand & Closed-Identity Coherent-Cluster Conservation", fontsize=13.5, fontweight="bold", y=1.02)
     plt.tight_layout()
-    _badge(fig)
     _save(fig, "fig1_demand_and_conservation")
 
 
@@ -201,12 +199,11 @@ def fig2_regret_replay(regret_base: dict, regret_surge: dict) -> None:
 
     fig.suptitle("Counterfactual Regret Replay: 24-Month Commitment Mix Comparison", fontsize=13.5, fontweight="bold", y=1.02)
     plt.tight_layout()
-    _badge(fig)
     _save(fig, "fig2_regret_replay")
 
 
 def fig3_shock_matrix_and_attribution(baseline_dict: dict, shock_dicts: dict) -> None:
-    """Figure 3: Cost & CFE Impact Across All 6 Shocks + Forecast-Error Attribution Decomposition."""
+    """Figure 3. Compare isolated shocks and reconcile the compound shock against plan."""
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(13.4, 5.2), gridspec_kw={"width_ratios": [1.15, 1.0]})
 
     short_names = {
@@ -237,7 +234,7 @@ def fig3_shock_matrix_and_attribution(baseline_dict: dict, shock_dicts: dict) ->
     ax1.set_yticklabels(labels, fontsize=9)
     ax1.invert_yaxis()
     ax1.set_xlabel("24-Month Cost Delta vs. Baseline ($ Millions, SIMULATED)")
-    ax1.set_title("A. Toggleable Shock Stress-Test Matrix (6 Scenarios)")
+    ax1.set_title("A. Cost Change Under Six Individual Shocks")
     ax1.set_xlim(min(min(cost_deltas) - 2.5, -3.0), max(cost_deltas) + 16.0)
     ax1.grid(True, axis="x", color=C_GRID, lw=0.7)
 
@@ -248,37 +245,47 @@ def fig3_shock_matrix_and_attribution(baseline_dict: dict, shock_dicts: dict) ->
         strategy="balanced",
         seed=42,
     ).to_dict()
-    nodes = combo["attribution_tree"]["nodes"]
-    cause_labels = {
-        "roadmap_demand_shift": "Roadmap Demand Shift",
-        "vendor_delivery_slip": "Vendor Delivery Slip",
-        "checkpoint_retention_expansion": "Checkpoint Retention",
-        "unrecorded_side_trade": "Unrecorded Side-Trades",
-        "chip_efficiency_shift": "Chip Efficiency Shift",
-        "sandbox_cpu_bloat": "Sandbox CPU Bloat",
+    tree = combo["attribution_tree"]
+    # Key colours by cause so a negative residual stays neutral after sorting.
+    palette = {
+        "roadmap_demand_shift": ("Roadmap Demand Shift", C_BLUE),
+        "vendor_delivery_slip": ("Vendor Delivery Slip", C_ORANGE),
+        "checkpoint_retention_expansion": ("Checkpoint Retention", C_AMBER),
+        "unrecorded_side_trade": ("Unrecorded Side-Trades", C_PURPLE),
+        "chip_efficiency_shift": ("Chip Efficiency Shift", C_TEAL),
+        "sandbox_cpu_bloat": ("Sandbox CPU Bloat", C_SKY),
+        "unexplained_residual": ("Unexplained Residual", C_SLATE),
     }
-    ordered = sorted(nodes, key=lambda n: n["variance_usd"], reverse=True)
-    c_names = [cause_labels.get(n["cause"], n["cause"]) for n in ordered]
+    ordered = sorted(tree["nodes"], key=lambda n: n["variance_usd"], reverse=True)
+    c_names, colors = zip(*(palette[n["cause"]] for n in ordered))
     c_vals = [n["variance_usd"] / 1e6 for n in ordered]
-    c_shares = [n["share_of_total"] * 100.0 for n in ordered]
     y2 = np.arange(len(c_names))
-    palette = [C_BLUE, C_ORANGE, C_AMBER, C_PURPLE, C_TEAL, C_SKY]
-
-    bars2 = ax2.barh(y2, c_vals, color=palette[: len(c_names)], height=0.58, edgecolor="#1E293B", linewidth=0.5)
-    for bar, v, sh in zip(bars2, c_vals, c_shares):
-        ax2.text(v + max(c_vals) * 0.02, bar.get_y() + bar.get_height() / 2, f"${v:.1f}M ({sh:.1f}%)", va="center", ha="left", fontsize=8.4, fontweight="bold", color=C_DARK)
+    ax2.barh(y2, c_vals, color=colors, height=0.58, edgecolor="#1E293B", linewidth=0.5)
+    ax2.axvline(0.0, color=C_DARK, lw=1.0)
+    lo, hi = min(0, min(c_vals)), max(0, max(c_vals))
+    span = hi - lo or 1.0
+    ax2.set_xlim(lo - 0.04 * span, hi + 0.65 * span)
+    for y_pos, value, node in zip(y2, c_vals, ordered):
+        amount = f"${abs(value):.2f}M"
+        if 0 < abs(value) < 0.005:
+            amount = f"${abs(node['variance_usd']):,.2f}"
+        if value < 0:
+            amount = "−" + amount
+        if tree["total_variance_usd"]:
+            pct = node["share_of_total"] * 100
+            amount += f" ({pct:.1f}%)" if abs(pct) < 10000 else f" ({pct:.1e}%)"
+        ax2.text(max(0, value) + 0.02 * span, y_pos, amount, va="center",
+                 fontsize=8.4, fontweight="bold", color=C_DARK)
 
     ax2.set_yticks(y2)
     ax2.set_yticklabels(c_names, fontsize=9)
     ax2.invert_yaxis()
-    ax2.set_xlabel("Attributed Dollar Variance ($ Millions, Zero-Sum Reconciled)")
-    ax2.set_title("B. Forecast-Error Attribution Tree (Compound Shock)")
-    ax2.set_xlim(0, max(c_vals) * 1.46)
+    ax2.set_xlabel("Cost Variance vs. Plan (USD Millions)")
+    ax2.set_title("B. Compound Shock Cost Attribution")
     ax2.grid(True, axis="x", color=C_GRID, lw=0.7)
 
-    fig.suptitle("Shock Resilience & Zero-Sum Variance Attribution (Vendor Slippage Isolated from Demand Error)", fontsize=13.0, fontweight="bold", y=1.02)
+    fig.suptitle("Cost Changes and Unexplained Variance Over 104 Weeks", fontsize=13.0, fontweight="bold", y=1.02)
     plt.tight_layout()
-    _badge(fig)
     _save(fig, "fig3_shock_matrix_and_attribution")
 
 
@@ -332,7 +339,6 @@ def fig4_non_accel_and_red_team(baseline_dict: dict, red_team_dict: dict) -> Non
 
     fig.suptitle("Financial Alignment (>=85% Driver-Mapped) & Contract Termination Radar Under NL Red-Teaming", fontsize=12.8, fontweight="bold", y=1.02)
     plt.tight_layout()
-    _badge(fig)
     _save(fig, "fig4_non_accel_and_red_team")
 
 
@@ -388,12 +394,11 @@ def fig5_datacenter_tco_financing(tco_report: dict) -> None:
 
     fig.suptitle("Transparent Data Center Envelope (Rack Space, IT Load, PUE) & Capital Stack Economics", fontsize=13.2, fontweight="bold", y=1.02)
     plt.tight_layout()
-    _badge(fig, "SIMULATED · Grounded in EXTERNAL JLL 2026 / Cushman & Wakefield / Uptime Institute Benchmarks")
     _save(fig, "fig5_datacenter_tco_financing")
 
 
 def fig6_empirical_scale_levers_and_chaos(emp_report: dict, chaos_report: dict) -> None:
-    """Figure 6: Empirical Scale Performance Levers & Llama-3 Fault Storm Availability."""
+    """Figure 6: Simulated scale levers, recovery assumptions and chaos checks."""
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(13.4, 5.1), gridspec_kw={"width_ratios": [1.25, 1.0]})
 
     steps = ["Baseline\n(68.2% GP)"] + [
@@ -419,9 +424,13 @@ def fig6_empirical_scale_levers_and_chaos(emp_report: dict, chaos_report: dict) 
     ax1.set_ylim(0, max(tco_vals) * 1.24)
     ax1.grid(True, axis="y", color=C_GRID, lw=0.7)
 
-    # Panel B: Llama 3 405B Empirical Fault Storm (MTBF=3.09h @ 16,384 H100s) + Chaos Suite Pass Rate
+    # Panel B uses assumed uptime and recovery times alongside the separate chaos checks.
     storm = emp_report["llama3_fault_storm_replay"]
-    cats = ["Manual Triage\n(45m MTTR)", "Automated Isolation\n+ Warm Spares\n(5m MTTR)", f"Ledgerline Chaos\nSuite ({chaos_report['passed_experiments']}/{chaos_report['total_experiments']}\nPass Rate)"]
+    cats = [
+        f"Manual recovery\n({storm['assumed_manual_recovery_hours']} h)",
+        f"Automated recovery\n({storm['assumed_automated_recovery_hours']} h)",
+        f"Chaos checks passed\n({chaos_report['passed_experiments']}/{chaos_report['total_experiments']})",
+    ]
     vals = [
         storm["manual_recovery_availability"] * 100.0,
         storm["automated_isolation_availability"] * 100.0,
@@ -432,7 +441,7 @@ def fig6_empirical_scale_levers_and_chaos(emp_report: dict, chaos_report: dict) 
     for bar, v in zip(b2, vals):
         ax2.text(bar.get_x() + bar.get_width() / 2, v + 2.0, f"{v:.1f}%", ha="center", va="bottom", fontsize=9.2, fontweight="bold", color=C_DARK)
 
-    ax2.set_title("B. Llama-3 Fault Storm (Derived 3.09h/Int.) & Chaos Checks")
+    ax2.set_title(f"B. Recovery model ({storm['assumed_uptime_hours']} h assumed uptime) and checks")
     ax2.set_xticks(x2)
     ax2.set_xticklabels(cats, fontsize=8.6)
     ax2.set_ylabel("Effective Availability / Chaos Pass Rate (%)")
@@ -441,11 +450,15 @@ def fig6_empirical_scale_levers_and_chaos(emp_report: dict, chaos_report: dict) 
 
     fig.suptitle("Scale Performance Assumptions (Informed by Llama 3 / MegaScale / Acme) & Chaos Verification", fontsize=12.6, fontweight="bold", y=1.02)
     plt.tight_layout()
-    _badge(fig, "SIMULATED Replay · Assumptions Informed by EXTERNAL arXiv:2407.21783, 2402.15627 & 2403.07648")
-    _save(fig, "fig6_empirical_scale_levers_and_chaos")
+    with plt.rc_context({"svg.hashsalt": "ledgerline-figure-6"}):
+        _save(
+            fig,
+            "fig6_empirical_scale_levers_and_chaos",
+            source="SIMULATED recovery times. Published inputs from arXiv:2407.21783v3, 2402.15627 and 2403.07648",
+        )
 
 
-def main() -> None:
+def _render() -> None:
     baseline = run_simulation(horizon_weeks=104, shocks=[], strategy="balanced", seed=42).to_dict()
     shock_dicts = {
         name: run_simulation(horizon_weeks=104, shocks=[name], strategy="balanced", seed=42).to_dict()
@@ -488,5 +501,87 @@ def main() -> None:
     print(f"Wrote reproducible metrics snapshot to {out_json.name}")
 
 
+def _canonical_svg(path: Path) -> str:
+    """Normalize only the observed serialization differences between the two renderers."""
+    text = path.read_text(encoding="utf-8")
+    text = re.sub(r"<dc:date>[0-9T:.+-]+</dc:date>", "<dc:date/>", text, count=1)
+    text = re.sub(r"(<dc:title>Matplotlib v)(?:3\.9\.4|3\.10\.7)(, https://matplotlib.org/</dc:title>)",
+                  r"\1renderer\2", text, count=1)
+    text = re.sub(r'id="FillBetweenPolyCollection_(\d+)"', r'id="PolyCollection_\1"', text)
+
+    # Preserve the mapping from every reference to its definition. Never remove
+    # the IDs wholesale, which could hide a changed marker or clipping path.
+    ids = re.findall(r' id="([mp][0-9a-f]{10})"', text)
+    if len(ids) != len(set(ids)):
+        raise ValueError(f"{path.name}: duplicate generated SVG id")
+    for index, name in enumerate(ids):
+        token = f"generated-{name[0]}-{index}"
+        text = text.replace(f' id="{name}"', f' id="{token}"')
+        text = text.replace(f'xlink:href="#{name}"', f'xlink:href="#{token}"')
+        text = text.replace(f"url(#{name})", f"url(#{token})")
+    text = re.sub(r'(<use xlink:href="#[^"]+" )transform="translate\(([0-9.]+) 0\)"/>',
+                  r'\1x="\2"/>', text)
+    return re.sub(r" +\n", "\n", text)
+
+
+def _same_artifact(built: Path, committed: Path) -> bool:
+    if not committed.is_file():
+        return False
+    if built.suffix == ".svg":
+        return _canonical_svg(built) == _canonical_svg(committed)
+    if built.suffix == ".png":
+        with Image.open(built) as a, Image.open(committed) as b:
+            # Compare all decoded bytes, including alpha and transparent pixels.
+            def details(image: Image.Image) -> tuple:
+                return image.mode, image.size, {k: v for k, v in image.info.items() if k != "Software"}
+
+            return details(a) == details(b) and a.tobytes() == b.tobytes()
+    return built.read_bytes() == committed.read_bytes()
+
+
+def main(argv: list[str] | None = None) -> int:
+    global FIG_DIR
+    parser = argparse.ArgumentParser(description=__doc__)
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--check", action="store_true", help="Rebuild in a temporary directory and check committed assets.")
+    mode.add_argument("--output-dir", type=Path, help="Write fresh canonical artifacts to a separate directory.")
+    args = parser.parse_args(argv)
+    required = {"matplotlib": "3.10.7", "numpy": "2.3.3", "Pillow": "11.3.0"}
+    for name, pin in required.items():
+        if version(name) != pin:
+            parser.error(f"{name}=={pin} required, found {version(name)}. Install the figures extra.")
+    committed = FIG_DIR
+    with tempfile.TemporaryDirectory() as scratch:
+        built = Path(scratch)
+        try:
+            FIG_DIR = built
+            _render()
+        finally:
+            FIG_DIR = committed
+        names = {f.name for f in built.iterdir()}
+        if sum(n.endswith(".svg") for n in names) != 6 or sum(n.endswith(".png") for n in names) != 6:
+            raise RuntimeError("expected six PNG and six SVG figures")
+        if "paper_metrics.json" not in names:
+            raise RuntimeError("missing metrics snapshot")
+        if args.output_dir is not None:
+            args.output_dir.mkdir(parents=True, exist_ok=True)
+            for name in sorted(names):
+                shutil.copyfile(built / name, args.output_dir / name)
+            return 0
+        changed = [name for name in sorted(names) if not _same_artifact(built / name, committed / name)]
+        if args.check:
+            unexpected = {p.name for ext in ("*.png", "*.svg") for p in committed.glob(ext)} - names
+            if changed or unexpected:
+                print("Figure drift in " + ", ".join(changed + sorted(unexpected)), file=sys.stderr)
+                return 1
+            print("Verified six PNG rasters, six normalized SVGs and exact paper_metrics.json.")
+        else:
+            # Avoid serialization-only changes to earlier published assets.
+            committed.mkdir(parents=True, exist_ok=True)
+            for name in changed:
+                shutil.copyfile(built / name, committed / name)
+    return 0
+
+
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

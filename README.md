@@ -24,10 +24,12 @@ AI infrastructure planning fails when organizations conflate forecasts, procurem
 - **Counterfactual "Regret Replay" Engine:** Rewinds 24 months across Conservative Base+Spot, Balanced, and Aggressive Fixed commitment mixes to quantify exact dollar regret.
 - **Internal Compute Reclamation Market / Credit Ledger:** Mints `1.25x` priority burst credits for teams voluntarily releasing unused quotas early.
 - **Contract Clause & Termination Radar:** Ties physical bring-up delays directly to contractual SLA termination deadlines and recoverable capital ($M).
-- **Forecast-Error Attribution Tree:** Decomposes total dollar variance into chip efficiency shifts, sandbox CPU bloat, unrecorded side-trades, vendor delays, and roadmap shifts.
+- **Forecast-Error Attribution Tree:** Reconciles signed cost variance against six evidenced causes and an explicit unexplained residual.
 - **Natural-Language Scenario Red-Teamer:** Parses planner stress queries (e.g., *"What breaks if Q3 100MW slips 90 days while agentic inference grows 40%?"*) into deterministic shock runs with full lineage.
 
 ## Quickstart
+
+[Plan monthly POP racks, white space and power](docs/pop-planning/README.md) over 36 and 60 months with editable synthetic roadmaps and acquisition alternatives.
 
 ```bash
 # Run full invariant, conservation, and 24-month simulation test suite
@@ -42,12 +44,95 @@ PYTHONPATH=src python3 -m ledgerline.cli regret-replay
 # Run Natural-Language Scenario Red-Teamer
 PYTHONPATH=src python3 -m ledgerline.cli red-team "What breaks if Q3 tranche slips 90 days while agentic inference grows 40%?"
 
-# Export fresh JSON bundle for the interactive web product
+# Export the CLI study for inspection
 PYTHONPATH=src python3 -m ledgerline.cli export-web-data --out web/data/ledgerline_bundle.json
 
-# Open the interactive web app (zero external CDN dependencies)
-open web/index.html
+# Refresh the dashboard study and its integrity pin, then verify both
+PYTHONPATH=src python3 web/export_attribution.py
+PYTHONPATH=src python3 web/export_attribution.py --check
 ```
+
+## Capacity shortfall report
+
+This report explains why jobs waited in one cluster, and names the cheapest listed action that meets the deadlines. It does not weigh that cost against what the jobs are worth. It reads a file of exported events. It changes nothing.
+
+```bash
+PYTHONPATH=src python3 -m ledgerline.shortfall report examples/shortfall/two-jobs.json --json report.json
+```
+
+The command prints a memo and writes the full report as JSON. The example has two 16-GPU jobs, one late node, and one node on a different fabric. The report says to wait: the second job still meets its deadline, and every repair costs money. In `tight-deadline.json` the deadline is closer, and the job needs both repairs.
+
+The expected results are [two-jobs.memo.md](examples/shortfall/two-jobs.memo.md) and [tight-deadline.memo.md](examples/shortfall/tight-deadline.memo.md). The formats are defined in `shortfall_input_v1.schema.json` and `shortfall_report_v1.schema.json`, in `src/ledgerline/schemas/`.
+
+- Records that became known after the decision time are listed but not used.
+- Records that conflict are set aside. The report then asks for a correction and recommends nothing.
+- If the submission log is incomplete, the report does not treat idle GPUs as low demand.
+- A job on more than one node needs a fabric with a dated bandwidth figure that meets the job's minimum. If that figure is missing, the report asks for it and recommends no purchase. A job that can spread sets `needs_one_fabric` to false, and the report lists it.
+- Every node and fabric names its site. Two sites are never treated as one fabric.
+- Replays place whole nodes in arrival order, without preemption. They are modeled. Each job's wait in the replay must be within five minutes of its recorded wait, or within 1% of the window if that is shorter. Otherwise the report says the cause is not established. Small differences add up on a busy cluster, so use a short window.
+- With more than eight options, only combinations of up to three are tried, and the report says so.
+- The report covers one cluster, one hardware family and one workload class. It does not estimate savings.
+
+Kueue users can turn their queue into request and attempt events:
+
+```bash
+kubectl get workloads -A -o json > workloads.json
+PYTHONPATH=src python3 -m ledgerline.shortfall kueue workloads.json --exported-at 2026-12-22T06:00:00Z --min-gbps 400 --fabric-level example.com/fabric
+```
+
+Replace `example.com/fabric` with the node label that marks one fabric in your cluster. The output has `events` and `skipped`. Copy the events into your file. If `skipped` is not empty, set the submission log status to `partial`, because the report cannot see those jobs. It skips jobs with no NVIDIA GPUs, no recorded nodes or no time limit (`--assume-hours` fills in a time limit).
+
+Add the delivery, cost and deadline records yourself, because Kueue does not hold them. It keeps only the latest attempt of each job. `examples/shortfall/kueue-workloads.json` is a trimmed export from Kueue 0.21.2 running on made-up nodes.
+
+To check a prediction later, run `PYTHONPATH=src python3 -m ledgerline.shortfall score report.json later-events.json`. It shows the error for the recommended plan and for waiting.
+
+## Weekly alert evidence
+
+Supply tranches, allocation records, agent proposals, lineage nodes, weekly records and alerts accept only `SIMULATED` or `MEASURED`. Weekly telemetry keeps legacy labels for replay. A weekly record or alert reports `MEASURED` only when every reading it uses is marked `MEASURED`. Any other label, including `PRODUCTION_QUALIFIED`, counts as `SIMULATED` in feedback. Production qualification requires human review.
+
+A low-use alert needs three consecutive weeks in which the team's use was observed and stayed below 35% of its quota.
+
+| Input | Result |
+|---|---|
+| The same week arrives again | Counted once |
+| Different values for a week at the same `revision` | `ConflictingTelemetryError`. The error lists the conflicting weeks and holds the results for all others |
+| A higher `revision` for a week | That week and the weeks after it are evaluated again. `FeedbackLoopEngine.alert_history` keeps each alert that was raised or retracted |
+| A team has no reading | The streak ends. The team is listed in `coverage_gaps` and the occupancy gap is `None` |
+| A week never arrives | The streak ends. `missing_weeks(records)` lists it |
+| The team could not have reached 35% of its quota with the available capacity left by other teams | The week does not count as low. `supply_limited` lists every team that could not use its whole quota |
+| Weeks with different evidence classes | The alert takes the weakest class |
+| `team_coverage` below 1 | The week counts as low only if use would stay below 35% with the unobserved time fully used |
+| The hold's TTL has expired | Alert, whether or not use was observed. No reclaim proposal unless use that week is known to be above or below 35% |
+
+`week` is a running count, so do not send calendar week numbers. The reclaim agent acts only on alerts from the week it is run for. Pass the latest week with complete readings.
+
+WAPE, signed bias and weekly percentage error are `None` in Python and `NULL` in SQL when actual hours are zero. The absolute error is still reported.
+
+**Migration.** Older telemetry left out teams with no reading, and the engine treated them as zero. `migrate_v1_telemetry(record, absent_teams=...)` makes you choose `"measured_zero"` or `"unobserved"`. Code that formats WAPE, bias or an occupancy gap must handle `None`. In the lineage graph, occupancy nodes now store demand, owned occupied hours and modeled spot hours separately, so root hashes differ from earlier versions. To roll back, revert the change. The earlier code does not accept the `revision` and `team_coverage` fields.
+
+A stored database keeps its old tables and views, because `views.sql` uses `IF NOT EXISTS`. Back it up, then run this once in SQLite:
+
+```sql
+DROP VIEW IF EXISTS v_weekly_plan_vs_reality;
+DROP VIEW IF EXISTS v_forecast_error_metrics;
+ALTER TABLE weekly_plan_vs_reality RENAME TO weekly_plan_vs_reality_old;
+```
+
+Run `views.sql` again and copy the rows back with `INSERT INTO weekly_plan_vs_reality SELECT * FROM weekly_plan_vs_reality_old`. In DuckDB and BigQuery, drop the same two views, run `ALTER TABLE weekly_plan_vs_reality ALTER COLUMN raw_occupancy_gap_hours DROP NOT NULL`, then run that dialect's `views.sql`. The DuckDB steps were run on 2.0.1. The BigQuery steps have not been run.
+
+**Limits.** Low use caused by fragmentation still raises an alert, so check for a `fragmented_slice` alert in the same week. An expired hold that is still in use raises an alert and can lead to a reclaim proposal. A person must approve it.
+
+Open [web/index.html](web/index.html) locally. The static dashboard reads `web/data/attribution.js` for signed cost variance against plan. The separate CLI export `web/data/ledgerline_bundle.json` is for offline analysis. When the engine changes, regenerate both files and keep the updated pin in `web/index.html` with them. See [the 64 simulated shock combinations and the separate browser model](web/README.md#reading-the-two-cost-views).
+
+## Billing Reconciliation & Commitment Decisions (`SIMULATED`)
+
+`ledgerline billing-decision` reconciles synthetic invoices, explains spend changes, tests which on-demand work could move onto idle commitments, and recommends hold, buy, reduce at renewal or defer, with a schema-validated JSON report and a Markdown memo. Paid idle value, the theoretical overlap ceiling and evidence-supported avoidable spend are reported separately. See [docs/billing/README.md](docs/billing/README.md) and the [audit and gap matrix](docs/billing/GAP_MATRIX.md).
+
+```bash
+PYTHONPATH=src python3 -m ledgerline.cli billing-decision --out-dir reports/billing
+```
+
+Add `--no-simulation` to reproduce the [sample memo](docs/billing/sample-output/billing_decision_memo.md). Run `python3 tests/offline_wheel_smoke.py` with the [local build dependencies](docs/billing/README.md#run-it) to check the installed CLI outside the source tree.
 
 ## Repository Layout
 

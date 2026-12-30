@@ -42,14 +42,6 @@ _CANONICAL_DATE_MARKERS = (
     ".isoformat() !=",
     ".isoformat() ==",
 )
-_FINITE_MARKERS = (
-    "isfinite",
-    "math.inf",
-    'float("inf")',
-    "float('inf')",
-    "_is_finite",
-    "_require_finite",
-)
 _FORBIDDEN_BYPASS_TOKENS = (
     "--dangerously-skip-permissions",
     "--allow-dangerously-skip-permissions",
@@ -261,44 +253,150 @@ def check_dg003_canonical_iso_date(path: str, tree: ast.AST, lines: Sequence[str
     return out
 
 
+def _simple_binding(expr: ast.expr, parents: Dict[int, ast.AST]) -> ast.expr:
+    """Resolve the nearest unconditional assignment. A possible intervening write invalidates it."""
+    if not isinstance(expr, ast.Name):
+        return expr
+    child: ast.AST = expr
+    while (scope := parents.get(id(child))) is not None:
+        if isinstance(child, ast.stmt):
+            for _, block in ast.iter_fields(scope):
+                if not isinstance(block, list) or child not in block:
+                    continue
+                # A global constant can be defined after the function that reads it.
+                prior = block if isinstance(scope, ast.Module) else block[:block.index(child)]
+                for stmt in reversed(prior):
+                    if stmt is child:
+                        continue
+                    if isinstance(stmt, (ast.Assign, ast.AnnAssign)) and stmt.value is not None:
+                        targets = stmt.targets if isinstance(stmt, ast.Assign) else [stmt.target]
+                        if any(isinstance(t, ast.Name) and t.id == expr.id for t in targets):
+                            return stmt.value
+                    if any(isinstance(n, ast.Name) and n.id == expr.id and isinstance(n.ctx, (ast.Store, ast.Del))
+                           for n in ast.walk(stmt)):
+                        return expr
+        if isinstance(scope, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)) and any(
+            isinstance(arg, ast.arg) and arg.arg == expr.id for arg in ast.iter_child_nodes(scope.args)
+        ):
+            return expr
+        if isinstance(scope, (ast.For, ast.AsyncFor)) and any(
+            isinstance(n, ast.Name) and n.id == expr.id for n in ast.walk(scope.target)
+        ):
+            return expr
+        child = scope
+    return expr
+
+
+def _exact_arithmetic(expr: ast.expr, parents: Dict[int, ast.AST]) -> bool:
+    """Ledgerline's exact() refuses non-finite inputs and returns a Fraction."""
+    if isinstance(expr, ast.BinOp) and isinstance(expr.op, (ast.Add, ast.Sub, ast.Mult)):
+        return _exact_arithmetic(expr.left, parents) and _exact_arithmetic(expr.right, parents)
+    value = _simple_binding(expr, parents)
+    return isinstance(value, ast.Call) and isinstance(value.func, ast.Name) and value.func.id == "exact"
+
+
 def check_dg004_nan_safe_thresholds(path: str, tree: ast.AST, lines: Sequence[str]) -> List[Violation]:
-    """DG004: Functions comparing abs(pnl/limit/fraction) > threshold must verify math.isfinite."""
+    """DG004: Functions comparing abs(pnl/limit/fraction) > threshold must verify finiteness."""
     out: List[Violation] = []
-    for fn in ast.walk(tree):
-        if not isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)):
+    parents = _build_parent_map(tree)
+    markers = ("pnl", "impact", "limit", "threshold", "fraction", "margin")
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Compare):
             continue
-        fn_src = _source_segment(lines, fn)
-        if any(m in fn_src for m in _FINITE_MARKERS):
+        calls = [n for n in ast.walk(node) if isinstance(n, ast.Call) and _call_name(n) == "abs" and n.args]
+        if not calls:
             continue
-        for node in ast.walk(fn):
-            if not isinstance(node, ast.Compare):
-                continue
-            cmp_src = _source_segment(lines, node)
-            if "abs(" in cmp_src and any(
-                k in cmp_src.lower() for k in ("pnl", "impact", "limit", "threshold", "fraction", "margin")
-            ):
-                if "DG004" not in _ignored_rules(lines, node.lineno):
-                    out.append(
-                        Violation(
-                            "DG004",
-                            path,
-                            node.lineno,
-                            "Threshold comparison with abs() lacks math.isfinite guard (NaN silently fails open)",
-                        )
-                    )
+        names = [
+            n.id if isinstance(n, ast.Name) else n.attr if isinstance(n, ast.Attribute) else n.slice.value
+            for n in ast.walk(node)
+            if isinstance(n, (ast.Name, ast.Attribute))
+            or (isinstance(n, ast.Subscript) and isinstance(n.slice, ast.Constant) and isinstance(n.slice.value, str))
+        ]
+        if not any(marker in name.lower() for marker in markers for name in names):
+            continue
+        # A constant rational tolerance is safe only with checked exact arithmetic.
+        bound = node.comparators[0]
+        if (
+            len(node.ops) == 1 and node.left is calls[0]
+            and isinstance(bound, ast.Call) and _call_name(bound) == "Fraction"
+            and len(bound.args) == 2 and all(isinstance(x, ast.Constant) and type(x.value) is int for x in bound.args)
+            and _exact_arithmetic(calls[0].args[0], parents)
+        ):
+            continue
+        scope = parents.get(id(node))
+        while scope is not None and not isinstance(scope, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            scope = parents.get(id(scope))
+        if scope is None:
+            continue
+        if _finite_guard(scope, node, calls[0].args[0], parents):
+            continue
+        if "DG004" not in _ignored_rules(lines, node.lineno):
+            out.append(Violation("DG004", path, node.lineno,
+                                 "Threshold comparison with abs() lacks math.isfinite guard (NaN silently fails open)"))
     return out
+
+
+def _finite_guard(
+    scope: ast.FunctionDef | ast.AsyncFunctionDef, comparison: ast.Compare,
+    quantity: ast.expr, parents: Dict[int, ast.AST],
+) -> bool:
+    """Look for actual preceding checks in this function. Direct parameters need their own check."""
+    parameters = {arg.arg for arg in ast.iter_child_nodes(scope.args) if isinstance(arg, ast.arg)}
+    for call in ast.walk(scope):
+        if not isinstance(call, ast.Call) or not call.args:
+            continue
+        if (call.lineno, call.col_offset) >= (comparison.lineno, comparison.col_offset):
+            continue
+        if _call_name(call) not in ("isfinite", "math.isfinite", "_is_finite", "_is_finite_number", "_require_finite"):
+            continue
+        if isinstance(quantity, ast.Name) and quantity.id in parameters:
+            if not any(isinstance(arg, ast.Name) and arg.id == quantity.id for arg in call.args):
+                continue
+            if any(
+                isinstance(n, ast.Name) and n.id == quantity.id and isinstance(n.ctx, ast.Store)
+                and (call.lineno, call.col_offset) < (n.lineno, n.col_offset) < (comparison.lineno, comparison.col_offset)
+                for n in ast.walk(scope)
+            ):
+                continue
+        cur = parents.get(id(call))
+        while isinstance(cur, (ast.UnaryOp, ast.BoolOp)):
+            cur = parents.get(id(cur))
+        if not isinstance(cur, (ast.If, ast.IfExp, ast.While, ast.Return, ast.Assert)) and _call_name(call) != "_require_finite":
+            continue
+        while cur is not None and not isinstance(cur, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)):
+            cur = parents.get(id(cur))
+        if cur is scope:
+            return True
+    return False
+
+
+def _immutable_literal(value: ast.expr) -> bool:
+    return isinstance(value, ast.Constant) or (
+        isinstance(value, ast.Tuple) and all(_immutable_literal(v) for v in value.elts)
+    )
 
 
 def check_dg005_no_mutable_global_leak(path: str, tree: ast.AST, lines: Sequence[str]) -> List[Violation]:
     """DG005: Returning or embedding UPPER_CASE mutable global dict/list without deepcopy."""
     mutable_globals: Set[str] = set()
+    flat_dicts: Dict[str, ast.Name] = {}
     for stmt in getattr(tree, "body", ()):
         if isinstance(stmt, ast.Assign) and isinstance(stmt.value, (ast.Dict, ast.List)):
             for tgt in stmt.targets:
                 if isinstance(tgt, ast.Name) and tgt.id.isupper() and len(tgt.id) >= 3:
                     mutable_globals.add(tgt.id)
+                    if isinstance(stmt.value, ast.Dict) and all(_immutable_literal(v) for v in stmt.value.values):
+                        flat_dicts[tgt.id] = tgt
     if not mutable_globals:
         return []
+    # After a rebind, a write, or a method call the literal no longer proves
+    # that the dictionary contains only immutable values.
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store) and flat_dicts.get(node.id) is not node:
+            flat_dicts.pop(node.id, None)
+        if isinstance(node, (ast.Subscript, ast.Attribute)) and isinstance(node.value, ast.Name):
+            if isinstance(node, ast.Attribute) or isinstance(node.ctx, ast.Store):
+                flat_dicts.pop(node.value.id, None)
     out: List[Violation] = []
     for fn in ast.walk(tree):
         if not isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)):
@@ -315,8 +413,11 @@ def check_dg005_no_mutable_global_leak(path: str, tree: ast.AST, lines: Sequence
                         )
                     )
             if isinstance(node, ast.Dict):
-                for val in node.values:
+                for key, val in zip(node.keys, node.values):
                     if isinstance(val, ast.Name) and val.id in mutable_globals:
+                        # ** copies the mapping. Mutable children can still escape.
+                        if key is None and val.id in flat_dicts:
+                            continue
                         if "DG005" not in _ignored_rules(lines, val.lineno):
                             out.append(
                                 Violation(
@@ -402,6 +503,38 @@ def check_dg007_evidence_discipline(path: str, tree: ast.AST, lines: Sequence[st
     return out
 
 
+def _business_qualification(fn: ast.FunctionDef | ast.AsyncFunctionDef, calls: Set[str]) -> bool:
+    """Recognize typed offer checks and island ranking that consume existing qualifications."""
+    args = [*fn.args.posonlyargs, *fn.args.args, *fn.args.kwonlyargs]
+    if fn.args.vararg or fn.args.kwarg or any(arg.annotation is None for arg in args):
+        return False
+    types = tuple(ast.unparse(arg.annotation) for arg in args)
+    if any("fabric" in arg.arg.lower() or "fabric" in kind.lower() for arg, kind in zip(args, types)):
+        return False
+    for node in ast.walk(fn):
+        if isinstance(node, ast.Constant) and node.value in ("fabric-qualification/v1", "fabric_qualified", "fabric"):
+            return False
+        if isinstance(node, ast.Attribute) and node.attr in ("fabric", "fabric_profile", "fabric_claim"):
+            return False
+    if fn.name == "qualify_offer" and types == ("CapacityOffer", "WorkloadRequirement"):
+        return any(
+            isinstance(node, ast.Compare)
+            and isinstance(node.left, ast.Attribute)
+            and isinstance(node.left.value, ast.Name)
+            and node.left.value.id == args[0].arg
+            and node.left.attr == "fabric_qualified"
+            and isinstance(node.ops[0], (ast.Is, ast.IsNot))
+            and isinstance(node.comparators[0], ast.Constant)
+            and node.comparators[0].value is True
+            for node in ast.walk(fn)
+        )
+    return (
+        fn.name == "qualify"
+        and types[:2] == ("Job", "Sequence[Island]")
+        and {"_island_checks", "_site_checks"} <= calls
+    )
+
+
 def check_dg008_contract_v1_and_no_legacy_keys(path: str, tree: ast.AST, lines: Sequence[str]) -> List[Violation]:
     """DG008: Ban legacy requires_checkpoint_storage key and ensure fabric gates call canonical Contract v1."""
     out: List[Violation] = []
@@ -426,17 +559,16 @@ def check_dg008_contract_v1_and_no_legacy_keys(path: str, tree: ast.AST, lines: 
         for fn in ast.walk(tree):
             if not isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)):
                 continue
-            if re.search(r"(?:^|_)(qualify|qualification|fabric_gate)(?:_|$)", fn.name):
-                fn_src = _source_segment(lines, fn)
-                if not any(
-                    c in fn_src
-                    for c in (
-                        "validate_fabric_qualification_v1",
-                        "check_workload_fabric_requirements",
-                        "check_workload_requirements",
-                        "qualify_coherent_fabric",
-                    )
-                ):
+            if re.search(r"(?:^|_)(qualify|qualification|fabric_gates?)(?:_|$)", fn.name):
+                calls = {_call_name(node).split(".")[-1] for node in ast.walk(fn) if isinstance(node, ast.Call)}
+                if _business_qualification(fn, calls):
+                    continue
+                if not calls.intersection({
+                    "validate_fabric_qualification_v1", "check_workload_fabric_requirements",
+                    "check_workload_requirements", "qualify_coherent_fabric",
+                    "validate_fabric_qualification_profile", "validate_fabric_qualification_claim",
+                    "validate_fabric_qualification_document",
+                }):
                     if "DG008" not in _ignored_rules(lines, fn.lineno):
                         out.append(
                             Violation("DG008", path, fn.lineno, f"Fabric gate {fn.name}() must call canonical Contract v1 check")
@@ -446,16 +578,46 @@ def check_dg008_contract_v1_and_no_legacy_keys(path: str, tree: ast.AST, lines: 
 
 def check_dg009_no_shadow_preview_economics(path: str, tree: ast.AST, lines: Sequence[str]) -> List[Violation]:
     """DG009: Stage adapters with unmounted stub mode must withhold economics rather than fabricate quotes (AS-M8-1)."""
-    full_src = "\n".join(lines)
-    if "contract_stub_component_unmounted" not in full_src:
+    unmounted = "contract_stub_component_unmounted"
+    docs = _collect_docstring_node_ids(tree)
+    strings = {
+        n.value for n in ast.walk(tree)
+        if isinstance(n, ast.Constant) and isinstance(n.value, str) and id(n) not in docs
+    }
+    if unmounted not in strings:
         return []
-    has_withhold = (
-        "economics_unavailable_reason" in full_src
-        or "_withhold_economics" in full_src
-        or "preview_only" in full_src
-        or "contract_preview" in full_src
+    # Keep the module-level check for adapters that clear metrics in a helper.
+    has_withhold = bool(strings & {"economics_unavailable_reason", "preview_only", "contract_preview"}) or any(
+        isinstance(n, ast.Call) and _call_name(n).split(".")[-1] == "_withhold_economics" for n in ast.walk(tree)
     )
-    if not has_withhold:
+
+    # Direct returns expose the values as written, even if the module also has
+    # a withholding helper or a preview label. Leave staged mutations to runtime checks.
+    parents = _build_parent_map(tree)
+    out: List[Violation] = []
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Return) or not isinstance(node.value, ast.Dict):
+            continue
+        fields = {
+            key.value: node.value.values[i] for i, key in enumerate(node.value.keys)
+            if isinstance(key, ast.Constant) and isinstance(key.value, str)
+        }
+        modes = (_simple_binding(fields[k], parents) for k in ("mode", "binding_mode") if k in fields)
+        if not any(isinstance(m, ast.Constant) and m.value == unmounted for m in modes):
+            continue
+        for key, expr in fields.items():
+            if key not in {
+                "goodput", "goodput_ratio", "effective_goodput_ratio", "annualized_goodput_gain_pp",
+                "useful_accelerator_hours", "useful_petabits_delivered", "saved_useful_accel_hours_per_fault",
+                "fragmentation_waste_usd", "payback_months", "tokens_per_minute_at_slo",
+            } and not (key.startswith(("cost_", "price_")) and key.endswith("_usd")):
+                continue
+            value = _simple_binding(expr, parents)
+            if isinstance(value, ast.Constant) and value.value is None:
+                has_withhold = True
+            else:
+                out.append(Violation("DG009", path, expr.lineno, f"Unmounted preview must withhold {key} (AS-M8-1)"))
+    if not has_withhold and not out:
         return [
             Violation(
                 "DG009",
@@ -464,7 +626,7 @@ def check_dg009_no_shadow_preview_economics(path: str, tree: ast.AST, lines: Seq
                 "Module defines contract_stub_component_unmounted without explicit preview/economics withholding (AS-M8-1)",
             )
         ]
-    return []
+    return out
 
 
 def check_dg010_control_plane_safety(path: str, tree: ast.AST, lines: Sequence[str]) -> List[Violation]:

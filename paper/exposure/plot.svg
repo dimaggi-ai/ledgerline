@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 223" role="img">
+<title>Exposure and event counts</title><rect width="860" height="223" fill="#f5f8fb"/>
+<g fill="#142d44" font-family="sans-serif">
+<text x="22" y="35" font-size="24" font-weight="bold">Exposure and event counts</text>
+<text x="22" y="65" font-size="16">DERIVED · published observations  /  Window hours per event</text>
+<text x="22" y="105" font-size="17">Unexpected events</text>
+<rect x="320" y="88" width="407" height="23" fill="#e1e8ef"/>
+<rect x="320" y="88" width="359.681" height="23" fill="#096b68"/>
+<text x="831" y="105" text-anchor="end" font-size="17">3.093</text>
+<text x="22" y="147" font-size="17">All interruptions</text>
+<rect x="320" y="130" width="407" height="23" fill="#e1e8ef"/>
+<rect x="320" y="130" width="323.404" height="23" fill="#335997"/>
+<text x="831" y="147" text-anchor="end" font-size="17">2.781</text>
+<text x="320" y="204" font-size="15">0</text><text x="727" y="204" text-anchor="end" font-size="15">3.5</text></g></svg>

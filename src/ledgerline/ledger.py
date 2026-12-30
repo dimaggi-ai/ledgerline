@@ -16,6 +16,7 @@ from dataclasses import asdict, dataclass
 from typing import Any
 
 from ledgerline.fabric import ACCELERATOR_FAMILIES, FAMILY_NAMES
+from ledgerline.lineage import validate_record_evidence
 
 CONSERVATION_TOLERANCE = 1e-6
 HOURS_PER_WEEK = 168.0
@@ -54,6 +55,7 @@ class CapacityConservationRecord:
     evidence_class: str = "SIMULATED"
 
     def __post_init__(self) -> None:
+        validate_record_evidence(self.evidence_class, error_type=ConservationError)
         if isinstance(self.week, bool) or not isinstance(self.week, int) or self.week < 1:
             raise ConservationError(f"week must be an integer >= 1 (got {self.week}).")
         if self.family not in ACCELERATOR_FAMILIES:

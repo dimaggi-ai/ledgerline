@@ -35,6 +35,8 @@ from ledgerline.commitments import (
     ReadinessCalendar,
     SupplyTranche,
     TerminationRadarAlert,
+    checked_delivery_delays,
+    earliest_usable_week,
     scan_contract_termination_radar,
 )
 from ledgerline.fabric import (
@@ -512,6 +514,13 @@ def _build_supply_tranches(
         snapped = max(domain, ((raw + domain - 1) // domain) * domain)
         return min(snapped, spec.scale_out.max_accelerators_per_fabric)
 
+    def _cpu_cores(fam: str, acc: int, start_week: int) -> float:
+        """Cores the plan needs for `acc` accelerators of this family, from `start_week` to the horizon."""
+        window = [w for w in baseline_forecast if w.week >= start_week]
+        fam_cores = sum(w.host_cpu_cores_by_family[fam].p50 for w in window)
+        fam_accelerators = sum(w.accelerators_by_family[fam].p50 for w in window)
+        return round(acc * fam_cores / max(fam_accelerators, 1.0), 2)
+
     tranches: list[SupplyTranche] = []
     # Base tranches active from week 1
     for fam, tid in (
@@ -534,7 +543,7 @@ def _build_supply_tranches(
                 readiness_calendar=ReadinessCalendar(1, 1, 1, 1, 1),
                 sla_termination_grace_weeks=4,
                 hourly_rate_usd=spec.hourly_fixed_usd,
-                co_sized_cpu_cores=round(acc * 26.0, 2),
+                co_sized_cpu_cores=_cpu_cores(fam, acc, 1),
                 co_sized_storage_tbps=round(acc * ckpt_gbps / 8000.0 + 0.4, 4),
                 co_sized_egress_tb_wk=round(acc * 3.5, 2),
                 fabric_spec=spec,
@@ -577,7 +586,7 @@ def _build_supply_tranches(
                 ),
                 sla_termination_grace_weeks=grace_w,
                 hourly_rate_usd=spec.hourly_fixed_usd,
-                co_sized_cpu_cores=round(acc * 26.0, 2),
+                co_sized_cpu_cores=_cpu_cores(fam, acc, start_w),
                 co_sized_storage_tbps=round(acc * ckpt_gbps / 8000.0 + 0.4, 4),
                 co_sized_egress_tb_wk=round(acc * 3.5, 2),
                 fabric_spec=spec,
@@ -618,15 +627,12 @@ def run_simulation(
 
     # Aggregate shock parameters
     demand_shocks: list[DemandShock] = list(custom_demand_shocks) if custom_demand_shocks else []
-    vendor_delays: dict[str, int] = dict(custom_vendor_delays) if custom_vendor_delays else {}
     standby_delay_weeks = 0
     hoarding_active = False
 
     for name in shock_names:
         preset = SHOCK_PRESETS[name]
         demand_shocks.extend(preset["demand_shocks"])
-        for tid, delay in preset["vendor_delays"].items():
-            vendor_delays[tid] = max(vendor_delays.get(tid, 0), int(delay))
         standby_delay_weeks = max(standby_delay_weeks, int(preset["standby_delay_weeks"]))
         hoarding_active = hoarding_active or bool(preset["hoarding_active"])
 
@@ -655,6 +661,13 @@ def run_simulation(
         standby_delay_weeks=standby_delay_weeks,
         fabric_specs=active_specs,
     )
+
+    # A delay reported more than once counts once, at its longest
+    vendor_delays = checked_delivery_delays(tranches, custom_vendor_delays or {})
+    for name in shock_names:
+        preset_delays = checked_delivery_delays(tranches, SHOCK_PRESETS[name]["vendor_delays"])
+        vendor_delays = {tid: max(delay, preset_delays[tid]) for tid, delay in vendor_delays.items()}
+    usable_from = {tr.tranche_id: earliest_usable_week(tr, vendor_delays[tr.tranche_id]) for tr in tranches}
 
     # 3. Initialize Lineage DAG (week 0 assumptions & week 1 forecast/commitments)
     dag_id = f"ledgerline-{strategy}-s{seed}-w{horizon_weeks}"
@@ -758,6 +771,8 @@ def run_simulation(
 
         week_fc_hours = 0.0
         week_act_hours = 0.0
+        week_owned_hours = 0.0
+        week_spot_hours = 0.0
         week_fixed_cost = 0.0
         week_spot_cost = 0.0
         week_idle_waste = 0.0
@@ -779,8 +794,7 @@ def run_simulation(
                 sum(
                     tr.accelerators
                     for tr in tranches
-                    if tr.family == fam
-                    and (tr.start_week + vendor_delays.get(tr.tranche_id, 0)) <= w <= tr.end_week
+                    if tr.family == fam and usable_from[tr.tranche_id] <= w <= tr.end_week
                 )
             )
             if actual_inst > spec.scale_out.max_accelerators_per_fabric:
@@ -871,6 +885,8 @@ def run_simulation(
 
             # Spot burst covers shortfall above owned productive capacity on a SEPARATE spot fabric
             spot_accels = max(0.0, observed_dem - productive)
+            week_owned_hours += productive * HOURS_PER_WEEK
+            week_spot_hours += spot_accels * HOURS_PER_WEEK
             peak_owned_by_family[fam] = max(peak_owned_by_family[fam], actual_inst)
             peak_spot_by_family[fam] = max(peak_spot_by_family[fam], spot_accels)
 
@@ -995,7 +1011,13 @@ def run_simulation(
             occ_id = f"occ-w{w:03d}"
             var_id = f"var-w{w:03d}"
             dag.add_node(alloc_id, "allocation", w, {"week": w, "cost_usd": total_week_cost})
-            dag.add_node(occ_id, "occupancy", w, {"week": w, "actual_hours": round(week_act_hours, 2)})
+            occupancy = {
+                "week": w,
+                "observed_demand_hours": round(week_act_hours, 2),
+                "owned_occupied_hours": round(week_owned_hours, 2),
+                "spot_modeled_hours": round(week_spot_hours, 2),
+            }
+            dag.add_node(occ_id, "occupancy", w, occupancy, metadata=occupancy)
             dag.add_node(var_id, "variance_action", w, {"week": w, "fc_hours": round(week_fc_hours, 2)})
             dag.add_edge(forecast_v1.node_id, alloc_id, "feeds")
             dag.add_edge(alloc_id, occ_id, "reconciles")
@@ -1041,7 +1063,7 @@ def run_simulation(
         hourly_spot_usd=blended_spot,
     )
     attribution_tree = build_error_attribution_tree(
-        total_variance_usd=round(total_cost_variance_usd, 2),
+        total_variance_usd=total_cost_variance_usd,
         driver_components={
             "vendor_delivery_slip": attr_vendor_slip_usd,
             "chip_efficiency_shift": attr_chip_eff_usd,
@@ -1080,7 +1102,9 @@ def run_simulation(
         )
     )
     all_proposals.extend(
-        TrancheGatekeeperAgent().evaluate(tranches, realized_forecast, horizon_weeks, lineage_refs)
+        TrancheGatekeeperAgent().evaluate(
+            tranches, realized_forecast, horizon_weeks, lineage_refs, observed_delivery_delays=vendor_delays
+        )
     )
 
     governed_proposals: list[AgentProposal] = []

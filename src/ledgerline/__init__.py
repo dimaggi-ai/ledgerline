@@ -62,11 +62,15 @@ from ledgerline.fabric import (
     validate_fabric_spec,
 )
 from ledgerline.feedback import (
+    AlertEvent,
     AnomalyFinding,
+    ConflictingTelemetryError,
     FeedbackLoopEngine,
     WeeklyTelemetry,
     WeeklyVarianceRecord,
     evaluate_weekly_feedback,
+    missing_weeks,
+    migrate_v1_telemetry,
 )
 from ledgerline.finance import (
     ALPHA_OVER_DEFAULT,
@@ -181,10 +185,14 @@ __all__ = [
     "TeamQuota",
     # feedback
     "AnomalyFinding",
+    "AlertEvent",
+    "ConflictingTelemetryError",
     "FeedbackLoopEngine",
     "WeeklyTelemetry",
     "WeeklyVarianceRecord",
     "evaluate_weekly_feedback",
+    "missing_weeks",
+    "migrate_v1_telemetry",
     # finance
     "ALPHA_OVER_DEFAULT",
     "ALPHA_UNDER_DEFAULT",

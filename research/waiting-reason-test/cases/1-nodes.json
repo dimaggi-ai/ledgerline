@@ -1,0 +1,1229 @@
+{
+ "apiVersion": "v1",
+ "kind": "List",
+ "items": [
+  {
+   "apiVersion": "v1",
+   "kind": "Namespace",
+   "metadata": {
+    "name": "shared-services"
+   }
+  },
+  {
+   "apiVersion": "v1",
+   "kind": "Node",
+   "metadata": {
+    "name": "gpu-c01-n1",
+    "labels": {
+     "kubernetes.io/hostname": "gpu-c01-n1",
+     "kubernetes.io/os": "linux",
+     "pool": "c01",
+     "example.com/fabric": "fabric-c01",
+     "nvidia.com/gpu.product": "NVIDIA-H100-80GB-HBM3",
+     "type": "kwok"
+    },
+    "annotations": {
+     "kwok.x-k8s.io/node": "fake"
+    }
+   },
+   "status": {
+    "allocatable": {
+     "cpu": "96",
+     "memory": "768Gi",
+     "nvidia.com/gpu": "8",
+     "pods": "110"
+    },
+    "capacity": {
+     "cpu": "96",
+     "memory": "768Gi",
+     "nvidia.com/gpu": "8",
+     "pods": "110"
+    }
+   }
+  },
+  {
+   "apiVersion": "v1",
+   "kind": "Node",
+   "metadata": {
+    "name": "gpu-c01-n2",
+    "labels": {
+     "kubernetes.io/hostname": "gpu-c01-n2",
+     "kubernetes.io/os": "linux",
+     "pool": "c01",
+     "example.com/fabric": "fabric-c01",
+     "nvidia.com/gpu.product": "NVIDIA-H100-80GB-HBM3",
+     "type": "kwok"
+    },
+    "annotations": {
+     "kwok.x-k8s.io/node": "fake"
+    }
+   },
+   "status": {
+    "allocatable": {
+     "cpu": "96",
+     "memory": "768Gi",
+     "nvidia.com/gpu": "8",
+     "pods": "110"
+    },
+    "capacity": {
+     "cpu": "96",
+     "memory": "768Gi",
+     "nvidia.com/gpu": "8",
+     "pods": "110"
+    }
+   }
+  },
+  {
+   "apiVersion": "v1",
+   "kind": "Node",
+   "metadata": {
+    "name": "gpu-c02-n1",
+    "labels": {
+     "kubernetes.io/hostname": "gpu-c02-n1",
+     "kubernetes.io/os": "linux",
+     "pool": "c02",
+     "example.com/fabric": "fabric-c02",
+     "nvidia.com/gpu.product": "NVIDIA-H100-80GB-HBM3",
+     "type": "kwok"
+    },
+    "annotations": {
+     "kwok.x-k8s.io/node": "fake"
+    }
+   },
+   "status": {
+    "allocatable": {
+     "cpu": "96",
+     "memory": "768Gi",
+     "nvidia.com/gpu": "8",
+     "pods": "110"
+    },
+    "capacity": {
+     "cpu": "96",
+     "memory": "768Gi",
+     "nvidia.com/gpu": "8",
+     "pods": "110"
+    }
+   }
+  },
+  {
+   "apiVersion": "v1",
+   "kind": "Node",
+   "metadata": {
+    "name": "gpu-c02-n2",
+    "labels": {
+     "kubernetes.io/hostname": "gpu-c02-n2",
+     "kubernetes.io/os": "linux",
+     "pool": "c02",
+     "example.com/fabric": "fabric-c02",
+     "nvidia.com/gpu.product": "NVIDIA-H100-80GB-HBM3",
+     "type": "kwok"
+    },
+    "annotations": {}
+   },
+   "status": {
+    "allocatable": {
+     "cpu": "96",
+     "memory": "768Gi",
+     "nvidia.com/gpu": "8",
+     "pods": "110"
+    },
+    "capacity": {
+     "cpu": "96",
+     "memory": "768Gi",
+     "nvidia.com/gpu": "8",
+     "pods": "110"
+    }
+   }
+  },
+  {
+   "apiVersion": "v1",
+   "kind": "Node",
+   "metadata": {
+    "name": "gpu-c03-n1",
+    "labels": {
+     "kubernetes.io/hostname": "gpu-c03-n1",
+     "kubernetes.io/os": "linux",
+     "pool": "c03",
+     "example.com/fabric": "fabric-c03",
+     "nvidia.com/gpu.product": "NVIDIA-H100-80GB-HBM3",
+     "type": "kwok"
+    },
+    "annotations": {
+     "kwok.x-k8s.io/node": "fake"
+    }
+   },
+   "status": {
+    "allocatable": {
+     "cpu": "96",
+     "memory": "768Gi",
+     "nvidia.com/gpu": "8",
+     "pods": "110"
+    },
+    "capacity": {
+     "cpu": "96",
+     "memory": "768Gi",
+     "nvidia.com/gpu": "8",
+     "pods": "110"
+    }
+   }
+  },
+  {
+   "apiVersion": "v1",
+   "kind": "Node",
+   "metadata": {
+    "name": "gpu-c03-n2",
+    "labels": {
+     "kubernetes.io/hostname": "gpu-c03-n2",
+     "kubernetes.io/os": "linux",
+     "pool": "c03",
+     "example.com/fabric": "fabric-c03",
+     "nvidia.com/gpu.product": "NVIDIA-H100-80GB-HBM3",
+     "type": "kwok"
+    },
+    "annotations": {
+     "kwok.x-k8s.io/node": "fake"
+    }
+   },
+   "status": {
+    "allocatable": {
+     "cpu": "96",
+     "memory": "768Gi",
+     "nvidia.com/gpu": "8",
+     "pods": "110"
+    },
+    "capacity": {
+     "cpu": "96",
+     "memory": "768Gi",
+     "nvidia.com/gpu": "8",
+     "pods": "110"
+    }
+   }
+  },
+  {
+   "apiVersion": "v1",
+   "kind": "Node",
+   "metadata": {
+    "name": "gpu-c03-n3",
+    "labels": {
+     "kubernetes.io/hostname": "gpu-c03-n3",
+     "kubernetes.io/os": "linux",
+     "pool": "c03",
+     "example.com/fabric": "fabric-c03",
+     "nvidia.com/gpu.product": "NVIDIA-H100-80GB-HBM3",
+     "type": "kwok"
+    },
+    "annotations": {
+     "kwok.x-k8s.io/node": "fake"
+    }
+   },
+   "status": {
+    "allocatable": {
+     "cpu": "96",
+     "memory": "768Gi",
+     "nvidia.com/gpu": "8",
+     "pods": "110"
+    },
+    "capacity": {
+     "cpu": "96",
+     "memory": "768Gi",
+     "nvidia.com/gpu": "8",
+     "pods": "110"
+    }
+   }
+  },
+  {
+   "apiVersion": "v1",
+   "kind": "Node",
+   "metadata": {
+    "name": "gpu-c03-n4",
+    "labels": {
+     "kubernetes.io/hostname": "gpu-c03-n4",
+     "kubernetes.io/os": "linux",
+     "pool": "c03",
+     "example.com/fabric": "fabric-c03",
+     "nvidia.com/gpu.product": "NVIDIA-H100-80GB-HBM3",
+     "type": "kwok"
+    },
+    "annotations": {
+     "kwok.x-k8s.io/node": "fake"
+    }
+   },
+   "status": {
+    "allocatable": {
+     "cpu": "96",
+     "memory": "768Gi",
+     "nvidia.com/gpu": "8",
+     "pods": "110"
+    },
+    "capacity": {
+     "cpu": "96",
+     "memory": "768Gi",
+     "nvidia.com/gpu": "8",
+     "pods": "110"
+    }
+   }
+  },
+  {
+   "apiVersion": "v1",
+   "kind": "Node",
+   "metadata": {
+    "name": "gpu-c04-n1",
+    "labels": {
+     "kubernetes.io/hostname": "gpu-c04-n1",
+     "kubernetes.io/os": "linux",
+     "pool": "c04",
+     "example.com/fabric": "fabric-c04",
+     "nvidia.com/gpu.product": "NVIDIA-H100-80GB-HBM3",
+     "type": "kwok"
+    },
+    "annotations": {
+     "kwok.x-k8s.io/node": "fake"
+    }
+   },
+   "status": {
+    "allocatable": {
+     "cpu": "96",
+     "memory": "768Gi",
+     "nvidia.com/gpu": "8",
+     "pods": "110"
+    },
+    "capacity": {
+     "cpu": "96",
+     "memory": "768Gi",
+     "nvidia.com/gpu": "8",
+     "pods": "110"
+    }
+   }
+  },
+  {
+   "apiVersion": "v1",
+   "kind": "Node",
+   "metadata": {
+    "name": "gpu-c04-n2",
+    "labels": {
+     "kubernetes.io/hostname": "gpu-c04-n2",
+     "kubernetes.io/os": "linux",
+     "pool": "c04",
+     "example.com/fabric": "fabric-c04",
+     "nvidia.com/gpu.product": "NVIDIA-H100-80GB-HBM3",
+     "type": "kwok"
+    },
+    "annotations": {
+     "kwok.x-k8s.io/node": "fake"
+    }
+   },
+   "status": {
+    "allocatable": {
+     "cpu": "96",
+     "memory": "768Gi",
+     "nvidia.com/gpu": "8",
+     "pods": "110"
+    },
+    "capacity": {
+     "cpu": "96",
+     "memory": "768Gi",
+     "nvidia.com/gpu": "8",
+     "pods": "110"
+    }
+   }
+  },
+  {
+   "apiVersion": "v1",
+   "kind": "Node",
+   "metadata": {
+    "name": "gpu-c05-n1",
+    "labels": {
+     "kubernetes.io/hostname": "gpu-c05-n1",
+     "kubernetes.io/os": "linux",
+     "pool": "c05",
+     "example.com/fabric": "fabric-c05",
+     "nvidia.com/gpu.product": "NVIDIA-H100-80GB-HBM3",
+     "type": "kwok"
+    },
+    "annotations": {
+     "kwok.x-k8s.io/node": "fake"
+    }
+   },
+   "status": {
+    "allocatable": {
+     "cpu": "96",
+     "memory": "768Gi",
+     "nvidia.com/gpu": "8",
+     "pods": "110"
+    },
+    "capacity": {
+     "cpu": "96",
+     "memory": "768Gi",
+     "nvidia.com/gpu": "8",
+     "pods": "110"
+    }
+   }
+  },
+  {
+   "apiVersion": "v1",
+   "kind": "Node",
+   "metadata": {
+    "name": "gpu-c05-n2",
+    "labels": {
+     "kubernetes.io/hostname": "gpu-c05-n2",
+     "kubernetes.io/os": "linux",
+     "pool": "c05",
+     "example.com/fabric": "fabric-c05",
+     "nvidia.com/gpu.product": "NVIDIA-H100-80GB-HBM3",
+     "type": "kwok"
+    },
+    "annotations": {
+     "kwok.x-k8s.io/node": "fake"
+    }
+   },
+   "status": {
+    "allocatable": {
+     "cpu": "96",
+     "memory": "768Gi",
+     "nvidia.com/gpu": "8",
+     "pods": "110"
+    },
+    "capacity": {
+     "cpu": "96",
+     "memory": "768Gi",
+     "nvidia.com/gpu": "8",
+     "pods": "110"
+    }
+   }
+  },
+  {
+   "apiVersion": "v1",
+   "kind": "Node",
+   "metadata": {
+    "name": "gpu-c05-n3",
+    "labels": {
+     "kubernetes.io/hostname": "gpu-c05-n3",
+     "kubernetes.io/os": "linux",
+     "pool": "c05",
+     "example.com/fabric": "fabric-c05",
+     "nvidia.com/gpu.product": "NVIDIA-H100-80GB-HBM3",
+     "type": "kwok"
+    },
+    "annotations": {
+     "kwok.x-k8s.io/node": "fake"
+    }
+   },
+   "status": {
+    "allocatable": {
+     "cpu": "96",
+     "memory": "768Gi",
+     "nvidia.com/gpu": "8",
+     "pods": "110"
+    },
+    "capacity": {
+     "cpu": "96",
+     "memory": "768Gi",
+     "nvidia.com/gpu": "8",
+     "pods": "110"
+    }
+   }
+  },
+  {
+   "apiVersion": "v1",
+   "kind": "Node",
+   "metadata": {
+    "name": "gpu-c05-n4",
+    "labels": {
+     "kubernetes.io/hostname": "gpu-c05-n4",
+     "kubernetes.io/os": "linux",
+     "pool": "c05",
+     "example.com/fabric": "fabric-c05",
+     "nvidia.com/gpu.product": "NVIDIA-H100-80GB-HBM3",
+     "type": "kwok"
+    },
+    "annotations": {
+     "kwok.x-k8s.io/node": "fake"
+    }
+   },
+   "status": {
+    "allocatable": {
+     "cpu": "96",
+     "memory": "768Gi",
+     "nvidia.com/gpu": "8",
+     "pods": "110"
+    },
+    "capacity": {
+     "cpu": "96",
+     "memory": "768Gi",
+     "nvidia.com/gpu": "8",
+     "pods": "110"
+    }
+   }
+  },
+  {
+   "apiVersion": "v1",
+   "kind": "Node",
+   "metadata": {
+    "name": "gpu-c06-n1",
+    "labels": {
+     "kubernetes.io/hostname": "gpu-c06-n1",
+     "kubernetes.io/os": "linux",
+     "pool": "c06",
+     "example.com/fabric": "fabric-c06",
+     "nvidia.com/gpu.product": "NVIDIA-H100-80GB-HBM3",
+     "type": "kwok"
+    },
+    "annotations": {
+     "kwok.x-k8s.io/node": "fake"
+    }
+   },
+   "status": {
+    "allocatable": {
+     "cpu": "96",
+     "memory": "768Gi",
+     "nvidia.com/gpu": "8",
+     "pods": "110"
+    },
+    "capacity": {
+     "cpu": "96",
+     "memory": "768Gi",
+     "nvidia.com/gpu": "8",
+     "pods": "110"
+    }
+   }
+  },
+  {
+   "apiVersion": "v1",
+   "kind": "Node",
+   "metadata": {
+    "name": "gpu-c07-n1",
+    "labels": {
+     "kubernetes.io/hostname": "gpu-c07-n1",
+     "kubernetes.io/os": "linux",
+     "pool": "c07",
+     "example.com/fabric": "fabric-c07",
+     "nvidia.com/gpu.product": "NVIDIA-H100-80GB-HBM3",
+     "type": "kwok"
+    },
+    "annotations": {
+     "kwok.x-k8s.io/node": "fake"
+    }
+   },
+   "status": {
+    "allocatable": {
+     "cpu": "96",
+     "memory": "768Gi",
+     "nvidia.com/gpu": "8",
+     "pods": "110"
+    },
+    "capacity": {
+     "cpu": "96",
+     "memory": "768Gi",
+     "nvidia.com/gpu": "8",
+     "pods": "110"
+    }
+   },
+   "spec": {
+    "taints": [
+     {
+      "key": "dedicated",
+      "value": "inference",
+      "effect": "NoSchedule"
+     }
+    ]
+   }
+  },
+  {
+   "apiVersion": "v1",
+   "kind": "Node",
+   "metadata": {
+    "name": "gpu-c07-n2",
+    "labels": {
+     "kubernetes.io/hostname": "gpu-c07-n2",
+     "kubernetes.io/os": "linux",
+     "pool": "c07",
+     "example.com/fabric": "fabric-c07",
+     "nvidia.com/gpu.product": "NVIDIA-H100-80GB-HBM3",
+     "type": "kwok"
+    },
+    "annotations": {
+     "kwok.x-k8s.io/node": "fake"
+    }
+   },
+   "status": {
+    "allocatable": {
+     "cpu": "96",
+     "memory": "768Gi",
+     "nvidia.com/gpu": "8",
+     "pods": "110"
+    },
+    "capacity": {
+     "cpu": "96",
+     "memory": "768Gi",
+     "nvidia.com/gpu": "8",
+     "pods": "110"
+    }
+   },
+   "spec": {
+    "taints": [
+     {
+      "key": "dedicated",
+      "value": "inference",
+      "effect": "NoSchedule"
+     }
+    ]
+   }
+  },
+  {
+   "apiVersion": "v1",
+   "kind": "Node",
+   "metadata": {
+    "name": "gpu-c08-n1",
+    "labels": {
+     "kubernetes.io/hostname": "gpu-c08-n1",
+     "kubernetes.io/os": "linux",
+     "pool": "c08",
+     "example.com/fabric": "fabric-c08",
+     "nvidia.com/gpu.product": "NVIDIA-H100-80GB-HBM3",
+     "type": "kwok"
+    },
+    "annotations": {
+     "kwok.x-k8s.io/node": "fake"
+    }
+   },
+   "status": {
+    "allocatable": {
+     "cpu": "96",
+     "memory": "768Gi",
+     "nvidia.com/gpu": "8",
+     "pods": "110"
+    },
+    "capacity": {
+     "cpu": "96",
+     "memory": "768Gi",
+     "nvidia.com/gpu": "8",
+     "pods": "110"
+    }
+   }
+  },
+  {
+   "apiVersion": "v1",
+   "kind": "Node",
+   "metadata": {
+    "name": "gpu-c08-n2",
+    "labels": {
+     "kubernetes.io/hostname": "gpu-c08-n2",
+     "kubernetes.io/os": "linux",
+     "pool": "c08",
+     "example.com/fabric": "fabric-c08",
+     "nvidia.com/gpu.product": "NVIDIA-H100-80GB-HBM3",
+     "type": "kwok"
+    },
+    "annotations": {
+     "kwok.x-k8s.io/node": "fake"
+    }
+   },
+   "status": {
+    "allocatable": {
+     "cpu": "96",
+     "memory": "768Gi",
+     "nvidia.com/gpu": "8",
+     "pods": "110"
+    },
+    "capacity": {
+     "cpu": "96",
+     "memory": "768Gi",
+     "nvidia.com/gpu": "8",
+     "pods": "110"
+    }
+   }
+  },
+  {
+   "apiVersion": "v1",
+   "kind": "Node",
+   "metadata": {
+    "name": "gpu-c09-n1",
+    "labels": {
+     "kubernetes.io/hostname": "gpu-c09-n1",
+     "kubernetes.io/os": "linux",
+     "pool": "c09",
+     "example.com/fabric": "fabric-c09",
+     "nvidia.com/gpu.product": "NVIDIA-H100-80GB-HBM3",
+     "type": "kwok"
+    },
+    "annotations": {
+     "kwok.x-k8s.io/node": "fake"
+    }
+   },
+   "status": {
+    "allocatable": {
+     "cpu": "96",
+     "memory": "768Gi",
+     "nvidia.com/gpu": "8",
+     "pods": "110"
+    },
+    "capacity": {
+     "cpu": "96",
+     "memory": "768Gi",
+     "nvidia.com/gpu": "8",
+     "pods": "110"
+    }
+   }
+  },
+  {
+   "apiVersion": "v1",
+   "kind": "Node",
+   "metadata": {
+    "name": "gpu-c09-n2",
+    "labels": {
+     "kubernetes.io/hostname": "gpu-c09-n2",
+     "kubernetes.io/os": "linux",
+     "pool": "c09",
+     "example.com/fabric": "fabric-c09",
+     "nvidia.com/gpu.product": "NVIDIA-H100-80GB-HBM3",
+     "type": "kwok"
+    },
+    "annotations": {
+     "kwok.x-k8s.io/node": "fake"
+    }
+   },
+   "status": {
+    "allocatable": {
+     "cpu": "96",
+     "memory": "768Gi",
+     "nvidia.com/gpu": "8",
+     "pods": "110"
+    },
+    "capacity": {
+     "cpu": "96",
+     "memory": "768Gi",
+     "nvidia.com/gpu": "8",
+     "pods": "110"
+    }
+   }
+  },
+  {
+   "apiVersion": "v1",
+   "kind": "Node",
+   "metadata": {
+    "name": "gpu-c10-n1",
+    "labels": {
+     "kubernetes.io/hostname": "gpu-c10-n1",
+     "kubernetes.io/os": "linux",
+     "pool": "c10",
+     "example.com/fabric": "fabric-c10",
+     "nvidia.com/gpu.product": "NVIDIA-H100-80GB-HBM3",
+     "type": "kwok"
+    },
+    "annotations": {
+     "kwok.x-k8s.io/node": "fake"
+    }
+   },
+   "status": {
+    "allocatable": {
+     "cpu": "96",
+     "memory": "768Gi",
+     "nvidia.com/gpu": "8",
+     "pods": "110"
+    },
+    "capacity": {
+     "cpu": "96",
+     "memory": "768Gi",
+     "nvidia.com/gpu": "8",
+     "pods": "110"
+    }
+   }
+  },
+  {
+   "apiVersion": "v1",
+   "kind": "Node",
+   "metadata": {
+    "name": "gpu-c10-n2",
+    "labels": {
+     "kubernetes.io/hostname": "gpu-c10-n2",
+     "kubernetes.io/os": "linux",
+     "pool": "c10",
+     "example.com/fabric": "fabric-c10",
+     "nvidia.com/gpu.product": "NVIDIA-H100-80GB-HBM3",
+     "type": "kwok"
+    },
+    "annotations": {
+     "kwok.x-k8s.io/node": "fake"
+    }
+   },
+   "status": {
+    "allocatable": {
+     "cpu": "96",
+     "memory": "768Gi",
+     "nvidia.com/gpu": "8",
+     "pods": "110"
+    },
+    "capacity": {
+     "cpu": "96",
+     "memory": "768Gi",
+     "nvidia.com/gpu": "8",
+     "pods": "110"
+    }
+   }
+  },
+  {
+   "apiVersion": "v1",
+   "kind": "Node",
+   "metadata": {
+    "name": "gpu-c11-n1",
+    "labels": {
+     "kubernetes.io/hostname": "gpu-c11-n1",
+     "kubernetes.io/os": "linux",
+     "pool": "c11",
+     "example.com/fabric": "fabric-c11",
+     "nvidia.com/gpu.product": "NVIDIA-H100-80GB-HBM3",
+     "type": "kwok"
+    },
+    "annotations": {
+     "kwok.x-k8s.io/node": "fake"
+    }
+   },
+   "status": {
+    "allocatable": {
+     "cpu": "96",
+     "memory": "768Gi",
+     "nvidia.com/gpu": "8",
+     "pods": "110"
+    },
+    "capacity": {
+     "cpu": "96",
+     "memory": "768Gi",
+     "nvidia.com/gpu": "8",
+     "pods": "110"
+    }
+   }
+  },
+  {
+   "apiVersion": "v1",
+   "kind": "Node",
+   "metadata": {
+    "name": "gpu-c11-n2",
+    "labels": {
+     "kubernetes.io/hostname": "gpu-c11-n2",
+     "kubernetes.io/os": "linux",
+     "pool": "c11",
+     "example.com/fabric": "fabric-c11",
+     "nvidia.com/gpu.product": "NVIDIA-H100-80GB-HBM3",
+     "type": "kwok"
+    },
+    "annotations": {
+     "kwok.x-k8s.io/node": "fake"
+    }
+   },
+   "status": {
+    "allocatable": {
+     "cpu": "96",
+     "memory": "768Gi",
+     "nvidia.com/gpu": "8",
+     "pods": "110"
+    },
+    "capacity": {
+     "cpu": "96",
+     "memory": "768Gi",
+     "nvidia.com/gpu": "8",
+     "pods": "110"
+    }
+   }
+  },
+  {
+   "apiVersion": "v1",
+   "kind": "Node",
+   "metadata": {
+    "name": "gpu-c12-n1",
+    "labels": {
+     "kubernetes.io/hostname": "gpu-c12-n1",
+     "kubernetes.io/os": "linux",
+     "pool": "c12",
+     "example.com/fabric": "fabric-c12",
+     "nvidia.com/gpu.product": "NVIDIA-H100-80GB-HBM3",
+     "type": "kwok"
+    },
+    "annotations": {
+     "kwok.x-k8s.io/node": "fake"
+    }
+   },
+   "status": {
+    "allocatable": {
+     "cpu": "96",
+     "memory": "768Gi",
+     "nvidia.com/gpu": "8",
+     "pods": "110"
+    },
+    "capacity": {
+     "cpu": "96",
+     "memory": "768Gi",
+     "nvidia.com/gpu": "8",
+     "pods": "110"
+    }
+   }
+  },
+  {
+   "apiVersion": "v1",
+   "kind": "Node",
+   "metadata": {
+    "name": "gpu-c12-n2",
+    "labels": {
+     "kubernetes.io/hostname": "gpu-c12-n2",
+     "kubernetes.io/os": "linux",
+     "pool": "c12",
+     "example.com/fabric": "fabric-c12",
+     "nvidia.com/gpu.product": "NVIDIA-H100-80GB-HBM3",
+     "type": "kwok"
+    },
+    "annotations": {}
+   },
+   "status": {
+    "allocatable": {
+     "cpu": "96",
+     "memory": "768Gi",
+     "nvidia.com/gpu": "8",
+     "pods": "110"
+    },
+    "capacity": {
+     "cpu": "96",
+     "memory": "768Gi",
+     "nvidia.com/gpu": "8",
+     "pods": "110"
+    }
+   }
+  },
+  {
+   "apiVersion": "v1",
+   "kind": "Node",
+   "metadata": {
+    "name": "gpu-c13-n1",
+    "labels": {
+     "kubernetes.io/hostname": "gpu-c13-n1",
+     "kubernetes.io/os": "linux",
+     "pool": "c13",
+     "example.com/fabric": "fabric-c13",
+     "nvidia.com/gpu.product": "NVIDIA-H100-80GB-HBM3",
+     "type": "kwok"
+    },
+    "annotations": {
+     "kwok.x-k8s.io/node": "fake"
+    }
+   },
+   "status": {
+    "allocatable": {
+     "cpu": "96",
+     "memory": "768Gi",
+     "nvidia.com/gpu": "8",
+     "pods": "110"
+    },
+    "capacity": {
+     "cpu": "96",
+     "memory": "768Gi",
+     "nvidia.com/gpu": "8",
+     "pods": "110"
+    }
+   },
+   "spec": {
+    "taints": [
+     {
+      "key": "dedicated",
+      "value": "inference",
+      "effect": "NoSchedule"
+     }
+    ]
+   }
+  },
+  {
+   "apiVersion": "v1",
+   "kind": "Node",
+   "metadata": {
+    "name": "gpu-c13-n2",
+    "labels": {
+     "kubernetes.io/hostname": "gpu-c13-n2",
+     "kubernetes.io/os": "linux",
+     "pool": "c13",
+     "example.com/fabric": "fabric-c13",
+     "nvidia.com/gpu.product": "NVIDIA-H100-80GB-HBM3",
+     "type": "kwok"
+    },
+    "annotations": {
+     "kwok.x-k8s.io/node": "fake"
+    }
+   },
+   "status": {
+    "allocatable": {
+     "cpu": "96",
+     "memory": "768Gi",
+     "nvidia.com/gpu": "8",
+     "pods": "110"
+    },
+    "capacity": {
+     "cpu": "96",
+     "memory": "768Gi",
+     "nvidia.com/gpu": "8",
+     "pods": "110"
+    }
+   },
+   "spec": {
+    "taints": [
+     {
+      "key": "dedicated",
+      "value": "inference",
+      "effect": "NoSchedule"
+     }
+    ]
+   }
+  },
+  {
+   "apiVersion": "v1",
+   "kind": "Node",
+   "metadata": {
+    "name": "gpu-c14-n1",
+    "labels": {
+     "kubernetes.io/hostname": "gpu-c14-n1",
+     "kubernetes.io/os": "linux",
+     "pool": "c14",
+     "example.com/fabric": "fabric-c14",
+     "nvidia.com/gpu.product": "NVIDIA-H100-80GB-HBM3",
+     "type": "kwok"
+    },
+    "annotations": {
+     "kwok.x-k8s.io/node": "fake"
+    }
+   },
+   "status": {
+    "allocatable": {
+     "cpu": "96",
+     "memory": "768Gi",
+     "nvidia.com/gpu": "8",
+     "pods": "110"
+    },
+    "capacity": {
+     "cpu": "96",
+     "memory": "768Gi",
+     "nvidia.com/gpu": "8",
+     "pods": "110"
+    }
+   }
+  },
+  {
+   "apiVersion": "v1",
+   "kind": "Node",
+   "metadata": {
+    "name": "gpu-c14-n2",
+    "labels": {
+     "kubernetes.io/hostname": "gpu-c14-n2",
+     "kubernetes.io/os": "linux",
+     "pool": "c14",
+     "example.com/fabric": "fabric-c14",
+     "nvidia.com/gpu.product": "NVIDIA-H100-80GB-HBM3",
+     "type": "kwok"
+    },
+    "annotations": {
+     "kwok.x-k8s.io/node": "fake"
+    }
+   },
+   "status": {
+    "allocatable": {
+     "cpu": "96",
+     "memory": "768Gi",
+     "nvidia.com/gpu": "8",
+     "pods": "110"
+    },
+    "capacity": {
+     "cpu": "96",
+     "memory": "768Gi",
+     "nvidia.com/gpu": "8",
+     "pods": "110"
+    }
+   }
+  },
+  {
+   "apiVersion": "v1",
+   "kind": "Node",
+   "metadata": {
+    "name": "gpu-c15-n1",
+    "labels": {
+     "kubernetes.io/hostname": "gpu-c15-n1",
+     "kubernetes.io/os": "linux",
+     "pool": "c15",
+     "example.com/fabric": "fabric-c15",
+     "nvidia.com/gpu.product": "NVIDIA-H100-80GB-HBM3",
+     "type": "kwok"
+    },
+    "annotations": {
+     "kwok.x-k8s.io/node": "fake"
+    }
+   },
+   "status": {
+    "allocatable": {
+     "cpu": "96",
+     "memory": "768Gi",
+     "nvidia.com/gpu": "8",
+     "pods": "110"
+    },
+    "capacity": {
+     "cpu": "96",
+     "memory": "768Gi",
+     "nvidia.com/gpu": "8",
+     "pods": "110"
+    }
+   }
+  },
+  {
+   "apiVersion": "v1",
+   "kind": "Node",
+   "metadata": {
+    "name": "gpu-c15-n2",
+    "labels": {
+     "kubernetes.io/hostname": "gpu-c15-n2",
+     "kubernetes.io/os": "linux",
+     "pool": "c15",
+     "example.com/fabric": "fabric-c15",
+     "nvidia.com/gpu.product": "NVIDIA-H100-80GB-HBM3",
+     "type": "kwok"
+    },
+    "annotations": {
+     "kwok.x-k8s.io/node": "fake"
+    }
+   },
+   "status": {
+    "allocatable": {
+     "cpu": "96",
+     "memory": "768Gi",
+     "nvidia.com/gpu": "8",
+     "pods": "110"
+    },
+    "capacity": {
+     "cpu": "96",
+     "memory": "768Gi",
+     "nvidia.com/gpu": "8",
+     "pods": "110"
+    }
+   }
+  },
+  {
+   "apiVersion": "v1",
+   "kind": "Node",
+   "metadata": {
+    "name": "gpu-c15-n3",
+    "labels": {
+     "kubernetes.io/hostname": "gpu-c15-n3",
+     "kubernetes.io/os": "linux",
+     "pool": "c15",
+     "example.com/fabric": "fabric-c15",
+     "nvidia.com/gpu.product": "NVIDIA-H100-80GB-HBM3",
+     "type": "kwok"
+    },
+    "annotations": {
+     "kwok.x-k8s.io/node": "fake"
+    }
+   },
+   "status": {
+    "allocatable": {
+     "cpu": "96",
+     "memory": "768Gi",
+     "nvidia.com/gpu": "8",
+     "pods": "110"
+    },
+    "capacity": {
+     "cpu": "96",
+     "memory": "768Gi",
+     "nvidia.com/gpu": "8",
+     "pods": "110"
+    }
+   }
+  },
+  {
+   "apiVersion": "v1",
+   "kind": "Node",
+   "metadata": {
+    "name": "gpu-c15-n4",
+    "labels": {
+     "kubernetes.io/hostname": "gpu-c15-n4",
+     "kubernetes.io/os": "linux",
+     "pool": "c15",
+     "example.com/fabric": "fabric-c15",
+     "nvidia.com/gpu.product": "NVIDIA-H100-80GB-HBM3",
+     "type": "kwok"
+    },
+    "annotations": {
+     "kwok.x-k8s.io/node": "fake"
+    }
+   },
+   "status": {
+    "allocatable": {
+     "cpu": "96",
+     "memory": "768Gi",
+     "nvidia.com/gpu": "8",
+     "pods": "110"
+    },
+    "capacity": {
+     "cpu": "96",
+     "memory": "768Gi",
+     "nvidia.com/gpu": "8",
+     "pods": "110"
+    }
+   }
+  },
+  {
+   "apiVersion": "v1",
+   "kind": "Node",
+   "metadata": {
+    "name": "gpu-c16-n1",
+    "labels": {
+     "kubernetes.io/hostname": "gpu-c16-n1",
+     "kubernetes.io/os": "linux",
+     "pool": "c16",
+     "example.com/fabric": "fabric-c16",
+     "nvidia.com/gpu.product": "NVIDIA-H100-80GB-HBM3",
+     "type": "kwok"
+    },
+    "annotations": {
+     "kwok.x-k8s.io/node": "fake"
+    }
+   },
+   "status": {
+    "allocatable": {
+     "cpu": "96",
+     "memory": "768Gi",
+     "nvidia.com/gpu": "8",
+     "pods": "110"
+    },
+    "capacity": {
+     "cpu": "96",
+     "memory": "768Gi",
+     "nvidia.com/gpu": "8",
+     "pods": "110"
+    }
+   }
+  },
+  {
+   "apiVersion": "v1",
+   "kind": "Node",
+   "metadata": {
+    "name": "gpu-c16-n2",
+    "labels": {
+     "kubernetes.io/hostname": "gpu-c16-n2",
+     "kubernetes.io/os": "linux",
+     "pool": "c16",
+     "example.com/fabric": "fabric-c16",
+     "nvidia.com/gpu.product": "NVIDIA-H100-80GB-HBM3",
+     "type": "kwok"
+    },
+    "annotations": {
+     "kwok.x-k8s.io/node": "fake"
+    }
+   },
+   "status": {
+    "allocatable": {
+     "cpu": "96",
+     "memory": "768Gi",
+     "nvidia.com/gpu": "8",
+     "pods": "110"
+    },
+    "capacity": {
+     "cpu": "96",
+     "memory": "768Gi",
+     "nvidia.com/gpu": "8",
+     "pods": "110"
+    }
+   }
+  }
+ ]
+}

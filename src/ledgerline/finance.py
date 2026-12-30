@@ -15,13 +15,14 @@ Provides:
     Forecast Error (CFE) with an explicit spot-availability cap, unmet-demand
     starvation penalty, and alpha_under sensitivity range [1.25, 1.65, 2.25]
   - Exact zero-sum Forecast-Error Attribution Tree decomposing total dollar
-    variance into six root causes.
+    variance into six evidenced causes and a residual.
 """
 
 from __future__ import annotations
 
 import math
 from dataclasses import asdict, dataclass, field
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from typing import Any, Mapping, Sequence
 
 # Dated 2026-12-10 SIMULATED unit economics for non-accelerator envelopes
@@ -85,7 +86,11 @@ ATTRIBUTION_CAUSES: tuple[str, ...] = (
     "unrecorded_side_trade",
     "checkpoint_retention_expansion",
     "roadmap_demand_shift",
+    "unexplained_residual",
 )
+
+# Causes a caller may supply as evidence. The residual is always derived.
+EVIDENCED_ATTRIBUTION_CAUSES: tuple[str, ...] = ATTRIBUTION_CAUSES[:-1]
 
 CAUSE_DESCRIPTIONS: dict[str, str] = {
     "vendor_delivery_slip": "Physical power/cooling/fabric delivery slippage forcing spot backfill or delayed ramp.",
@@ -93,7 +98,8 @@ CAUSE_DESCRIPTIONS: dict[str, str] = {
     "sandbox_cpu_bloat": "Nonlinear host CPU and per-session agentic sandbox growth above linear GPU scaling.",
     "unrecorded_side_trade": "Informal quota sharing / hoarding outside ledger causing misallocated burst spend.",
     "checkpoint_retention_expansion": "Tier-1 checkpoint write bursts and compounding Tier-2 durable retention expansion.",
-    "roadmap_demand_shift": "True roadmap workload demand shift (training, inference, evals, or release pauses).",
+    "roadmap_demand_shift": "Evidenced roadmap workload demand shift (training, inference, evals, or release pauses).",
+    "unexplained_residual": "Variance not supported by any evidenced cause. Never relabelled as roadmap demand.",
 }
 
 
@@ -143,8 +149,8 @@ class WeeklyFinancialRecord:
 class ForecastErrorMetrics:
     """Volume-weighted forecast accuracy, bias, regime-shift signal, and asymmetric CFE."""
 
-    wape: float
-    signed_bias: float
+    wape: float | None  # None when total actual hours are zero
+    signed_bias: float | None  # (actual - forecast) / actual; positive means under-forecast
     mad: float
     tracking_signal: float
     regime_shift_flagged: bool
@@ -158,6 +164,14 @@ class ForecastErrorMetrics:
     alpha_under_sensitivity: dict[str, float] = field(default_factory=dict)
     evidence_class: str = "SIMULATED"
 
+    def error_exceeds(self, wape_threshold: float) -> bool:
+        """Any error at all exceeds the threshold when actuals are zero and WAPE is undefined."""
+        return self.mad > 0.0 if self.wape is None else self.wape > wape_threshold
+
+    @property
+    def wape_text(self) -> str:
+        return "undefined (zero actual hours)" if self.wape is None else f"{self.wape:.1%}"
+
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
 
@@ -168,7 +182,7 @@ class AttributionNode:
 
     cause: str
     variance_usd: float
-    share_of_total: float
+    share_of_total: float | None
     description: str
     evidence_class: str = "SIMULATED"
 
@@ -178,12 +192,14 @@ class AttributionNode:
 
 @dataclass(frozen=True)
 class ErrorAttributionTree:
-    """Zero-sum decomposition of total dollar variance across six root causes."""
+    """Zero-sum decomposition of total dollar variance: evidenced causes plus an explicit residual."""
 
     total_variance_usd: float
     nodes: list[AttributionNode]
     reconciliation_error_usd: float
     evidence_class: str = "SIMULATED"
+    explained_usd: float = 0.0
+    unexplained_residual_usd: float = 0.0
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -368,15 +384,15 @@ def compute_forecast_error_metrics(
 
     sum_abs = sum(abs_errors)
     sum_signed = sum(errors)
-    wape = sum_abs / total_actual if total_actual > 0.0 else 0.0
-    signed_bias = sum_signed / total_actual if total_actual > 0.0 else 0.0
+    wape = round(sum_abs / total_actual, 6) if total_actual > 0.0 else None
+    signed_bias = round(sum_signed / total_actual, 6) if total_actual > 0.0 else None
     mad = sum_abs / len(abs_errors)
     tracking_signal = sum_signed / mad if mad > 1e-9 else 0.0
     regime_shift = abs(tracking_signal) > TRACKING_SIGNAL_THRESHOLD
 
     return ForecastErrorMetrics(
-        wape=round(wape, 6),
-        signed_bias=round(signed_bias, 6),
+        wape=wape,
+        signed_bias=signed_bias,
         mad=round(mad, 4),
         tracking_signal=round(tracking_signal, 4),
         regime_shift_flagged=regime_shift,
@@ -392,44 +408,64 @@ def compute_forecast_error_metrics(
     )
 
 
+def _attribution_cents(value: float | Decimal) -> int:
+    """Use the same half-up rule for every signed input, before balancing the tree."""
+    if isinstance(value, bool) or not isinstance(value, (int, float, Decimal)):
+        raise AttributionError("Attribution requires numeric USD amounts.")
+    amount = Decimal(str(value))
+    if not amount.is_finite():
+        raise AttributionError("Attribution requires finite USD amounts.")
+    try:
+        return int(amount.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP) * 100)
+    except InvalidOperation as exc:
+        raise AttributionError("Attribution amount exceeds cent precision.") from exc
+
+
+def _attribution_dollars(cents: int) -> float:
+    # The public report uses JSON numbers. Never silently lose a cent in that conversion.
+    dollars = cents / 100
+    if Decimal(str(dollars)) * 100 != cents:
+        raise AttributionError("Attribution amount loses cents in the report.")
+    return dollars
+
+
 def build_error_attribution_tree(
-    total_variance_usd: float,
-    driver_components: Mapping[str, float],
+    total_variance_usd: float | Decimal,
+    driver_components: Mapping[str, float | Decimal],
 ) -> ErrorAttributionTree:
-    """Decompose total dollar variance into six root causes with exact zero-sum reconciliation."""
-    if not math.isfinite(total_variance_usd):
-        raise ValueError(f"total_variance_usd must be finite (got {total_variance_usd}).")
+    """Balance evidenced causes and an explicit residual in integer cents.
 
-    values: dict[str, float] = {}
-    for cause in ATTRIBUTION_CAUSES:
-        val = float(driver_components.get(cause, 0.0))
-        if not math.isfinite(val):
-            raise ValueError(f"Driver component '{cause}' must be finite (got {val}).")
-        values[cause] = round(val, 2)
-
-    # Absorb any residual variance into roadmap_demand_shift so sum(nodes) == total_variance_usd exactly
-    subtotal_without_roadmap = sum(v for k, v in values.items() if k != "roadmap_demand_shift")
-    values["roadmap_demand_shift"] = round(total_variance_usd - subtotal_without_roadmap, 2)
-
-    denom = abs(total_variance_usd) if abs(total_variance_usd) > 1e-9 else 1.0
-    nodes: list[AttributionNode] = []
-    for cause in ATTRIBUTION_CAUSES:
-        val = values[cause]
-        nodes.append(
-            AttributionNode(
-                cause=cause,
-                variance_usd=val,
-                share_of_total=round(val / denom, 6),
-                description=CAUSE_DESCRIPTIONS[cause],
-                evidence_class="SIMULATED",
-            )
+    Shares are signed contributions divided by the absolute reported total. They
+    can exceed one when opposing causes cancel and are undefined for a zero total.
+    Only supplied evidence can be attributed to roadmap demand.
+    """
+    total_cents = _attribution_cents(total_variance_usd)
+    unknown = sorted(set(driver_components) - set(EVIDENCED_ATTRIBUTION_CAUSES))
+    if unknown:
+        raise AttributionError(
+            f"Unknown or derived attribution cause(s) {unknown}; the residual cannot be supplied."
         )
 
-    reconciled_sum = sum(n.variance_usd for n in nodes)
-    reconciliation_error = round(abs(total_variance_usd - reconciled_sum), 8)
+    values = {
+        cause: _attribution_cents(driver_components.get(cause, 0))
+        for cause in EVIDENCED_ATTRIBUTION_CAUSES
+    }
+    explained_cents = sum(values.values())
+    values["unexplained_residual"] = total_cents - explained_cents
+    nodes = [
+        AttributionNode(
+            cause=cause,
+            variance_usd=_attribution_dollars(values[cause]),
+            share_of_total=round(values[cause] / abs(total_cents), 6) if total_cents else None,
+            description=CAUSE_DESCRIPTIONS[cause],
+        )
+        for cause in ATTRIBUTION_CAUSES
+    ]
+    reconciled_cents = sum(values[cause] for cause in ATTRIBUTION_CAUSES)
     return ErrorAttributionTree(
-        total_variance_usd=round(total_variance_usd, 2),
+        total_variance_usd=_attribution_dollars(total_cents),
         nodes=nodes,
-        reconciliation_error_usd=reconciliation_error,
-        evidence_class="SIMULATED",
+        reconciliation_error_usd=_attribution_dollars(abs(total_cents - reconciled_cents)),
+        explained_usd=_attribution_dollars(explained_cents),
+        unexplained_residual_usd=_attribution_dollars(values["unexplained_residual"]),
     )

@@ -1,0 +1,50 @@
+[
+ {
+  "case": "case-11",
+  "main_cause": "Kueue admitted the job, but its pod cannot be scheduled because neither of the two nodes in its flavor (gpu-c11-n1, gpu-c11-n2) has 64 CPU cores free on one node. The shortage is node CPU, not GPUs or quota: the scheduler reports no GPU shortage, and the CPU quota is 2000 with only 64 used.",
+  "deciding_line": "\"0/38 nodes are available: 2 Insufficient cpu, 30 node(s) didn't match Pod's node affinity/selector, 6 node(s) had untolerated taint(s).\" (case-11/events.txt, FailedScheduling on pod/train-b-rhbl2)",
+  "next_check": "Run `kubectl describe node gpu-c11-n1 gpu-c11-n2` and compare Allocatable cpu with Allocated resources, including which pods in any namespace hold the CPU. This shows whether 64 cores can ever fit or are only taken for now.",
+  "confidence": "high",
+  "cannot_rule_out": "The files do not show why CPU is short. Either other pods outside this queue hold it (no other workload is admitted in cq-c11), or the nodes have fewer than 64 allocatable cores and the request is too large. Node allocatable values and the pod list per node are missing."
+ },
+ {
+  "case": "case-12",
+  "main_cause": "Node gpu-c12-n2, one of only two nodes in the flavor, is NotReady and carries unreachable taints, so the pod cannot use it. The other node, gpu-c12-n1, is occupied by train-a and lacks 8 free GPUs. Kueue still admitted train-b because its quota of 16 GPUs counts the lost node.",
+  "deciding_line": "\"Node gpu-c12-n2 status is now: NodeNotReady\" (case-12/events.txt). Supported by \"node.kubernetes.io/unreachable:NoSchedule\" under gpu-c12-n2 (case-12/dashboard.txt) and \"1 Insufficient nvidia.com/gpu\" in FailedScheduling (case-12/events.txt).",
+  "next_check": "Run `kubectl describe node gpu-c12-n2` and read the Ready condition, its reason and the last heartbeat time, to find out why the node stopped reporting (kubelet, network or host down).",
+  "confidence": "high",
+  "cannot_rule_out": "The files do not show why the node went down. They also do not show whether gpu-c12-n2 would have 8 free GPUs once it returns. train-a holding gpu-c12-n1 is a contributing cause: train-b could also start there if train-a finished."
+ },
+ {
+  "case": "case-13",
+  "main_cause": "Both nodes in the flavor (gpu-c13-n1, gpu-c13-n2) carry the taint dedicated=inference:NoSchedule, and train-b has no toleration for it. Kueue admitted the job anyway because the ResourceFlavor gpu-c13 lists no node taints and no tolerations.",
+  "deciding_line": "\"dedicated=inference:NoSchedule\", listed under both gpu-c13-n1 and gpu-c13-n2 (case-13/dashboard.txt, resource-flavor page). Supported by \"32 node(s) didn't match Pod's node affinity/selector, 6 node(s) had untolerated taint(s)\" (case-13/events.txt).",
+  "next_check": "Find out whether the taint is intended: check who set dedicated=inference on gpu-c13-n1 and gpu-c13-n2 and when (node managedFields, audit log or node pool config). That decides between removing the taint and declaring it on the flavor so training jobs are kept off or given a toleration.",
+  "confidence": "high",
+  "cannot_rule_out": "Whether the taint or the queue setup is the mistake. A second blocker, such as too little free GPU or CPU on these nodes, could be hidden because the scheduler stopped at the taint."
+ },
+ {
+  "case": "case-14",
+  "main_cause": "The job's nodeSelector asks for GPU product label NVIDIA-H100-SXM5-80GB, but the queue's only flavor, gpu-c14, is labelled NVIDIA-H100-80GB-HBM3. Kueue therefore finds no matching flavor, reserves no quota and creates no pod, although all 16 GPUs of quota are unused.",
+  "deciding_line": "\"couldn't assign flavors to pod set main: flavor gpu-c14 doesn't match node affinity\" (case-14/events.txt; same message in case-14/workload.yaml). The mismatch is \"nvidia.com/gpu.product: NVIDIA-H100-SXM5-80GB\" (case-14/workload.yaml) against \"nvidia.com/gpu.product: NVIDIA-H100-80GB-HBM3\" (case-14/dashboard.txt).",
+  "next_check": "Run `kubectl get nodes -L nvidia.com/gpu.product,pool` to see which product label the nodes really carry and whether any node has NVIDIA-H100-SXM5-80GB. That decides between correcting the job's selector and correcting or adding a flavor.",
+  "confidence": "high",
+  "cannot_rule_out": "Which side is wrong: the job's selector or the label on the flavor and nodes. Once the label is fixed, a later scheduling problem could still appear, because no pod has been created yet."
+ },
+ {
+  "case": "case-15",
+  "main_cause": "GPU fragmentation: train-b needs 8 GPUs on one node, but each of the four flavor nodes already runs one train-a pod and none has 8 GPUs free. Total quota looks sufficient (28 of 32 used, including train-b's 8), so Kueue admitted the job, but the roughly 12 unused GPUs are spread across nodes.",
+  "deciding_line": "\"0/38 nodes are available: 28 node(s) didn't match Pod's node affinity/selector, 4 Insufficient nvidia.com/gpu, 6 node(s) had untolerated taint(s).\" (case-15/events.txt). Supported by the Scheduled events placing train-a1 to train-a4 on gpu-c15-n2, n1, n3 and n4 (case-15/events.txt) and \"gpu-c15\tnvidia.com/gpu\t32\t28\t0\" (case-15/dashboard.txt).",
+  "next_check": "Run `kubectl describe node` on gpu-c15-n1 to gpu-c15-n4 and compare allocatable with allocated nvidia.com/gpu per node, to confirm the free GPUs are split and see which train-a job would be cheapest to move or wait for.",
+  "confidence": "high",
+  "cannot_rule_out": "GPUs per node and the exact GPU request of each train-a job are not shown; 8 per node is inferred from 32 quota over 4 nodes. If the nodes really expose fewer GPUs (failed device or device plugin fault), quota set above physical capacity would be a cause or contributor."
+ },
+ {
+  "case": "case-16",
+  "main_cause": "The GPU quota (24) appears to be set higher than the real capacity of the flavor's two nodes (about 16 GPUs). train-a already uses 16 GPUs across both nodes, so Kueue admitted train-b against 8 GPUs of quota with no free hardware behind it.",
+  "deciding_line": "\"0/38 nodes are available: 2 Insufficient nvidia.com/gpu, 30 node(s) didn't match Pod's node affinity/selector, 6 node(s) had untolerated taint(s).\" (case-16/events.txt). Supported by \"gpu-c16\tnvidia.com/gpu\t24\t24\t0\" and \"Nodes Matching This Flavor\" = 2 (case-16/dashboard.txt), with train-a pods scheduled on gpu-c16-n1 and gpu-c16-n2 (case-16/events.txt).",
+  "next_check": "Run `kubectl get nodes -l pool=c16 -o custom-columns=NAME:.metadata.name,GPU:.status.allocatable.nvidia\\\\.com/gpu` and compare the sum with the quota of 24.",
+  "confidence": "medium",
+  "cannot_rule_out": "Node GPU capacity is not in the files, so 8 per node is an inference. A third node that should be in the pool may be missing or unlabelled, which would make the quota right and the node count wrong. If the nodes have more than 8 GPUs each, the cause would be free GPUs split across nodes or held by pods outside Kueue. That both nodes lack 8 free GPUs is certain."
+ }
+]
