@@ -48,6 +48,10 @@ class Island:
 
     def __post_init__(self) -> None:
         whole(self.devices, f"{self.island_id}.devices")
+        if self.accepted_offset_hours is not None:
+            # Negative offsets are valid when the block was accepted ahead of need.
+            offset = exact(self.accepted_offset_hours, "accepted_offset_hours")
+            object.__setattr__(self, "accepted_offset_hours", offset)
 
 
 @dataclass(frozen=True)
@@ -66,7 +70,8 @@ class Job:
     def __post_init__(self) -> None:
         whole(self.connected_devices, "connected_devices", minimum=1)
         exact(self.duration_hours, "duration_hours", positive=True)
-        exact(self.start_slack_hours, "start_slack_hours", minimum=0)
+        slack = exact(self.start_slack_hours, "start_slack_hours", minimum=0)
+        object.__setattr__(self, "start_slack_hours", slack)
 
 
 @dataclass(frozen=True)
@@ -133,6 +138,12 @@ class Envelope:
     vcpu_free: Fraction | None
     checkpoint_gb_per_s_free: Fraction | None
 
+    def __post_init__(self) -> None:
+        for name in ("vcpu_free", "checkpoint_gb_per_s_free"):
+            value = getattr(self, name)
+            if value is not None:
+                object.__setattr__(self, name, exact(value, name, minimum=0))
+
 
 _UNMETERED = Meter(None, None, None, None, None)  # a site nobody has measured: every check there is unresolved
 _UNMEASURED = Envelope(None, None)
@@ -191,13 +202,12 @@ def most_free_on(island: Island, islands: Iterable[Island], serving_devices: int
 
 
 def _island_checks(job: Job, island: Island, islands: Sequence[Island], serving: Mapping[str, int]) -> list[Check]:
+    sites = job.eligible_sites or ()
     checks = [
-        _category("site", job.eligible_sites, island.site, island.site in job.eligible_sites,
-                  f"make {island.site} eligible, or move the block to {' or '.join(job.eligible_sites)} and check it there"),
-        _category("device_class", job.device_class, island.device_class, island.device_class == job.device_class,
-                  f"supply {job.device_class} devices"),
-        _category("fabric_class", job.fabric, island.fabric, island.fabric == job.fabric,
-                  f"supply the block on fabric {job.fabric}"),
+        _category("site", sites, island.site,
+                  f"make {island.site} eligible, or move the block to {' or '.join(map(str, sites))} and check it there"),
+        _category("device_class", (job.device_class,), island.device_class, f"supply {job.device_class} devices"),
+        _category("fabric_class", (job.fabric,), island.fabric, f"supply the block on fabric {job.fabric}"),
     ]
     accepted = island.accepted_offset_hours
     if accepted is None:
@@ -220,11 +230,15 @@ def _island_checks(job: Job, island: Island, islands: Sequence[Island], serving:
     return checks
 
 
-def _category(constraint_id: str, required: Any, available: Any, ok: bool, repair: str) -> Check:
-    allowed = required if isinstance(required, tuple) else (required,)
-    shown = None if required is None else "/".join(allowed)
-    if required is None or available is None:
-        return Check(constraint_id, UNRESOLVED, shown, available, None, "category", f"passes if it is {' or '.join(allowed)}" if required else "the job's own need is not recorded")
+def _category(constraint_id: str, allowed: tuple[str, ...], available: str | None, repair: str) -> Check:
+    if not isinstance(available, str) or not available.strip():
+        available = None
+    if not allowed or any(not isinstance(label, str) or not label.strip() for label in allowed):
+        return Check(constraint_id, UNRESOLVED, None, available, None, "category", "the job's own need is not recorded")
+    shown = "/".join(allowed)
+    if available is None:
+        return Check(constraint_id, UNRESOLVED, shown, None, None, "category", f"passes if it is {' or '.join(allowed)}")
+    ok = available in allowed
     return Check(constraint_id, PASS if ok else FAIL, shown, available, 0 if ok else 1, "category", "" if ok else repair)
 
 
@@ -301,7 +315,7 @@ def qualify(
         fails = sum(c.status == FAIL for c in checks)
         unknown = sum(c.status == UNRESOLVED for c in checks)
         free = most_free_on(island, islands, serving.get(site, 0))
-        place = 0 if site in job.eligible_sites else 1 if site is None else 2
+        place = (PASS, UNRESOLVED, FAIL).index(checks[0].status)
         clean = fails == unknown == 0
         ranked.append(((place, fails, unknown, island.offered == clean, -free, island.island_id), island, checks, free))
     if not ranked:

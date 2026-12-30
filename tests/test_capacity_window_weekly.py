@@ -174,6 +174,27 @@ class TestQuarter(unittest.TestCase):
         self.assertEqual(close(allocation_share=F(3, 100) - F(1, 10**25)), ["over allocation"])
         self.assertEqual(close(supply_share=0, allocation_share=1), ["supply short"])
 
+    def test_close_week_compares_the_whole_grant_before_rounding(self):
+        stamp = {"week": 0, "known_at_utc": iso(at_week(1))}
+        limits = {"allocation_share": 0.05, "supply_share": 0.02, "trade_symmetry": 1}
+        case = {"review_limits": limits, "incidents": [], "work": {}, "holds": []}
+        for grant, used, flag in (
+            (9999.9996, 10500, True), (10000.9524, 10501, False),
+            (10000, 10500, False), (10000, 10501, True),
+            (F(10000) - F(1, 10**20), 10500, True),
+        ):
+            with self.subTest(grant=grant, used=used):
+                actual = qt.Actuals(
+                    events=[], occupancy=[{**stamp, "team": "a", "occupied_hours": used}],
+                    supply=[{**stamp, "site": "east", "planned_usable_hours": 12000, "actual_usable_hours": 12000}],
+                    charges=[{**stamp, **TestSpend.charge("x", 1)}],
+                )
+                report, findings = qt.close_week(case, 0, 1, {}, {"a": grant}, actual)
+                row, = [r for r in report if r["measure"] == "allocation variance"]
+                self.assertEqual(row["planned"], float(grant))
+                self.assertEqual(row["status"], "flag" if flag else "ok")
+                self.assertEqual([f.measure for f in findings], ["over allocation"] if flag else [])
+
     def test_the_loop_reserves_waits_and_then_uses_the_right(self):
         q = quarter()
         self.assertEqual([q.decisions[w].action for w in range(14)], ["reserve"] + ["hold"] * 8 + ["exercise"] + ["committed"] * 4)

@@ -322,6 +322,15 @@ class FeedbackLoopEngine:
         anomalies.extend(self._detect_fragmented_slice(telemetry))
         anomalies.extend(self._detect_policy_drift(telemetry))
 
+        dropped = [
+            t for t, q in sorted(previous.team_planned_quotas.items()) if q > 0.0 and t not in held
+        ] if previous else []
+        # A reported drop depends on the previous quota. Each alert already
+        # accounts for the particular weeks that support its own finding.
+        evidence = [telemetry.evidence_class, *(a.evidence_class for a in anomalies)]
+        if dropped and previous is not None:
+            evidence.append(previous.evidence_class)
+
         return WeeklyVarianceRecord(
             week=telemetry.week,
             family=telemetry.family,
@@ -334,10 +343,8 @@ class FeedbackLoopEngine:
             anomalies=anomalies,
             coverage_gaps=coverage_gaps,
             supply_limited=[t for t, q in sorted(held.items()) if telemetry.usable_quota(t) < q],
-            dropped_quotas=[
-                t for t, q in sorted(previous.team_planned_quotas.items()) if q > 0.0 and t not in held
-            ] if previous else [],
-            evidence_class=_weakest(telemetry.evidence_class),
+            dropped_quotas=dropped,
+            evidence_class=_weakest(*evidence),
         )
 
     def _low_streak(self, team_id: str, family: str, week: int) -> int:

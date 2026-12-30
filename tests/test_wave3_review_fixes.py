@@ -7,6 +7,7 @@ import json
 import pathlib
 import sys
 import unittest
+from unittest.mock import patch
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 SRC = ROOT / "src"
@@ -380,6 +381,94 @@ class TestL4PolicyFirewallFixes(unittest.TestCase):
         self.assertIsNone(stored.pnl_impact_usd)
         self.assertIsNone(fw.audit_trail.events[-1].details["pnl_impact_usd"])
         self.assertTrue(fw.audit_trail.verify_chain())
+
+    def test_invalid_submission_leaves_the_identifier_available_for_retry(self) -> None:
+        for field, values in (
+            ("week", (float("nan"), float("inf"), True, 0, -1, 0.5, "1", None, 10**400)),
+            ("requires_human_approval", (float("nan"), float("inf"), 0, 1, "false", None)),
+            ("action_type", (" ", [])), ("target_id", ("", float("nan"))),
+            ("rollback_plan", (" ", {})), ("rationale", (None,)),
+            ("lineage_node_ids", ([""], [float("nan")])),
+        ):
+            for value in values:
+                with self.subTest(field=field, value=value):
+                    fw = PolicyFirewall()
+                    with self.assertRaisesRegex(PolicyFirewallViolation, field):
+                        fw.submit_proposal(self._make_proposal(**{field: value}))
+                    self.assertEqual(fw.proposals, [])
+                    with self.assertRaises(KeyError):
+                        fw.get_status("prop-001")
+                    refusal, = fw.audit_trail.events
+                    self.assertEqual(refusal.event_type, "PROPOSAL_REJECTED_INVALID_FIELD")
+                    self.assertEqual(refusal.details, {"field": field})
+                    self.assertEqual(fw.submit_proposal(self._make_proposal()).status, "pending_human_approval")
+                    self.assertTrue(fw.audit_trail.verify_chain())
+
+    def test_malformed_identifiers_cannot_enter_the_trail(self) -> None:
+        fw = PolicyFirewall()
+        for field in ("proposal_id", "agent_name", "lineage_node_ids"):
+            for value in (" ", {}, None):
+                with self.subTest(field=field, value=value), self.assertRaisesRegex(PolicyFirewallViolation, field):
+                    fw.submit_proposal(self._make_proposal(**{field: value}))
+        self.assertEqual((fw.proposals, fw.audit_trail.events), ([], []))
+
+    def test_numeric_refusal_is_preserved_even_with_an_invalid_review_flag(self) -> None:
+        fw = PolicyFirewall()
+        with self.assertRaises(PolicyFirewallViolation):
+            fw.submit_proposal(self._make_proposal(pnl_impact_usd=float("nan"), requires_human_approval=1))
+        refusal, = fw.audit_trail.events
+        self.assertEqual(refusal.event_type, "PROPOSAL_REJECTED_NON_FINITE")
+        self.assertEqual(refusal.details["field"], "pnl_impact_usd")
+        self.assertEqual(fw.proposals, [])
+        self.assertTrue(fw.audit_trail.verify_chain())
+
+    def test_rejection_needs_a_nonblank_reason_and_can_be_retried(self) -> None:
+        fw = PolicyFirewall()
+        pending = fw.submit_proposal(self._make_proposal())
+        for reason in (None, "", "  ", float("nan"), {"reason": "no"}):
+            with self.subTest(reason=reason), self.assertRaisesRegex(ValueError, "reason"):
+                fw.reject_proposal(pending.proposal_id, "human-cto", reason)
+        self.assertIs(fw.get_proposal(pending.proposal_id), pending)
+        self.assertEqual(fw.get_status(pending.proposal_id), "pending_human_approval")
+        self.assertEqual(len(fw.audit_trail.events), 1)
+        rejected = fw.reject_proposal(pending.proposal_id, "human-cto", "Insufficient evidence")
+        self.assertEqual(rejected.status, "rejected")
+        self.assertEqual(fw.audit_trail.events[-1].details["reason"], "Insufficient evidence")
+        self.assertTrue(fw.audit_trail.verify_chain())
+
+    def test_failed_audit_writes_leave_each_transition_retryable(self) -> None:
+        proposal = self._make_proposal()
+        key = proposal.proposal_id
+        for status in ("pending_human_approval", "approved", "rejected"):
+            with self.subTest(status=status):
+                fw = PolicyFirewall()
+                if status != "pending_human_approval":
+                    fw.submit_proposal(proposal)
+                before = fw.proposals
+                events = fw.audit_trail.events
+
+                def transition() -> AgentProposal:
+                    if status == "approved":
+                        return fw.approve_proposal(key, "human-cto")
+                    if status == "rejected":
+                        return fw.reject_proposal(key, "human-cto", "Insufficient evidence")
+                    return fw.submit_proposal(proposal)
+
+                with patch.object(fw.audit_trail, "record", side_effect=OSError("audit unavailable")):
+                    with self.assertRaisesRegex(OSError, "audit unavailable"):
+                        transition()
+                self.assertEqual(fw.proposals, before)
+                self.assertEqual(fw.audit_trail.events, events)
+                if before:
+                    self.assertIs(fw.get_proposal(key), before[0])
+                    self.assertEqual(fw.get_status(key), before[0].status)
+                else:
+                    with self.assertRaises(KeyError):
+                        fw.get_status(key)
+                self.assertEqual(transition().status, status)
+                self.assertEqual(fw.get_status(key), status)
+                self.assertEqual(len(fw.audit_trail.events), len(events) + 1)
+                self.assertTrue(fw.audit_trail.verify_chain())
 
     def test_l4b_refuses_self_approval_and_agent_approvers(self) -> None:
         fw = PolicyFirewall()

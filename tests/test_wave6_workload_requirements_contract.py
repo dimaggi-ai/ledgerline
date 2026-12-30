@@ -36,6 +36,8 @@ from ledgerline import (  # noqa: E402
     effective_cluster_goodput,
     get_fabric_spec,
     validate_fabric_qualification_claim,
+    validate_fabric_qualification_profile,
+    validate_fabric_spec,
 )
 
 CONTRACT_VERSION = 1
@@ -167,6 +169,7 @@ class TestPlacementAndClaimGatesStep4(unittest.TestCase):
     def _make_degraded_scale_out_spec(self):
         """Step 4 regression fabric: oversubscription=8.0, scale_out=25, checkpoint=1.0."""
         base = get_fabric_spec("nvidia_h200_nvl")
+        source = {"source": "SIMULATED degraded workload fixture", "as_of": base.parameter_date}
         return dataclasses.replace(
             base,
             scale_out=dataclasses.replace(
@@ -177,11 +180,9 @@ class TestPlacementAndClaimGatesStep4(unittest.TestCase):
             checkpoint_storage_gbps_per_accel=1.0,
             provenance={
                 **base.provenance,
-                "storage.checkpoint_bandwidth_gbps_per_accelerator": {
-                    "value": 1.0,
-                    "source": "SIMULATED degraded workload fixture",
-                    "as_of": base.parameter_date,
-                },
+                "scale_out.bandwidth_gbps_per_accelerator": dict(source, value=25.0),
+                "scale_out.oversubscription": dict(source, value=8.0),
+                "storage.checkpoint_bandwidth_gbps_per_accelerator": dict(source, value=1.0),
             },
         )
 
@@ -544,6 +545,57 @@ class TestProfileTrustBoundary(unittest.TestCase):
                 target[key] = bad
                 self.assertTrue(validate_fabric_qualification_claim(claim, {"local": self.profile}))
         self.assertEqual(validate_fabric_qualification_claim(self.claim, {"local": self.profile}), [])
+
+    def test_stated_network_values_must_match_but_dated_sources_need_not_repeat_them(self) -> None:
+        for path in (
+            "scale_up.domain_size", "scale_up.bandwidth_gbps_per_accelerator_unidirectional",
+            "scale_out.bandwidth_gbps_per_accelerator", "scale_out.oversubscription",
+            "scale_out.max_accelerators_per_fabric",
+        ):
+            section, key = path.split(".")
+            value = self.profile[section][key]
+            profile = deepcopy(self.profile)
+            entry = profile["provenance"][path]
+            del entry["value"]
+            self.assertEqual(validate_fabric_qualification_profile(profile), [])
+            bad = [value * 2, True, None, str(value), float("nan"), float("inf"), 10**5000]
+            if type(value) is int:
+                bad.append(float(value))
+            for invalid in bad:
+                with self.subTest(path=path, kind=type(invalid).__name__):
+                    entry["value"] = invalid
+                    errors = validate_fabric_qualification_profile(profile)
+                    self.assertTrue(any(f"provenance[{path}].value" in e for e in errors), errors)
+                    self.assert_rejected_both(profile)
+            entry["value"] = value
+            self.assertEqual(validate_fabric_qualification_profile(profile), [])
+
+    def test_a_faster_link_requires_consistent_evidence_through_placement_and_replay(self) -> None:
+        base = get_fabric_spec("nvidia_h200_nvl")
+        path = "scale_out.bandwidth_gbps_per_accelerator"
+        spec = dataclasses.replace(base, scale_out=dataclasses.replace(base.scale_out, bandwidth_gbps_per_accelerator=800))
+        requirements = dict(self.requirements, min_scale_out_gbps_per_accel=800)
+        claim = dict(self.claim, workload_requirements=requirements)
+        for raw in (spec, spec.to_dict()):
+            with self.assertRaisesRegex(FabricValidationError, "bandwidth_gbps_per_accelerator"):
+                validate_fabric_spec(raw)
+        with self.assertRaises(FabricValidationError):
+            FabricInstance("rack", spec, installed_accelerators=32)
+        profile = spec.to_fabric_qualification_profile()
+        for inline in (True, False):
+            errors = validate_fabric_qualification_claim(
+                dict(claim, fabric=profile) if inline else claim, {"local": profile}
+            )
+            self.assertTrue(errors[0].startswith("fabric_invalid"), errors)
+        entry = spec.provenance[path]
+        entry.update(value=800, source="SIMULATED 800 Gbps test link", basis="SIMULATED")
+        self.assertEqual(validate_fabric_qualification_claim(claim, {"local": spec.to_fabric_qualification_profile()}), [])
+        inv = FabricInventory([FabricInstance("rack", spec, installed_accelerators=32)])
+        entry["value"] = 400
+        with self.assertRaisesRegex(FabricValidationError, "^fabric_invalid"):
+            inv.validate_placement("rack", 1, requirements)
+        entry["value"] = 800
+        self.assertEqual(inv.validate_placement("rack", 1, requirements).fabric_id, "rack")
 
     def test_provenance_dates_are_strict_and_cannot_advance_the_utc_cutoff(self) -> None:
         for path in ("scale_up.domain_size", "storage.checkpoint_bandwidth_gbps_per_accelerator", "extra"):

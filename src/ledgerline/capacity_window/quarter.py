@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass, field, replace
-from fractions import Fraction
 from importlib import resources
 from typing import Any, Mapping, Sequence
 
@@ -216,7 +215,9 @@ def close_week(case: Mapping[str, Any], week: int, cutoff_week: int, bands: Mapp
     expired = {h["team"] for h in case["holds"] if week > h["expires_week"]}
     seen = {o["team"]: o for o in actual.occupancy if o["week"] == week and o["known_at_utc"] <= cutoff}
     teams = [
-        {"team": t, "approved": Fraction(str(round(a, 3))), "recorded_net_transfer": moves.get(t, 0), "occupied": None if seen[t]["occupied_hours"] is None else seen[t]["occupied_hours"], "hold_expired": t in expired}
+        # reconcile_allocation converts each grant with exact() before computing residuals.
+        {"team": t, "approved": a, "recorded_net_transfer": moves.get(t, 0),
+         "occupied": seen[t]["occupied_hours"], "hold_expired": t in expired}
         for t, a in approved.items()
     ]
     got = wk.reconcile_allocation(teams, sum(s["actual_usable_hours"] for s in supply.values()), limits["trade_symmetry"])

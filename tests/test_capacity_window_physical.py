@@ -4,12 +4,13 @@ from __future__ import annotations
 
 import random
 import unittest
+from dataclasses import replace
 from fractions import Fraction
 
 import capacity_window_oracle as oracle
 from capacity_window_shared import block_view
 
-from ledgerline.capacity_window import cases, physical as phy, sensitivity as sn, workload as wl
+from ledgerline.capacity_window import cases, commands, physical as phy, sensitivity as sn, workload as wl
 from ledgerline.capacity_window.base import InputError, as_of, at_week, plain
 
 BASE = cases.load_inputs()["CW01"]
@@ -64,6 +65,57 @@ class TestAgainstTheAnswerKey(unittest.TestCase):
 
 class TestLooksUsable(unittest.TestCase):
     """P3: capacity that is in the wrong place, in pieces, spoken for or without its support never hosts the job."""
+
+    def test_missing_labels_do_not_qualify_a_block_or_price_a_reservation(self):
+        for value in (None, "", "  "):
+            for check, changes in (
+                ("fabric_class", {"P01.fabric": value, "J01.fabric": value}),
+                ("fabric_class", {"P01.fabric": value}),
+                ("fabric_class", {"J01.fabric": value}),
+                ("device_class", {"P01.device_class": value, "J01.device_class": value}),
+                ("site", {"P01.site": value, "S01.site": value, "J01.eligible_sites": [value]}),
+                ("site", {"J01.eligible_sites": [value]}),
+                ("site", {"J01.eligible_sites": []}),
+            ):
+                with self.subTest(changes=changes):
+                    answer = commands.decision(changes=changes)
+                    self.assertEqual((answer["block"], answer["decision"]), ("unresolved", "unresolved"))
+                    self.assertEqual(answer["failed_check"], check)
+                    self.assertIsNone(answer["expected_cost_usd"]["reserve"])
+        with self.assertRaises(InputError):
+            commands.decision(changes={"P01.site": " "})
+        repaired = commands.decision(changes={"P01.fabric": "new", "J01.fabric": "new"})
+        self.assertEqual((repaired["block"], repaired["decision"], repaired["expected_cost_usd"]["reserve"]),
+                         ("pass", "reserve", 70000))
+
+    def test_direct_measurements_obey_the_same_limits_as_case_inputs(self):
+        case = cases.build(BASE)
+        offered = next(i for i in case.islands if i.offered)
+        for field, obj in (
+            ("accepted_offset_hours", offered),
+            ("vcpu_free", case.envelope),
+            ("checkpoint_gb_per_s_free", case.envelope),
+        ):
+            for value in (float("nan"), float("inf"), float("-inf"), True, "0"):
+                with self.subTest(field=field, value=value), self.assertRaisesRegex(InputError, field):
+                    replace(obj, **{field: value})
+        for field, check, need in (("vcpu_free", "host_cpu", 4096), ("checkpoint_gb_per_s_free", "checkpoint_bandwidth", 40)):
+            with self.subTest(field=field), self.assertRaisesRegex(InputError, field):
+                replace(case.envelope, **{field: -1})
+            for value, expected in ((None, "unresolved"), (0, "fail"), (need, "pass")):
+                with self.subTest(field=field, value=value):
+                    result = cases.judge(replace(case, envelope=replace(case.envelope, **{field: value})))
+                    self.assertEqual(result.check(check).status, expected)
+
+    def test_acceptance_can_be_early_or_exactly_on_time(self):
+        case = cases.build(BASE)
+        job = replace(case.job, start_slack_hours=0.3)
+        for offset, expected in ((None, "unresolved"), (-1, "pass"), (0, "pass"), (Fraction(3, 10), "pass"), (0.3001, "fail")):
+            with self.subTest(offset=offset):
+                islands = tuple(replace(i, accepted_offset_hours=offset) if i.offered else i for i in case.islands)
+                result = cases.judge(replace(case, job=job, islands=islands))
+                self.assertEqual(result.check("acceptance_time").status, expected)
+                self.assertEqual(result.status, expected)
 
     def test_reasons(self):
         for changes, reason in (
