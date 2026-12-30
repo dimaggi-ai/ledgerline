@@ -71,11 +71,13 @@ _GENERIC_HYGIENE_RE = re.compile(
 )
 _IGNORE_RE = re.compile(r"guardrail:\s*ignore\[([A-Z0-9,]+)\]\s*:\s*\S+")
 _SKIPPED_WORKFLOWS = frozenset({"scorecard.yml"})
-_CONTRACT_PROVIDER_SUFFIXES = (
-    "contracts.py",
-    "fabric.py",
-    "fabric_cost_per_bit.py",
-)
+# These two module-level consumers do not validate the fabric qualification contract.
+_DG008_CONSUMERS = {
+    # Billing checks a supplied qualification flag when evaluating an offer.
+    ("src/ledgerline/billing/planning.py", "qualify_offer"): ("offer", ("CapacityOffer", "WorkloadRequirement")),
+    # Capacity Window compares island labels and site resources to rank placements.
+    ("src/ledgerline/capacity_window/physical.py", "qualify"): ("islands", ("Job", "Sequence[Island]")),
+}
 
 
 @dataclass(frozen=True)
@@ -503,12 +505,73 @@ def check_dg007_evidence_discipline(path: str, tree: ast.AST, lines: Sequence[st
     return out
 
 
-def _business_qualification(fn: ast.FunctionDef | ast.AsyncFunctionDef, calls: Set[str]) -> bool:
-    """Recognize typed offer checks and island ranking that consume existing qualifications."""
+def _gate_body(fn: ast.FunctionDef | ast.AsyncFunctionDef) -> Iterable[ast.AST]:
+    """Inspect the gate's own statements, excluding nested definitions and discarded expressions."""
+    pending: List[ast.AST] = list(fn.body)
+    while pending:
+        node = pending.pop()
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Lambda, ast.Expr)):
+            continue
+        yield node
+        pending.extend(ast.iter_child_nodes(node))
+
+
+def _contract_provider(path: str, fn: ast.FunctionDef | ast.AsyncFunctionDef, parents: Dict[int, ast.AST]) -> bool:
+    """Only the profile validator and profile emitter implement the contract without calling another gate."""
+    if path != "src/ledgerline/fabric.py":
+        return False
+    owner = parents[id(fn)]
+    if isinstance(owner, ast.Module) and fn.name == "validate_fabric_qualification_profile":
+        return any(
+            isinstance(stmt, ast.Return) and isinstance(stmt.value, ast.Call)
+            and _call_name(stmt.value) == "_profile_errors" for stmt in fn.body
+        )
+    if (isinstance(owner, ast.ClassDef) and owner.name == "FabricClusterSpec"
+            and isinstance(parents[id(owner)], ast.Module) and fn.name == "to_fabric_qualification_profile"):
+        for stmt in fn.body:
+            if isinstance(stmt, ast.Return) and stmt.value is not None:
+                result = _simple_binding(stmt.value, parents)
+                return isinstance(result, ast.Dict) and any(
+                    isinstance(k, ast.Constant) and k.value == "schema"
+                    and isinstance(v, ast.Name) and v.id == "FABRIC_QUALIFICATION_SCHEMA"
+                    for k, v in zip(result.keys, result.values)
+                )
+    return False
+
+
+def _offer_decisions(fn: ast.FunctionDef | ast.AsyncFunctionDef) -> Iterable[ast.expr]:
+    """Recognize a direct return or an outer if/elif that decides or records an offer outcome."""
+    for stmt in fn.body:
+        if isinstance(stmt, ast.Return):
+            if stmt.value is not None:
+                yield stmt.value
+            break
+        if isinstance(stmt, ast.Raise):
+            break
+        while isinstance(stmt, ast.If):
+            if any(
+                isinstance(step, (ast.Return, ast.Raise))
+                or (isinstance(step, ast.Expr) and isinstance(step.value, ast.Call)
+                    and isinstance(step.value.func, ast.Attribute) and step.value.func.attr == "append")
+                for step in stmt.body
+            ):
+                yield stmt.test
+            if len(stmt.orelse) != 1:
+                break
+            stmt = stmt.orelse[0]
+
+
+def _contract_consumer(path: str, fn: ast.FunctionDef | ast.AsyncFunctionDef, body: Sequence[ast.AST]) -> bool:
+    consumer = _DG008_CONSUMERS.get((path, fn.name))
+    if consumer is None:
+        return False
+    role, expected = consumer
     args = [*fn.args.posonlyargs, *fn.args.args, *fn.args.kwonlyargs]
     if fn.args.vararg or fn.args.kwarg or any(arg.annotation is None for arg in args):
         return False
     types = tuple(ast.unparse(arg.annotation) for arg in args)
+    if types[:2] != expected:
+        return False
     if any("fabric" in arg.arg.lower() or "fabric" in kind.lower() for arg, kind in zip(args, types)):
         return False
     for node in ast.walk(fn):
@@ -516,23 +579,22 @@ def _business_qualification(fn: ast.FunctionDef | ast.AsyncFunctionDef, calls: S
             return False
         if isinstance(node, ast.Attribute) and node.attr in ("fabric", "fabric_profile", "fabric_claim"):
             return False
-    if fn.name == "qualify_offer" and types == ("CapacityOffer", "WorkloadRequirement"):
-        return any(
-            isinstance(node, ast.Compare)
-            and isinstance(node.left, ast.Attribute)
-            and isinstance(node.left.value, ast.Name)
-            and node.left.value.id == args[0].arg
-            and node.left.attr == "fabric_qualified"
-            and isinstance(node.ops[0], (ast.Is, ast.IsNot))
-            and isinstance(node.comparators[0], ast.Constant)
-            and node.comparators[0].value is True
-            for node in ast.walk(fn)
-        )
-    return (
-        fn.name == "qualify"
-        and types[:2] == ("Job", "Sequence[Island]")
-        and {"_island_checks", "_site_checks"} <= calls
-    )
+    if role == "islands":
+        calls = {_call_name(node) for node in body if isinstance(node, ast.Call)}
+        return {"_island_checks", "_site_checks"} <= calls
+
+    if role != "offer" or types != expected:
+        return False
+    for test in _offer_decisions(fn):
+        if (
+            isinstance(test, ast.Compare) and len(test.ops) == 1
+            and isinstance(test.left, ast.Attribute) and test.left.attr == "fabric_qualified"
+            and isinstance(test.left.value, ast.Name) and test.left.value.id == args[0].arg
+            and isinstance(test.ops[0], (ast.Is, ast.IsNot))
+            and isinstance(test.comparators[0], ast.Constant) and test.comparators[0].value is True
+        ):
+            return True
+    return False
 
 
 def check_dg008_contract_v1_and_no_legacy_keys(path: str, tree: ast.AST, lines: Sequence[str]) -> List[Violation]:
@@ -555,14 +617,17 @@ def check_dg008_contract_v1_and_no_legacy_keys(path: str, tree: ast.AST, lines: 
                             "Legacy requires_checkpoint_storage key is banned under Contract v1 (5-F1/6-F4)",
                         )
                     )
-    if path.startswith("src/") and not path.endswith(_CONTRACT_PROVIDER_SUFFIXES):
+    if path.startswith("src/"):
         for fn in ast.walk(tree):
             if not isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)):
                 continue
             if re.search(r"(?:^|_)(qualify|qualification|fabric_gates?)(?:_|$)", fn.name):
-                calls = {_call_name(node).split(".")[-1] for node in ast.walk(fn) if isinstance(node, ast.Call)}
-                if _business_qualification(fn, calls):
+                if _contract_provider(path, fn, parents):
                     continue
+                body = list(_gate_body(fn))
+                if isinstance(parents[id(fn)], ast.Module) and _contract_consumer(path, fn, body):
+                    continue
+                calls = {_call_name(node).split(".")[-1] for node in body if isinstance(node, ast.Call)}
                 if not calls.intersection({
                     "validate_fabric_qualification_v1", "check_workload_fabric_requirements",
                     "check_workload_requirements", "qualify_coherent_fabric",

@@ -24,8 +24,8 @@ class TestCIGuardrails(unittest.TestCase):
         )
         self.assertEqual(violations, [], f"Guardrail violations: {violations}")
 
-    def assertRule(self, rule: str, source: str, expected: bool) -> None:
-        violations = cg.check_python_source("src/example.py", source, rules=(rule,))
+    def assertRule(self, rule: str, source: str, expected: bool, path: str = "src/example.py") -> None:
+        violations = cg.check_python_source(path, source, rules=(rule,))
         self.assertEqual([v.rule for v in violations], [rule] if expected else [], source)
 
     def test_thresholds_distinguish_a_fraction_metric_from_exact_currency(self) -> None:
@@ -74,17 +74,76 @@ class TestCIGuardrails(unittest.TestCase):
         for write in ("SHARED['field'] = []", "SHARED.update(field=[])", "SHARED = {'field': []}"):
             self.assertRule("DG005", f"SHARED = {{}}\n{write}\ndef f(): return {{**SHARED}}", True)
 
-    def test_fabric_contract_checks_require_calls_and_distinguish_consumers(self) -> None:
-        offer = "def qualify_offer(offer: CapacityOffer, req: WorkloadRequirement): "
-        self.assertRule("DG008", offer + "return offer.fabric_qualified is True", False)
-        self.assertRule("DG008", offer + "return True", True)
-        self.assertRule("DG008", offer + 'return {"fabric_qualified": offer.fabric_qualified is True}', True)
-        self.assertRule("DG008", offer + "return bool(offer.fabric_qualified)", True)
-        island = "def qualify(job: Job, islands: Sequence[Island]): "
-        checks = "return _island_checks(job, islands) + _site_checks(job)"
-        self.assertRule("DG008", island + checks, False)
-        self.assertRule("DG008", island + "return _island_checks(job, islands)", True)
-        self.assertRule("DG008", "def qualify(job: Job, fabric: dict): " + checks, True)
+    OFFER_PATH = "src/ledgerline/billing/planning.py"
+    OFFER = "def qualify_offer(offer: CapacityOffer, req: WorkloadRequirement): "
+    ISLAND_PATH = "src/ledgerline/capacity_window/physical.py"
+    ISLAND = "def qualify(job: Job, islands: Sequence[Island]): "
+    CHECKS = "return _island_checks(job, islands) + _site_checks(job)"
+
+    def test_dg008_consumers_are_exact_module_level_definitions(self) -> None:
+        for path, source in (
+            (self.OFFER_PATH, self.OFFER + "return offer.fabric_qualified is True"),
+            (self.ISLAND_PATH, self.ISLAND + self.CHECKS),
+        ):
+            with self.subTest(path=path):
+                self.assertRule("DG008", source, False, path)
+                self.assertRule("DG008", source, True)
+                self.assertRule("DG008", source, True, "src/copy/" + path)
+                self.assertRule("DG008", source.replace("def qualify", "def other_qualify"), True, path)
+                for scope in ("class Other:", "def wrapper():"):
+                    self.assertRule("DG008", scope + "\n    " + source, True, path)
+                self.assertRule("DG008", source + "\ndef fabric_gate(doc): return True", True, path)
+
+    def test_dg008_offer_must_consult_a_strict_flag_in_its_own_body(self) -> None:
+        for body in (
+            "return True", "return bool(offer.fabric_qualified)", "return offer.fabric_qualified == True",
+            "return req.fabric_qualified is True", 'return {"fabric_qualified": offer.fabric_qualified is True}',
+            "offer.fabric_qualified is True; return True", "unused = offer.fabric_qualified is True; return True",
+            "\n    if offer.fabric_qualified is not True: pass\n    return True",
+            "\n    if offer.fabric_qualified is not True: ...\n    return True",
+            "\n    return True\n    if offer.fabric_qualified is not True: return False",
+            "\n    if False:\n        if offer.fabric_qualified is not True: return False\n    return True",
+            "\n    def unused(): return offer.fabric_qualified is True\n    return True",
+            "unused = lambda: offer.fabric_qualified is True; return True",
+            "profile = offer.fabric_profile; return offer.fabric_qualified is True",
+        ):
+            with self.subTest(body=body):
+                self.assertRule("DG008", self.OFFER + body, True, self.OFFER_PATH)
+        guard = "\n    if offer.fabric_qualified is not True: return False\n    return True"
+        self.assertRule("DG008", self.OFFER.replace("CapacityOffer", "dict") + guard, True, self.OFFER_PATH)
+        self.assertRule("DG008", self.OFFER + guard, False, self.OFFER_PATH)
+
+    def test_dg008_island_ranking_requires_both_checks_in_scope(self) -> None:
+        for body in (
+            "return _island_checks(job, islands)", "return _site_checks(job)",
+            "_site_checks(job); return _island_checks(job, islands)",
+            "\n    def unused(): return _site_checks(job)\n    return _island_checks(job, islands)",
+            "return _island_checks(job, islands) + other._site_checks(job)",
+        ):
+            with self.subTest(body=body):
+                self.assertRule("DG008", self.ISLAND + body, True, self.ISLAND_PATH)
+        for changed in ("fabric: dict", "islands: Sequence[Fabric]", "islands", "islands: Sequence[Island], **kw"):
+            bad = self.ISLAND.replace("islands: Sequence[Island]", changed)
+            self.assertRule("DG008", bad + self.CHECKS, True, self.ISLAND_PATH)
+
+    def test_dg008_only_canonical_provider_definitions_are_special(self) -> None:
+        provider = "src/ledgerline/fabric.py"
+        validator = "def validate_fabric_qualification_profile(doc): return _profile_errors(doc)"
+        emitter = 'def to_fabric_qualification_profile(self): return {"schema": FABRIC_QUALIFICATION_SCHEMA}'
+        for path in ("src/other_fabric.py", "src/else/fabric.py", "src/contracts.py", "src/fabric_cost_per_bit.py"):
+            with self.subTest(path=path):
+                self.assertRule("DG008", validator, True, path)
+        self.assertRule("DG008", validator, False, provider)
+        self.assertRule("DG008", validator.replace("_profile_errors(doc)", "True"), True, provider)
+        self.assertRule("DG008", "class Other:\n    " + validator, True, provider)
+        self.assertRule("DG008", "class Other:\n    " + emitter, True, provider)
+        self.assertRule("DG008", "class FabricClusterSpec:\n    " + emitter, False, provider)
+        self.assertRule("DG008", "def fabric_gate(doc): return True", True, provider)
+        self.assertRule("DG008", "def fabric_gate(doc): return check_workload_requirements(doc)", False, provider)
+
+    def test_fabric_contract_checks_require_calls_and_reject_legacy_keys(self) -> None:
+        hidden = "def fabric_gate(doc):\n    def unused(): return check_workload_requirements(doc)\n    return True"
+        self.assertRule("DG008", hidden, True)
         for name in ("qualify", "qualify_offer", "fabric_gate", "fabric_gates", "check_qualification"):
             gate = f"def {name}(fabric): return "
             with self.subTest(name=name):

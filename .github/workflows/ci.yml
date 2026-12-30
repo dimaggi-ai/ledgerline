@@ -22,6 +22,8 @@ jobs:
         run: python3 -m pip install --no-cache-dir "numpy==2.0.2"
       - name: Run Ledgerline invariant and simulation test suite
         run: PYTHONPATH=src python3 -m unittest discover -s tests -v
+      - name: Run Capacity Window paper tests
+        run: PYTHONPATH=src python3 -m unittest discover -s paper/capacity-window
       - name: Verify CLI end-to-end replay and invariants
         run: PYTHONPATH=src python3 -m ledgerline.cli verify-invariants
       - name: Reproduce the example shortfall memo
