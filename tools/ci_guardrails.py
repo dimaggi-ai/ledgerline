@@ -883,12 +883,12 @@ def _unquote(text: str) -> str:
 
 
 # In a block, only the start of the scalar selects its quoting style. In a
-# flow collection, read each plain token up to the next structural separator.
+# flow collection, a plain token may wrap across lines until a separator.
 _WORKFLOW_QUOTE = re.compile(r'''(?:"(?:\\[\s\S]|[^"\\])*"|'(?:''|[^'])*')''')
 _WORKFLOW_HEAD = re.compile(rf"[ \t]*(?:-[ \t]+)?(?:(?:[\w.-]+|{_WORKFLOW_QUOTE.pattern})[ \t]*:[ \t]+)?")
 _WORKFLOW_END = re.compile(r"(?<!\S)#|\n|\Z")
 _WORKFLOW_TOKENS = re.compile(
-    _WORKFLOW_QUOTE.pattern + r"|(?<!\S)#.*|[][{},:\n]|\S[^][{},\n]*?(?=:\s|(?<!\S)#|[][{},\n]|\Z)"
+    _WORKFLOW_QUOTE.pattern + r"|(?<!\S)#.*|[][{},:\n]|\S[^][{},]*?(?=:\s|(?<!\S)#|[][{},]|\Z)"
 )
 
 

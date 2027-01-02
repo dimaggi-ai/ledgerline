@@ -417,6 +417,22 @@ class TestCIGuardrails(unittest.TestCase):
         steps = '- {run: echo data:"text, continue-on-error: true}\n- uses: actions/checkout@v4\n- run: echo "done"'
         self.assertCountEqual([v.line for v in cg._workflow_violations("ci.yml", steps)], [1, 2])
 
+    def test_dg011_wrapped_plain_flow_values_do_not_hide_siblings(self) -> None:
+        for quote in ("'", '"'):
+            label = f"name: checkout\n    {quote}details"
+            tail = f"\n- run: echo {quote}done{quote}"
+            for fields, expected in (
+                (label + ",\n    uses: actions/checkout@v4", [1]),
+                ("uses: actions/checkout@v4, " + label + ",\n    with: {persist-credentials: false}", []),
+                (f"run: echo one\n    {quote}details, # comment\n    continue-on-error: true", [1]),
+            ):
+                with self.subTest(fields=fields):
+                    steps = "- {" + fields + "}" + tail
+                    self.assertEqual([v.line for v in cg._workflow_violations("ci.yml", steps)], expected)
+            steps = "- {" + label + ", run: echo ok}\n- uses: actions/checkout@v4" + tail
+            with self.subTest(steps=steps):
+                self.assertEqual([v.line for v in cg._workflow_violations("ci.yml", steps)], [3])
+
     def test_dg011_punctuation_inside_plain_scalars_is_data(self) -> None:
         for delimiter, quote in itertools.product("[{,:", "'\""):
             value = f"prefix{delimiter}{quote}text"
