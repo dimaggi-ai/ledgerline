@@ -346,6 +346,59 @@ class TestCIGuardrails(unittest.TestCase):
             workflow.write_text("permissions: {contents: read}  # permissions: write-all\n")
             self.assertEqual(cg.check_repository(root), [])
 
+    def test_dg011_multiline_settings_and_recovery(self) -> None:
+        cases = (
+            ("on: [push,\n  pull_request_target]", "pull_request_target", "pull_request", "pull_request_target"),
+            ("permissions: {\n  contents: write }", "write", "read", "read-only"),
+            ("permissions: {issues: read,\n  contents: write}", "write", "read", "read-only"),
+            ("- {run: x,\n   continue-on-error: true}", "true", "false", "continue-on-error"),
+            ("- {run: 'echo # text\n    }, example',\n   continue-on-error: true}", "true", "false", "continue-on-error"),
+            ("on:\n  [push,  # second event\n   'pull_request_target']", "pull_request_target", "pull_request", "pull_request_target"),
+            ("permissions:\n  write-all", "write-all", "read-all", "read-only"),
+            ('permissions:\n  contents:\n    "write"', "write", "read", "read-only"),
+            ("- run: test\n  continue-on-error:\n    true", "true", "false", "continue-on-error"),
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            root = pathlib.Path(directory)
+            workflow = root / ".github/workflows/ci.yaml"
+            workflow.parent.mkdir(parents=True)
+            for source, bad, good, reason in cases:
+                with self.subTest(source=source):
+                    workflow.write_text(source)
+                    failures = cg.check_repository(root)
+                    self.assertEqual([v.rule for v in failures], ["DG011"])
+                    self.assertIn(reason, failures[0].message)
+                    workflow.write_text(source.replace(bad, good))
+                    self.assertEqual(cg.check_repository(root), [])
+
+    def test_dg011_multiline_checkout_owns_its_inputs(self) -> None:
+        safe = "- uses: actions/checkout@v6\n  with: {persist-credentials: false}\n"
+        for value in ("\n    actions/checkout@v4", " >-\n    actions/checkout@v4",
+                      "\n    'actions/checkout@v4'", " |-\n    actions/checkout@v4", ' "actions/chec\\\n    kout@v4"'):
+            with self.subTest(value=value):
+                step = "- uses:" + value + "\n"
+                fix = "  with:\n    persist-credentials:\n      'false'\n"
+                self.assertEqual([v.line for v in cg._workflow_violations("ci.yml", step + safe)], [1])
+                self.assertEqual(list(cg._workflow_violations("ci.yml", step + fix + safe)), [])
+        flow = ("steps: [\n  {uses: actions/checkout@v6, with: {persist-credentials: false}},\n"
+                "  {name: 'Pull #2, verify ]', uses: 'actions/checkout@v4',\n"
+                "   with: {fetch-depth: 1, # persist-credentials: false\n          persist-credentials: true}}\n]")
+        self.assertEqual([v.rule for v in cg._workflow_violations("ci.yml", flow)], ["DG011"])
+        self.assertEqual(list(cg._workflow_violations("ci.yml", flow.replace("true", "false"))), [])
+
+    def test_dg011_multiline_scripts_comments_and_expressions_are_data(self) -> None:
+        workflow = (
+            "on: [push, # pull_request_target\n     pull_request]\n"
+            "steps:\n  - run: |\n      echo '{'\n      # malformed sample\n      uses: actions/checkout@v6\n"
+            "      permissions: write-all\n  - name: 'example # with: {persist-credentials: true}'\n"
+            "    run: \"echo 'continue-on-error: true'\"\n"
+            "    if: ${{ contains(github.ref, 'pull_request_target') }}\n"
+            "  - run: \"echo\n      uses: actions/checkout@v6\n      done\"\n"
+        )
+        self.assertEqual(list(cg._workflow_violations("ci.yml", workflow)), [])
+        workflow += "  - run: echo it's ready\n  - uses: actions/checkout@v6\n  - run: echo it's complete\n"
+        self.assertEqual([v.rule for v in cg._workflow_violations("ci.yml", workflow)], ["DG011"])
+
     def test_cli_rejects_each_invalid_rule_or_directory(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = pathlib.Path(directory)

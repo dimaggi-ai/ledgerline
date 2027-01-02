@@ -877,14 +877,83 @@ def check_dg010_control_plane_safety(path: str, tree: ast.AST, lines: Sequence[s
 
 def _unquote(text: str) -> str:
     text = text.strip()
+    if text.startswith('"'):
+        text = re.sub(r"\\\n[ \t]*", "", text)
     return text[1:-1] if len(text) >= 2 and text[0] == text[-1] and text[0] in "'\"" else text
+
+
+# Only quotes starting a YAML key or value can span lines. An apostrophe
+# or shell quote in a plain command must not absorb the following step.
+_WORKFLOW_TOKENS = re.compile(
+    r'''(?:^|(?<=[,:\[{]))[ \t]*(?:"(?:\\[\s\S]|[^"\\])*"|'(?:''|[^'])*')|(?<!\S)#.*|[][{},\n]''',
+    re.MULTILINE,
+)
+
+
+def _workflow_part(text: str, start: int) -> Tuple[str, int]:
+    """Read to the first unquoted comment or newline and count open collections."""
+    depth = 0
+    end = len(text)
+    for match in _WORKFLOW_TOKENS.finditer(text, start):
+        token = match.group()
+        if token.startswith("#") or token == "\n":
+            end = match.start()
+            break
+        if token in ("[", "{"):
+            depth += 1
+        elif token in ("]", "}"):
+            depth -= 1
+    return text[start:end].rstrip(), depth
+
+
+def _workflow_rows(text: str) -> Iterable[Tuple[int, str]]:
+    """Keep a value with its key and source line, even across physical line breaks."""
+    lines = text.split("\n")
+    starts = [0] + [match.end() for match in re.finditer("\n", text)]
+    i = 0
+    while i < len(lines):
+        lineno = i + 1
+        line, depth = _workflow_part(text, starts[i])
+        i += 1 + line.count("\n")
+        if not line:
+            continue
+        row = re.sub(r"^\s*(?:-\s+)?", "", line)
+        indent = len(line) - len(row)
+        value = row if row.startswith(("[", "{")) else row.partition(":")[2].strip()
+        if row.endswith(":") and not value:
+            # A single indented scalar belongs to this key. Leave nested mappings
+            # and block sequences for the normal indentation tracker.
+            while i < len(lines) and (not lines[i].strip() or lines[i].lstrip().startswith("#")):
+                i += 1
+            if i < len(lines) and len(lines[i]) - len(lines[i].lstrip()) > indent:
+                child, delta = _workflow_part(text, starts[i])
+                child = child.lstrip()
+                if child.startswith(("[", "{")) or (":" not in child and not child.startswith("-")):
+                    line += " " + child
+                    value, depth = child, delta
+                    i += 1 + child.count("\n")
+        if value.startswith(("[", "{")):
+            parts = [line]
+            while depth > 0 and i < len(lines):
+                part, delta = _workflow_part(text, starts[i])
+                parts.append(part)
+                depth += delta
+                i += 1 + part.count("\n")
+            line = "\n".join(parts)
+        elif value.startswith(("|", ">")):
+            # The entire block is one literal, including shell text and comments.
+            start = i
+            while i < len(lines) and (not lines[i].strip() or len(lines[i]) - len(lines[i].lstrip()) > indent):
+                i += 1
+            line += "\n" + "\n".join(lines[start:i])
+        yield lineno, line
 
 
 def _workflow_fields(path: Tuple[str, ...], text: str) -> Iterable[Tuple[Tuple[str, ...], str]]:
     """Read a workflow field or inline map/list, keeping commas in quotes and nested maps."""
     if text.startswith(("{", "[")):
         start, depth = 1, 0
-        for match in re.finditer(r'''"(?:\\.|[^"\\])*"|'(?:''|[^'])*'|[][{},]''', text):
+        for match in _WORKFLOW_TOKENS.finditer(text):
             token = match.group()
             if token in ("[", "{"):
                 depth += 1
@@ -898,6 +967,9 @@ def _workflow_fields(path: Tuple[str, ...], text: str) -> Iterable[Tuple[Tuple[s
     key, _, value = text.partition(":")
     path += (_unquote(key),)
     value = value.strip()
+    if value.startswith(("|", ">")):
+        yield path, value.partition("\n")[2].strip()
+        return
     yield path, _unquote(value)
     if value.startswith(("{", "[")):
         yield from _workflow_fields(path, value)
@@ -908,15 +980,8 @@ def _workflow_violations(rel: str, text: str) -> Iterable[Violation]:
     parents: List[Tuple[int, str]] = []
     checkouts: List[Tuple[Tuple[str, ...], int]] = []
     credentials: Dict[Tuple[str, ...], List[str]] = {}
-    scalar_indent = None
-    for lineno, line in enumerate(text.splitlines(), 1):
-        line = re.sub(r"(?<!\S)#.*$", "", line).rstrip()
-        if not line:
-            continue
+    for lineno, line in _workflow_rows(text):
         indent = len(line) - len(line.lstrip())
-        if scalar_indent is not None and indent > scalar_indent:
-            continue
-        scalar_indent = None
         while parents and parents[-1][0] >= indent:
             parents.pop()
         row = line.lstrip()
@@ -940,8 +1005,6 @@ def _workflow_violations(rel: str, text: str) -> Iterable[Violation]:
         key, sep, raw = row.partition(":")
         if sep and not raw:
             parents.append((indent, _unquote(key)))
-        if raw.lstrip().startswith(("|", ">")):
-            scalar_indent = indent
     for step, lineno in checkouts:
         if credentials.get(step) != ["false"]:
             yield Violation("DG011", rel, lineno, "Checkout step must set with.persist-credentials: false")
