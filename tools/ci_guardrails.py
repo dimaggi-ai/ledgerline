@@ -1,8 +1,5 @@
 """Zero-dependency AST, hygiene, schema, and workflow CI guardrails (DG001-DG011).
 
-Standard DIMAGGI coherent-cluster guardrail suite derived via hill-climbing against
-52 real historical regressions (90.38% static prevention, 0% false positives).
-
 Usage:
     python3 -B -W error tools/ci_guardrails.py --root . --source-dirs <dirs>
 """
@@ -33,15 +30,8 @@ ALL_RULES: Tuple[str, ...] = (
     "DG011",  # CI workflow hardening & strict JSON schema/evidence/BOM validation
 )
 
-_CANONICAL_DATE_MARKERS = (
-    r"\d{4}-\d{2}-\d{2}",
-    "ISO_DATE_RE",
-    "_parse_iso_date",
-    "parse_canonical_iso_date",
-    "canonical YYYY-MM-DD",
-    ".isoformat() !=",
-    ".isoformat() ==",
-)
+_SCOPES = (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda, ast.ClassDef)
+_COMPREHENSIONS = (ast.GeneratorExp, ast.ListComp, ast.SetComp, ast.DictComp)
 _FORBIDDEN_BYPASS_TOKENS = (
     "--dangerously-skip-permissions",
     "--allow-dangerously-skip-permissions",
@@ -113,12 +103,6 @@ def _call_name(node: ast.Call) -> str:
     return ""
 
 
-def _source_segment(lines: Sequence[str], node: ast.AST) -> str:
-    start = max(1, getattr(node, "lineno", 1))
-    end = getattr(node, "end_lineno", start)
-    return "\n".join(lines[start - 1 : end])
-
-
 def _collect_docstring_node_ids(tree: ast.AST) -> Set[int]:
     ids: Set[int] = set()
     for node in ast.walk(tree):
@@ -177,15 +161,47 @@ def _load_external_denylist(denylist_file: Optional[str]) -> Tuple[str, ...]:
     return tuple(terms)
 
 
+def _json_encoders(node: ast.AST, names: Dict[str, str]) -> Iterable[Tuple[ast.Call, str]]:
+    """Follow explicit imports, keeping aliases and shadowing local to each scope."""
+    if isinstance(node, _SCOPES):
+        if not isinstance(node, ast.Lambda):
+            names.pop(node.name, None)
+        names = names.copy()
+    if isinstance(node, ast.arg):
+        names.pop(node.arg, None)
+    if isinstance(node, ast.Name) and isinstance(node.ctx, (ast.Store, ast.Del)):
+        names.pop(node.id, None)
+    if isinstance(node, (ast.Import, ast.ImportFrom)):
+        prefix = "" if isinstance(node, ast.Import) else "." * node.level + str(node.module) + "."
+        for alias in node.names:
+            names[alias.asname or alias.name] = prefix + alias.name
+    if isinstance(node, ast.Call):
+        func = node.func
+        if isinstance(func, ast.Name):
+            name = names.get(func.id)
+        elif isinstance(func, ast.Attribute) and isinstance(func.value, ast.Name):
+            name = f"{names.get(func.value.id)}.{func.attr}"
+        else:
+            name = None
+        if name in ("json.dump", "json.dumps"):
+            yield node, name
+    children = list(ast.iter_child_nodes(node))
+    # AST field order differs from evaluation order for bindings and comprehensions.
+    if isinstance(node, _COMPREHENSIONS):
+        names = names.copy()
+        children.sort(key=lambda part: not isinstance(part, ast.comprehension))
+    elif isinstance(node, ast.comprehension):
+        children.sort(key=lambda part: part is not node.iter)
+    elif isinstance(node, (ast.Assign, ast.AnnAssign, ast.NamedExpr)):
+        children.sort(key=lambda part: part is not node.value)
+    for child in children:
+        yield from _json_encoders(child, names)
+
+
 def check_dg001_strict_json(path: str, tree: ast.AST, lines: Sequence[str]) -> List[Violation]:
     """DG001: Every json.dumps/json.dump call must pass allow_nan=False."""
     out: List[Violation] = []
-    for node in ast.walk(tree):
-        if not isinstance(node, ast.Call):
-            continue
-        cname = _call_name(node)
-        if cname not in ("json.dumps", "json.dump"):
-            continue
+    for node, cname in _json_encoders(tree, {"json": "json"}):
         has_allow_nan_false = any(
             kw.arg == "allow_nan" and isinstance(kw.value, ast.Constant) and kw.value.value is False
             for kw in node.keywords
@@ -202,9 +218,11 @@ def _bool_guards(test: ast.expr, reject: bool = True) -> Set[str]:
     if isinstance(test, ast.UnaryOp) and isinstance(test.op, ast.Not):
         return _bool_guards(test.operand, not reject)
     if isinstance(test, ast.Call) and isinstance(test.func, ast.Name):
-        if (reject and test.func.id == "isinstance" and len(test.args) == 2
-                and isinstance(test.args[1], ast.Name) and test.args[1].id == "bool"):
-            return {ast.dump(test.args[0])}
+        if reject and test.func.id == "isinstance" and len(test.args) == 2:
+            types = test.args[1]
+            choices = types.elts if isinstance(types, ast.Tuple) else [types]
+            if any(isinstance(t, ast.Name) and t.id == "bool" for t in choices):
+                return {ast.dump(test.args[0])}
         if not reject and test.func.id == "_is_finite_number" and len(test.args) == 1:
             return {ast.dump(test.args[0])}
     if (isinstance(test, ast.Compare) and len(test.ops) == 1
@@ -215,6 +233,25 @@ def _bool_guards(test: ast.expr, reject: bool = True) -> Set[str]:
     return set()
 
 
+def _siblings(child: ast.AST, parent: ast.AST) -> Tuple[Iterable[ast.stmt], Optional[ast.stmt]]:
+    """Earlier statements (nearest first) and the next one within the same block."""
+    if isinstance(child, ast.stmt):
+        for _, block in ast.iter_fields(parent):
+            if isinstance(block, list) and child in block:
+                i = block.index(child)
+                return reversed(block[:i]), block[i + 1] if i + 1 < len(block) else None
+    return (), None
+
+
+def _rewrites(stmt: ast.stmt, value: ast.expr) -> bool:
+    """An assignment to the checked input or its base invalidates an earlier guard."""
+    for target in ast.walk(stmt):
+        if isinstance(target, (ast.Name, ast.Attribute, ast.Subscript)) and isinstance(target.ctx, (ast.Store, ast.Del)):
+            if any(type(part) is type(target) and ast.unparse(part) == ast.unparse(target) for part in ast.walk(value)):
+                return True
+    return False
+
+
 def _bool_guarded(check: ast.Call, parents: Dict[int, ast.AST]) -> bool:
     """Match the tested expression in its condition or an earlier guard in the same scope."""
     value = check.args[0]
@@ -223,10 +260,7 @@ def _bool_guarded(check: ast.Call, parents: Dict[int, ast.AST]) -> bool:
     while (parent := parents.get(id(child))) is not None:
         if isinstance(parent, ast.BoolOp):
             needed -= _bool_guards(parent, isinstance(parent.op, ast.Or))
-        if isinstance(parent, (ast.If, ast.IfExp)) and child is not parent.test:
-            alternate = child in parent.orelse if isinstance(parent, ast.If) else child is parent.orelse
-            needed -= _bool_guards(parent.test, reject=alternate)
-        if isinstance(parent, (ast.GeneratorExp, ast.ListComp, ast.SetComp, ast.DictComp)):
+        if isinstance(parent, _COMPREHENSIONS):
             # A check over a literal sequence requires a guard for every input.
             gen = parent.generators[0]
             if not (len(parent.generators) == 1 and isinstance(value, ast.Name)
@@ -234,15 +268,21 @@ def _bool_guarded(check: ast.Call, parents: Dict[int, ast.AST]) -> bool:
                     and isinstance(gen.iter, (ast.Tuple, ast.List))):
                 return False
             needed = {ast.dump(item) for item in gen.iter.elts}
-        if isinstance(child, ast.stmt):
-            for _, block in ast.iter_fields(parent):
-                if isinstance(block, list) and child in block:
-                    for stmt in block[:block.index(child)]:
-                        if isinstance(stmt, ast.If) and isinstance(stmt.body[-1], (ast.Return, ast.Raise, ast.Break, ast.Continue)):
-                            needed -= _bool_guards(stmt.test)
+            value = gen.iter
+        earlier, _ = _siblings(child, parent)
+        for stmt in earlier:
+            if _rewrites(stmt, value):
+                return False
+            if isinstance(stmt, ast.If) and isinstance(stmt.body[-1], (ast.Return, ast.Raise, ast.Break, ast.Continue)):
+                needed -= _bool_guards(stmt.test)
+                if not needed:
+                    return True
+        if isinstance(parent, (ast.If, ast.IfExp)) and child is not parent.test:
+            alternate = child in parent.orelse if isinstance(parent, ast.If) else child is parent.orelse
+            needed -= _bool_guards(parent.test, reject=alternate)
         if not needed:
             return True
-        if isinstance(parent, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda, ast.ClassDef)):
+        if isinstance(parent, _SCOPES):
             break
         child = parent
     return False
@@ -266,17 +306,95 @@ def check_dg002_bool_safe_numeric(path: str, tree: ast.AST, lines: Sequence[str]
     return out
 
 
+def _date_match(test: ast.expr, value: ast.expr, parents: Dict[int, ast.AST], positive: bool) -> bool:
+    """Does this outcome of the condition require a full calendar-date match?"""
+    if isinstance(test, ast.UnaryOp) and isinstance(test.op, ast.Not):
+        return _date_match(test.operand, value, parents, not positive)
+    if isinstance(test, ast.BoolOp) and isinstance(test.op, ast.And) == positive:
+        return any(_date_match(part, value, parents, positive) for part in test.values)
+    if (isinstance(test, ast.Compare) and len(test.ops) == 1
+            and isinstance(test.ops[0], ast.IsNot if positive else ast.Is)
+            and isinstance(test.comparators[0], ast.Constant) and test.comparators[0].value is None):
+        return _date_match(test.left, value, parents, True)
+    if not positive or not isinstance(test, ast.Call) or not isinstance(test.func, ast.Attribute):
+        return False
+    if _call_name(test) == "re.fullmatch" and len(test.args) == 2:
+        pattern, candidate = test.args
+    elif test.func.attr == "fullmatch" and len(test.args) == 1:
+        compiled = _simple_binding(test.func.value, parents)
+        if not isinstance(compiled, ast.Call) or _call_name(compiled) != "re.compile" or not compiled.args:
+            return False
+        pattern, candidate = compiled.args[0], test.args[0]
+    else:
+        return False
+    regex = _simple_binding(pattern, parents)
+    return (ast.dump(candidate) == ast.dump(value) and isinstance(regex, ast.Constant)
+            and isinstance(regex.value, str) and regex.value.removeprefix("^").removesuffix("$")
+            in (r"\d{4}-\d{2}-\d{2}", "[0-9]{4}-[0-9]{2}-[0-9]{2}"))
+
+
+def _rejects_date(stmt: ast.stmt) -> bool:
+    return isinstance(stmt, (ast.Raise, ast.Break, ast.Continue)) or (
+        isinstance(stmt, ast.Return) and (stmt.value is None or (
+            isinstance(stmt.value, ast.Constant) and stmt.value.value in (None, False)
+        ))
+    )
+
+
+def _date_round_trip(parsed: ast.expr, value: ast.expr, following: ast.stmt) -> bool:
+    """Recognize an immediate rejection of a mismatched date or a returned equality check."""
+    if isinstance(following, ast.If) and _rejects_date(following.body[-1]):
+        test, operator = following.test, ast.NotEq
+    elif isinstance(following, ast.Return):
+        test, operator = following.value, ast.Eq
+    else:
+        return False
+    if not isinstance(test, ast.Compare) or len(test.ops) != 1 or not isinstance(test.ops[0], operator):
+        return False
+    left, right = test.left, test.comparators[0]
+    if ast.dump(left) == ast.dump(value):
+        left, right = right, left
+    return (isinstance(parsed, ast.Name) and isinstance(left, ast.Call) and not left.args and not left.keywords
+            and _call_name(left) == f"{parsed.id}.isoformat" and ast.dump(right) == ast.dump(value))
+
+
+def _date_guarded(call: ast.Call, parents: Dict[int, ast.AST]) -> bool:
+    if len(call.args) != 1:
+        return False
+    value = call.args[0]
+    child: ast.AST = call
+    while (parent := parents.get(id(child))) is not None:
+        earlier, following = _siblings(child, parent)
+        if isinstance(child, (ast.Assign, ast.AnnAssign)) and child.value is call and following:
+            target = child.targets[0] if isinstance(child, ast.Assign) else child.target
+            if _date_round_trip(target, value, following):
+                return True
+        for stmt in earlier:
+            if _rewrites(stmt, value):
+                return False
+            if isinstance(stmt, ast.If) and _rejects_date(stmt.body[-1]) and _date_match(stmt.test, value, parents, False):
+                return True
+        if isinstance(parent, (ast.If, ast.IfExp)) and child is not parent.test:
+            positive = child in parent.body if isinstance(parent, ast.If) else child is parent.body
+            if _date_match(parent.test, value, parents, positive):
+                return True
+        if isinstance(parent, _SCOPES + _COMPREHENSIONS):
+            break
+        child = parent
+    return False
+
+
 def check_dg003_canonical_iso_date(path: str, tree: ast.AST, lines: Sequence[str]) -> List[Violation]:
-    """DG003: Modules calling date.fromisoformat() must enforce canonical YYYY-MM-DD."""
-    full_src = "\n".join(lines)
-    if any(m in full_src for m in _CANONICAL_DATE_MARKERS):
-        return []
+    """DG003: Require a canonical YYYY-MM-DD check for each date.fromisoformat() input."""
+    parents = _build_parent_map(tree)
     out: List[Violation] = []
     for node in ast.walk(tree):
         if isinstance(node, ast.Call) and _call_name(node).endswith("fromisoformat"):
-            if "datetime.fromisoformat" in _source_segment(lines, node):
+            if (isinstance(node.func, ast.Attribute) and (
+                    isinstance(node.func.value, ast.Name) and node.func.value.id == "datetime"
+                    or isinstance(node.func.value, ast.Attribute) and node.func.value.attr == "datetime")):
                 continue
-            if "DG003" not in _ignored_rules(lines, node.lineno):
+            if not _date_guarded(node, parents) and "DG003" not in _ignored_rules(lines, node.lineno):
                 out.append(
                     Violation(
                         "DG003",
@@ -757,6 +875,78 @@ def check_dg010_control_plane_safety(path: str, tree: ast.AST, lines: Sequence[s
     return out
 
 
+def _unquote(text: str) -> str:
+    text = text.strip()
+    return text[1:-1] if len(text) >= 2 and text[0] == text[-1] and text[0] in "'\"" else text
+
+
+def _workflow_fields(path: Tuple[str, ...], text: str) -> Iterable[Tuple[Tuple[str, ...], str]]:
+    """Read a workflow field or inline map/list, keeping commas in quotes and nested maps."""
+    if text.startswith(("{", "[")):
+        start, depth = 1, 0
+        for match in re.finditer(r'''"(?:\\.|[^"\\])*"|'(?:''|[^'])*'|[][{},]''', text):
+            token = match.group()
+            if token in ("[", "{"):
+                depth += 1
+            if (token == "," or token in ("]", "}")) and depth == 1:
+                parent = path if text[0] == "{" else path + (f"[{start}]",)
+                yield from _workflow_fields(parent, text[start:match.start()].strip())
+                start = match.end()
+            if token in ("]", "}"):
+                depth -= 1
+        return
+    key, _, value = text.partition(":")
+    path += (_unquote(key),)
+    value = value.strip()
+    yield path, _unquote(value)
+    if value.startswith(("{", "[")):
+        yield from _workflow_fields(path, value)
+
+
+def _workflow_violations(rel: str, text: str) -> Iterable[Violation]:
+    """Track block indentation and sequence items so each checkout owns its inputs."""
+    parents: List[Tuple[int, str]] = []
+    checkouts: List[Tuple[Tuple[str, ...], int]] = []
+    credentials: Dict[Tuple[str, ...], List[str]] = {}
+    scalar_indent = None
+    for lineno, line in enumerate(text.splitlines(), 1):
+        line = re.sub(r"(?<!\S)#.*$", "", line).rstrip()
+        if not line:
+            continue
+        indent = len(line) - len(line.lstrip())
+        if scalar_indent is not None and indent > scalar_indent:
+            continue
+        scalar_indent = None
+        while parents and parents[-1][0] >= indent:
+            parents.pop()
+        row = line.lstrip()
+        if row == "-" or row.startswith("- "):
+            parents.append((indent, f"[{lineno}]"))
+            row = row[1:].lstrip()
+            indent = len(line) - len(row)
+        parent = tuple(key for _, key in parents)
+        for path, value in _workflow_fields(parent, row):
+            key = path[-1]
+            if key == "uses" and value.lower().startswith("actions/checkout@"):
+                checkouts.append((path[:-1], lineno))
+            if path[-2:] == ("with", "persist-credentials"):
+                credentials.setdefault(path[:-2], []).append(value)
+            if key == "pull_request_target" or (key == "on" and value == "pull_request_target"):
+                yield Violation("DG011", rel, lineno, "pull_request_target is forbidden in CI workflows")
+            if key == "continue-on-error" and value.lower() == "true":
+                yield Violation("DG011", rel, lineno, "continue-on-error: true hides failing checks")
+            if (key, value) in (("contents", "write"), ("permissions", "write-all")):
+                yield Violation("DG011", rel, lineno, "CI workflow must use read-only permissions (contents: read)")
+        key, sep, raw = row.partition(":")
+        if sep and not raw:
+            parents.append((indent, _unquote(key)))
+        if raw.lstrip().startswith(("|", ">")):
+            scalar_indent = indent
+    for step, lineno in checkouts:
+        if credentials.get(step) != ["false"]:
+            yield Violation("DG011", rel, lineno, "Checkout step must set with.persist-credentials: false")
+
+
 def check_dg011_workflows_and_schemas(
     root: pathlib.Path,
     *,
@@ -768,25 +958,17 @@ def check_dg011_workflows_and_schemas(
     if check_workflows:
         wf_dir = root / ".github" / "workflows"
         if wf_dir.is_dir():
-            for wf in sorted(wf_dir.glob("*.yml")):
-                if wf.name in _SKIPPED_WORKFLOWS:
+            for wf in sorted(wf_dir.iterdir()):
+                if wf.suffix not in (".yml", ".yaml") or wf.name in _SKIPPED_WORKFLOWS:
                     continue
                 rel = wf.relative_to(root).as_posix()
-                text = wf.read_text(encoding="utf-8")
-                if "pull_request_target" in text:
-                    out.append(Violation("DG011", rel, 1, "pull_request_target is forbidden in CI workflows"))
-                if "continue-on-error: true" in text:
-                    out.append(Violation("DG011", rel, 1, "continue-on-error: true hides failing checks"))
-                if "contents: write" in text:
-                    out.append(Violation("DG011", rel, 1, "CI workflow must use read-only permissions (contents: read)"))
-                if "actions/checkout@" in text and "persist-credentials: false" not in text:
-                    out.append(Violation("DG011", rel, 1, "Checkout step must set persist-credentials: false"))
-    # Validate strict JSON in evidence.json, schemas/, and bom/
+                out.extend(_workflow_violations(rel, wf.read_text(encoding="utf-8")))
+    # Validate both repository-level artifacts and the packaged schemas.
     json_targets: List[pathlib.Path] = []
     ev = root / "evidence.json"
     if ev.is_file():
         json_targets.append(ev)
-    for folder in ("schemas", "bom"):
+    for folder in ("schemas", "src/ledgerline/schemas", "bom"):
         d = root / folder
         if d.is_dir():
             json_targets.extend(sorted(d.rglob("*.json")))
@@ -877,6 +1059,8 @@ def _load_evidence_locked_paths(root: pathlib.Path) -> Set[str]:
         doc = json.loads(ev.read_text(encoding="utf-8"))
     except Exception:
         return set()
+    if not isinstance(doc, dict):
+        return set()
     return {
         str(item["path"])
         for item in doc.get("artifacts", [])
@@ -927,26 +1111,42 @@ def check_repository(
     return violations
 
 
+def _csv(value: str) -> List[str]:
+    entries = [part.strip() for part in value.split(",")]
+    if not all(entries):
+        raise argparse.ArgumentTypeError("expected a comma-separated list without empty entries")
+    return entries
+
+
 def main(argv: Optional[Sequence[str]] = None) -> int:
     parser = argparse.ArgumentParser(description="Run DIMAGGI static AST & CI guardrails (DG001-DG011)")
     parser.add_argument("--root", default=".", help="Repository root path")
-    parser.add_argument("--source-dirs", default="src,tools", help="Comma-separated source dirs to scan")
-    parser.add_argument("--typed-dirs", default="", help="Comma-separated dirs requiring public return annotations")
-    parser.add_argument("--rules", default="", help="Optional comma-separated rule subset")
+    parser.add_argument("--source-dirs", type=_csv, default="src,tools", help="Comma-separated source dirs to scan")
+    parser.add_argument("--typed-dirs", type=_csv, default=(), help="Comma-separated dirs requiring public return annotations")
+    parser.add_argument("--rules", type=_csv, default=ALL_RULES, help="Optional comma-separated rule subset")
     parser.add_argument("--private-repo", action="store_true", help="Disable public-repo hygiene scan for private repos")
     parser.add_argument("--denylist-file", default="", help="Optional external plain-text denylist file (never committed)")
     parser.add_argument("--json", action="store_true", help="Emit strict JSON output")
     args = parser.parse_args(argv)
 
     root = pathlib.Path(args.root).resolve()
-    dirs = [d.strip() for d in args.source_dirs.split(",") if d.strip()]
-    typed_dirs = [d.strip() for d in args.typed_dirs.split(",") if d.strip()]
-    rules = [r.strip() for r in args.rules.split(",") if r.strip()] or list(ALL_RULES)
+    rules = args.rules
+    unknown = set(rules).difference(ALL_RULES)
+    if unknown:
+        parser.error(f"--rules: unknown rule(s): {', '.join(sorted(unknown))}")
+    if not root.is_dir():
+        parser.error(f"--root: directory does not exist: {root}")
+    for option, dirs in (("--source-dirs", args.source_dirs), ("--typed-dirs", args.typed_dirs)):
+        for entry in dirs:
+            path = pathlib.Path(entry)
+            if (path.is_absolute() or ".." in path.parts or not (root / path).is_dir()
+                    or not (root / path).resolve().is_relative_to(root)):
+                parser.error(f"{option}: expected an existing repository-relative directory, got {entry!r}")
     denylist = _load_external_denylist(args.denylist_file or None)
     violations = check_repository(
         root,
-        source_dirs=dirs,
-        typed_dirs=typed_dirs,
+        source_dirs=args.source_dirs,
+        typed_dirs=args.typed_dirs,
         rules=rules,
         enforce_public_hygiene=not args.private_repo,
         external_denylist=denylist,

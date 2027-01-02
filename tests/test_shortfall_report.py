@@ -15,7 +15,7 @@ from pathlib import Path
 
 from ledgerline.shortfall import InputError, build_report, render_memo
 from ledgerline.shortfall.__main__ import main
-from ledgerline.shortfall.events import input_json_schema
+from ledgerline.shortfall.events import _parse, input_json_schema
 from ledgerline.shortfall.kueue import events_from_workloads
 from ledgerline.shortfall.report import score
 
@@ -106,6 +106,12 @@ class HiddenSubmission(unittest.TestCase):
 
 
 class Records(unittest.TestCase):
+    def test_date_parser_requires_a_calendar_date(self) -> None:
+        self.assertEqual(_parse("date", "2024-02-29"), "2024-02-29")
+        with self.assertRaises(ValueError):
+            _parse("date", "2026-W23-1")
+        self.assertEqual(_parse("date", "2026-06-01"), "2026-06-01")
+
     def test_report_requires_a_calendar_date_and_recovers_after_correction(self) -> None:
         doc = examples.two_jobs()
         expected = build_report(doc)

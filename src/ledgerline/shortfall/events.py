@@ -5,6 +5,7 @@ Records are linked only by the identifiers they carry. Nothing is matched by tim
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
@@ -13,6 +14,7 @@ from typing import Any, Mapping
 from ledgerline.fabric import FAMILY_NAMES
 
 INPUT_SCHEMA = "ledgerline-shortfall-input/v1"
+DATE = "[0-9]{4}-[0-9]{2}-[0-9]{2}"
 CONSTRAINTS = ("rack_space", "power", "cooling", "network_path", "storage")
 
 # kind, required. This table drives validation and the published JSON Schema.
@@ -191,7 +193,7 @@ def _parse(kind: str, value: Any) -> Any:
     if kind == "time":
         return _time(value)
     if kind == "date":
-        if not isinstance(value, str) or len(value) != 10:
+        if not isinstance(value, str) or not re.fullmatch(DATE, value):
             raise ValueError("must be a date such as 2026-12-10")
         date.fromisoformat(value)
         return value
@@ -437,7 +439,7 @@ def input_json_schema() -> dict[str, Any]:
         if kind == "time":
             out: dict[str, Any] = {"type": "string", "format": "date-time", "pattern": "(Z|[+-][0-9]{2}:[0-9]{2})$"}
         elif kind == "date":
-            out = {"type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"}
+            out = {"type": "string", "pattern": f"^{DATE}$"}
         elif kind == "text":
             out = {"type": "string", "pattern": "\\S"}
         elif kind == "flag":

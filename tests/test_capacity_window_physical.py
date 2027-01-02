@@ -127,6 +127,21 @@ class TestLooksUsable(unittest.TestCase):
                 self.assertEqual(result.check("acceptance_time").status, expected)
                 self.assertEqual(result.status, expected)
 
+    def test_start_slack_rejects_a_delay_that_rounds_to_the_boundary(self):
+        boundary = Fraction(3, 10)
+        delay = Fraction(1, 10**18)
+
+        def verdict(offset):
+            case = cases.build(cases.vary(BASE, {"supply.accepted_offset_hours_from_need": offset}))
+            job = replace(case.job, start_slack_hours=0.3)
+            result = cases.judge(replace(case, job=job))
+            check = result.check("acceptance_time")
+            return result.status, check.status, check.gap
+
+        self.assertEqual(verdict(boundary), ("pass", "pass", 0))
+        self.assertEqual(verdict(boundary + delay), ("fail", "fail", delay))
+        self.assertEqual(verdict(boundary), ("pass", "pass", 0))
+
     def test_reasons(self):
         for changes, reason in (
             ({"supply.offered_islands": [256, 256]}, "topology"),

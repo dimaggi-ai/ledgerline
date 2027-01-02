@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import contextlib
+import io
 import itertools
 import pathlib
 import sys
@@ -28,6 +30,43 @@ class TestCIGuardrails(unittest.TestCase):
         violations = cg.check_python_source(path, source, rules=(rule,))
         self.assertEqual([v.rule for v in violations], [rule] if expected else [], source)
 
+    def test_dg001_follows_json_imports_only(self) -> None:
+        for name, args in (("dump", "x, fp"), ("dumps", "x")):
+            for statement, fn in (
+                ("import json as j", f"j.{name}"),
+                (f"from json import {name}", name),
+                (f"from json import {name} as encode", "encode"),
+            ):
+                with self.subTest(statement=statement):
+                    prefix = f"{statement}\ndef f(x, fp): return {fn}({args}"
+                    self.assertRule("DG001", prefix + ")", True)
+                    self.assertRule("DG001", prefix + ", allow_nan=True)", True)
+                    self.assertRule("DG001", prefix + ", allow_nan=False)", False)
+        self.assertRule("DG001", "from pickle import dump\ndump(x, fp)", False)
+        self.assertRule("DG001", "def dumps(x): return str(x)\ndumps(1)", False)
+        self.assertRule("DG001", "from json import dumps\ndef f(dumps): return dumps(1)", False)
+        self.assertRule("DG001", "def f():\n    from json import dumps\n    return dumps(1)\n"
+                        "def g(dumps): return dumps(1)", True)
+
+    def test_dg002_bool_in_rejected_tuple(self) -> None:
+        for guard, forbidden in (
+            ("isinstance(x, (bool, str))", False),
+            ("isinstance(x, (str, bool))", False),
+            ("isinstance(y, (bool, str))", True),
+            ("isinstance(x, (float, str))", True),
+            ("not isinstance(x, (bool, str))", True),
+            ("isinstance(x, (bool, str)) and y", True),
+        ):
+            source = f"def valid(x, y):\n    if {guard}: return False\n    return isinstance(x, int)"
+            self.assertRule("DG002", source, forbidden)
+
+    def test_bindings_at_each_use(self) -> None:
+        for stmt in ("xs = [dumps for dumps in [1]]\ns = dumps(1)", "dumps = dumps(1)"):
+            with self.subTest(stmt=stmt):
+                self.assertRule("DG001", "from json import dumps\n" + stmt, True)
+        self.assertRule("DG002", "def f(x, y):\n    if isinstance(x, (bool, str)): return False\n"
+                        "    x = y\n    return isinstance(x, int)", True)
+
     def test_dg002_checks_each_expression_in_its_own_scope(self) -> None:
         for guard, forbidden in (
             ("if isinstance(self.rack_u_height, bool): raise ValueError", True),
@@ -52,6 +91,44 @@ class TestCIGuardrails(unittest.TestCase):
         )
         self.assertRule("DG002", pair, False)
         self.assertRule("DG002", pair.replace(" or isinstance(b, bool)", ""), True)
+
+    DATE_RE = 'import re\nfrom datetime import date\nISO_DATE_RE = re.compile(r"^\\d{4}-\\d{2}-\\d{2}$")\n'
+
+    def test_dg003_requires_an_executed_guard_for_the_same_input(self) -> None:
+        for guard, forbidden in (
+            ("", True),  # Unused compiled regex from the previous clean fixture.
+            ("# canonical YYYY-MM-DD", True),
+            ('"canonical YYYY-MM-DD"', True),
+            ("ISO_DATE_RE.fullmatch(s)", True),
+            ("if not ISO_DATE_RE.fullmatch(other): return None", True),
+            ("if not ISO_DATE_RE.fullmatch(s): pass", True),
+            ("if not ISO_DATE_RE.fullmatch(s): return None\n    s = other", True),
+            ('if not re.fullmatch(".*", s): return None', True),
+            ("if not ISO_DATE_RE.fullmatch(s): return None", False),
+            ('if not re.fullmatch("[0-9]{4}-[0-9]{2}-[0-9]{2}", s): raise ValueError', False),
+        ):
+            source = self.DATE_RE + f"def f(s, other):\n    {guard}\n    return date.fromisoformat(s)"
+            self.assertRule("DG003", source, forbidden)
+        valid = self.DATE_RE + "def f(s):\n    if ISO_DATE_RE.fullmatch(s): return date.fromisoformat(s)\n"
+        self.assertRule("DG003", valid, False)
+        self.assertRule("DG003", valid + "    return date.fromisoformat(s)", True)
+        self.assertRule("DG003", "from datetime import datetime\ndatetime.fromisoformat(s)", False)
+
+    def test_dg003_round_trip_is_per_parse(self) -> None:
+        good = ("from datetime import date\ndef f(s, other):\n    d = date.fromisoformat(s)\n"
+                "    if d.isoformat() != s: raise ValueError\n    return d\n")
+        self.assertRule("DG003", good, False)
+        self.assertRule("DG003", good.replace("!= s", "!= other"), True)
+        self.assertRule("DG003", good.replace("d.isoformat()", "other.isoformat()"), True)
+        self.assertRule("DG003", good.replace("raise ValueError", "pass"), True)
+        self.assertRule("DG003", good + "def g(s): return date.fromisoformat(s)", True)
+        self.assertRule("DG003", good.replace("return d", "return date.fromisoformat(other)"), True)
+
+    def test_dg003_must_not_rebind_or_return_invalid_input(self) -> None:
+        self.assertRule("DG003", self.DATE_RE + "def f(s, y):\n    if ISO_DATE_RE.fullmatch(s):\n"
+                        "        s = y\n        return date.fromisoformat(s)", True)
+        self.assertRule("DG003", "def f(s):\n    d = date.fromisoformat(s)\n"
+                        "    if d.isoformat() != s: return d\n    return d", True)
 
     def test_thresholds_distinguish_a_fraction_metric_from_exact_currency(self) -> None:
         self.assertRule("DG004", "def f(x): return abs(exact(x)) > Fraction(1, 100)", False)
@@ -210,6 +287,86 @@ class TestCIGuardrails(unittest.TestCase):
         self.assertRule("DG009", prefix + '    return {"mode":"contract_stub_component_unmounted", '
                         '"goodput": None, "price_job_usd": price}', True)
 
+    def test_dg011_checks_packaged_schemas_and_existing_json_targets(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = pathlib.Path(directory)
+            files = ("src/ledgerline/schemas/foo.json", "src/ledgerline/schemas/sub/foo.schema.json",
+                     "schemas/v1/foo.json", "bom/item.json", "evidence.json")
+            for path, content in zip(files, ("{broken", '{"n": NaN}', "Infinity", "-Infinity", "{"), strict=True):
+                (root / path).parent.mkdir(parents=True, exist_ok=True)
+                (root / path).write_text(content)
+            self.assertCountEqual([(v.rule, v.path) for v in cg.check_repository(root)], [("DG011", p) for p in files])
+            for path in files:
+                (root / path).write_text('{"n": 1}')
+            self.assertEqual(cg.check_repository(root), [])
+
+    def test_dg011_checks_every_checkout_with_its_own_inputs(self) -> None:
+        checkout = "- uses: actions/checkout@v6\n"
+        inputs = "  with:\n    persist-credentials: false\n"
+        safe = checkout + inputs
+        cases = (
+            (safe + checkout, 1),
+            (checkout + safe, 1),
+            (checkout * 2 + "- uses: some/action@v1\n" + inputs, 2),
+            (checkout + "  # persist-credentials: false\n", 1),
+            (checkout + "  env:\n    persist-credentials: false\n", 1),
+            (checkout + "  persist-credentials: false\n", 1),
+            (checkout + "  with: {persist-credentials: false-ish}\n", 1),
+            (checkout + "  with: {persist-credentials: true}\n", 1),
+            ("- name: checkout\n  uses: 'actions/checkout@v6'\n", 1),
+            ('- {uses: "actions/checkout@v6", with: {fetch-depth: 0}}\n', 1),
+            ('- {uses: "actions/checkout@v6", with: {persist-credentials: false}}\n', 0),
+            ("- name: pull\n  uses: 'actions/checkout@v6'\n  with: {'persist-credentials': 'false'}\n", 0),
+            (safe + safe, 0),
+            ("# " + checkout, 0),
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            root = pathlib.Path(directory)
+            workflows = root / ".github/workflows"
+            workflows.mkdir(parents=True)
+            for suffix, (text, count) in itertools.product(("yml", "yaml"), cases):
+                with self.subTest(suffix=suffix, text=text):
+                    workflow = workflows / ("test." + suffix)
+                    workflow.write_text(text)
+                    findings = cg.check_repository(root)
+                    self.assertEqual([(v.rule, v.path) for v in findings], [("DG011", ".github/workflows/" + workflow.name)] * count)
+                    workflow.write_text("")
+
+    def test_dg011_checks_permissions_and_existing_workflow_rules(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = pathlib.Path(directory)
+            workflow = root / ".github/workflows/ci.yaml"
+            workflow.parent.mkdir(parents=True)
+            for setting in ("permissions: write-all", "permissions: 'write-all'", 'permissions: {contents: "write"}',
+                            "permissions:\n  contents: write", "on: pull_request_target",
+                            "on: [push, pull_request_target]", "- continue-on-error: true"):
+                with self.subTest(setting=setting):
+                    workflow.write_text(setting)
+                    self.assertEqual([v.rule for v in cg.check_repository(root)], ["DG011"])
+            workflow.write_text("permissions: {contents: read}  # permissions: write-all\n")
+            self.assertEqual(cg.check_repository(root), [])
+
+    def test_cli_rejects_each_invalid_rule_or_directory(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = pathlib.Path(directory)
+            (root / "src").mkdir()
+            (root / "tools").mkdir()
+            (root / "file").touch()
+            args = ["--root", directory]
+            for option in ("--rules", "--source-dirs", "--typed-dirs"):
+                good = "DG001" if option == "--rules" else "src"
+                invalid = ["DG999"] if option == "--rules" else ["srcc", "file", "../", directory]
+                for value in ("", " ", good + ",", invalid[0], *(good + "," + bad for bad in invalid)):
+                    with self.subTest(option=option, value=value):
+                        err = io.StringIO()
+                        with contextlib.redirect_stderr(err), contextlib.redirect_stdout(io.StringIO()):
+                            with self.assertRaises(SystemExit) as stop:
+                                cg.main(args + [option, value])
+                        self.assertEqual(stop.exception.code, 2)
+                        self.assertIn(option, err.getvalue().split("error:")[-1])
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(cg.main(args + ["--rules", "DG001,DG011", "--typed-dirs", "src, tools"]), 0)
+
     def test_workflow_and_typed_source_must_both_be_checked(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = pathlib.Path(directory)
@@ -245,7 +402,7 @@ class TestCIGuardrails(unittest.TestCase):
                 "DG003",
                 "src/m.py",
                 'from datetime import date\ndef f(s: str) -> date:\n    return date.fromisoformat(s)\n',
-                'import re\nfrom datetime import date\nISO_DATE_RE = re.compile(r"^\\d{4}-\\d{2}-\\d{2}$")\ndef f(s: str) -> date:\n    return date.fromisoformat(s)\n',
+                self.DATE_RE + 'def f(s: str) -> date:\n    if not ISO_DATE_RE.fullmatch(s): raise ValueError\n    return date.fromisoformat(s)\n',
             ),
             (
                 "DG004",
