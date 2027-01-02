@@ -107,6 +107,8 @@ class AgentProposal:
 
     def __post_init__(self) -> None:
         validate_record_evidence(self.evidence_class)
+        if isinstance(self.lineage_node_ids, (str, bytes)) or not isinstance(self.lineage_node_ids, Sequence):
+            raise PolicyFirewallViolation("lineage_node_ids must be a sequence of identifiers.")
         # Freeze lineage_node_ids as an immutable tuple to prevent caller mutation
         object.__setattr__(self, "lineage_node_ids", tuple(self.lineage_node_ids))
 
@@ -160,6 +162,7 @@ class AuditTrail:
             },
             sort_keys=True,
             separators=(",", ":"),
+            allow_nan=False,
         ).encode("utf-8")
         return hashlib.sha256(payload).hexdigest()
 
@@ -225,7 +228,12 @@ class AuditTrail:
 
 
 def _is_finite_number(val: Any) -> bool:
-    return not isinstance(val, bool) and isinstance(val, (int, float)) and math.isfinite(float(val))
+    if isinstance(val, bool) or not isinstance(val, (int, float)):
+        return False
+    try:
+        return math.isfinite(val)
+    except OverflowError:
+        return False  # An integer can exceed the range of the firewall's float thresholds.
 
 
 class PolicyFirewall:
@@ -258,6 +266,30 @@ class PolicyFirewall:
         self._proposals: dict[str, AgentProposal] = {}
         self._statuses: dict[str, str] = {}
 
+    def _validate_proposal_fields(self, proposal: AgentProposal) -> None:
+        def refuse(name: str, requirement: str) -> None:
+            # Keep malformed values and potentially sensitive text out of the audit trail.
+            self.audit_trail.record(
+                event_type="PROPOSAL_REJECTED_INVALID_FIELD",
+                actor=proposal.agent_name,
+                proposal_id=proposal.proposal_id,
+                details={"field": name},
+            )
+            raise PolicyFirewallViolation(f"{name} must be {requirement}.")
+
+        if not isinstance(proposal.week, int) or not _is_finite_number(proposal.week) or proposal.week < 1:
+            refuse("week", "a positive integer")
+        if not isinstance(proposal.requires_human_approval, bool):
+            refuse("requires_human_approval", "a boolean")
+        for name in ("action_type", "target_id", "rollback_plan"):
+            value = getattr(proposal, name)
+            if not isinstance(value, str) or not value.strip():
+                refuse(name, "a non-empty string")
+        if not isinstance(proposal.rationale, str):
+            refuse("rationale", "a string")
+        if any(not isinstance(node, str) or not node.strip() for node in proposal.lineage_node_ids):
+            refuse("lineage_node_ids", "a sequence of non-empty identifiers")
+
     def _validate_proposal_numerics(self, proposal: AgentProposal) -> None:
         """Fail-closed validation of numeric fields and confidence interval ordering."""
         for field_name, val in (
@@ -276,14 +308,19 @@ class PolicyFirewall:
             ):
                 continue
             if not _is_finite_number(val):
+                try:
+                    shown = repr(val)
+                except ValueError:
+                    # Python limits decimal conversion of very large integers.
+                    shown = f"<{type(val).__name__} too large to display>"
                 self.audit_trail.record(
                     event_type="PROPOSAL_REJECTED_NON_FINITE",
                     actor=str(proposal.agent_name),
                     proposal_id=str(proposal.proposal_id),
-                    details={"field": field_name, "value": repr(val)},
+                    details={"field": field_name, "value": shown},
                 )
                 raise PolicyFirewallViolation(
-                    f"PolicyFirewall refused non-finite '{field_name}'={val!r} on proposal "
+                    f"PolicyFirewall refused non-finite '{field_name}'={shown} on proposal "
                     f"'{proposal.proposal_id}'."
                 )
         if proposal.recovered_gpu_hours < 0.0:
@@ -309,12 +346,32 @@ class PolicyFirewall:
                 f"[{proposal.confidence_low}, {proposal.confidence_high}] on '{proposal.proposal_id}'."
             )
 
+    def _record_transition(
+        self, proposal: AgentProposal, *, event_type: str, actor: str, details: dict[str, Any],
+    ) -> AgentProposal:
+        # Publish only after the audit append succeeds. A failed write must leave the operation retryable.
+        self.audit_trail.record(
+            event_type=event_type, actor=actor, proposal_id=proposal.proposal_id, details=details,
+        )
+        self._proposals[proposal.proposal_id] = proposal
+        self._statuses[proposal.proposal_id] = proposal.status
+        return proposal
+
     def submit_proposal(self, proposal: AgentProposal) -> AgentProposal:
         """Register an agent proposal without mutating any underlying ledger or baseline."""
+        if not isinstance(proposal, AgentProposal):
+            raise PolicyFirewallViolation("Expected an AgentProposal.")
+        for name in ("proposal_id", "agent_name"):
+            value = getattr(proposal, name)
+            if not isinstance(value, str) or not value.strip():
+                raise PolicyFirewallViolation(f"{name} must be a non-empty string.")
         if proposal.proposal_id in self._proposals:
             raise ValueError(f"Duplicate proposal_id '{proposal.proposal_id}'.")
 
+        # This also gates unpriced forecast reviews. Unknown impact must stay
+        # distinct from both zero dollars and a rejected non-finite number.
         self._validate_proposal_numerics(proposal)
+        self._validate_proposal_fields(proposal)
 
         is_always_human_action = proposal.action_type in ALWAYS_HUMAN_APPROVAL_ACTIONS
         impact = None if proposal.pnl_impact_usd is None else abs(proposal.pnl_impact_usd)
@@ -337,13 +394,10 @@ class PolicyFirewall:
             status=new_status,
             lineage_node_ids=tuple(proposal.lineage_node_ids),
         )
-        self._proposals[stored.proposal_id] = stored
-        self._statuses[stored.proposal_id] = new_status
-
-        self.audit_trail.record(
+        return self._record_transition(
+            stored,
             event_type="PROPOSAL_SUBMITTED",
             actor=stored.agent_name,
-            proposal_id=stored.proposal_id,
             details={
                 "action_type": stored.action_type,
                 "target_id": stored.target_id,
@@ -353,7 +407,6 @@ class PolicyFirewall:
                 "status": stored.status,
             },
         )
-        return stored
 
     def _validate_human_approver(self, prop: AgentProposal, approver: str, operation: str) -> str:
         if not isinstance(approver, str) or not approver.strip():
@@ -389,16 +442,12 @@ class PolicyFirewall:
         current_status = self._statuses[proposal_id]
         if current_status in ("approved", "rejected"):
             raise ValueError(f"Proposal '{proposal_id}' is already finalized ({current_status}).")
-        updated = replace(prop, status="approved")
-        self._proposals[proposal_id] = updated
-        self._statuses[proposal_id] = "approved"
-        self.audit_trail.record(
+        return self._record_transition(
+            replace(prop, status="approved"),
             event_type="PROPOSAL_APPROVED",
             actor=actor,
-            proposal_id=proposal_id,
-            details={"new_status": "approved", "pnl_impact_usd": updated.pnl_impact_usd},
+            details={"new_status": "approved", "pnl_impact_usd": prop.pnl_impact_usd},
         )
-        return updated
 
     def reject_proposal(self, proposal_id: str, approver: str, reason: str) -> AgentProposal:
         """Explicitly transition a proposal to rejected with recorded rationale (human only)."""
@@ -409,16 +458,14 @@ class PolicyFirewall:
         current_status = self._statuses[proposal_id]
         if current_status in ("approved", "rejected"):
             raise ValueError(f"Proposal '{proposal_id}' is already finalized ({current_status}).")
-        updated = replace(prop, status="rejected")
-        self._proposals[proposal_id] = updated
-        self._statuses[proposal_id] = "rejected"
-        self.audit_trail.record(
+        if not isinstance(reason, str) or not reason.strip():
+            raise ValueError("reason must be a non-empty string.")
+        return self._record_transition(
+            replace(prop, status="rejected"),
             event_type="PROPOSAL_REJECTED",
             actor=actor,
-            proposal_id=proposal_id,
             details={"new_status": "rejected", "reason": reason},
         )
-        return updated
 
     def attempt_direct_mutation(self, actor: str, target: str, operation: str) -> None:
         """Block and audit any attempted direct state mutation bypassing proposal review."""

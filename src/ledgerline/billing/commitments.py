@@ -134,7 +134,7 @@ def _source_sha256(batch: InvoiceBatch, report: Mapping[str, Any]) -> str:
 
     rows = [[batch.status[ln.row_index].include, *(getattr(ln, name) for name in CANONICAL_FIELDS)]
             for ln in batch.lines]
-    material = json.dumps([batch.provider, rows, report], sort_keys=True, separators=(",", ":"), default=plain)
+    material = json.dumps([batch.provider, rows, report], sort_keys=True, separators=(",", ":"), default=plain, allow_nan=False)
     return hashlib.sha256(material.encode()).hexdigest()
 
 

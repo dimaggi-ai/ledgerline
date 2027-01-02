@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass, field, replace
-from fractions import Fraction
 from importlib import resources
 from typing import Any, Mapping, Sequence
 
@@ -18,7 +17,7 @@ from ledgerline.capacity_window import decide as dc
 from ledgerline.capacity_window import demand as dm
 from ledgerline.capacity_window import plan as pl
 from ledgerline.capacity_window import weekly as wk
-from ledgerline.capacity_window.base import HOURS_PER_WEEK, InputError, Record, as_of, at_week, iso
+from ledgerline.capacity_window.base import HOURS_PER_WEEK, InputError, Record, as_of, at_week, exact, iso
 from ledgerline.capacity_window.forecast import backlog, band, estimate_hidden, reconcile_requests, stream
 
 
@@ -163,6 +162,8 @@ def requested_by_work(events: Sequence[Mapping[str, Any]], week: int, cutoff: st
 def close_week(case: Mapping[str, Any], week: int, cutoff_week: int, bands: Mapping[str, tuple[float, float, float]], approved: Mapping[str, float], actual: "Actuals") -> tuple[list[dict[str, Any]], list[wk.Finding]]:
     """Compare one week with its approved plan, using only what was on record at the cutoff."""
     cutoff, limits = iso(at_week(cutoff_week)), case["review_limits"]
+    allocation_share = exact(limits["allocation_share"], "allocation_share", minimum=0, maximum=1)
+    supply_share = exact(limits["supply_share"], "supply_share", minimum=0, maximum=1)
     rows: list[dict[str, Any]] = []
     found: list[wk.Finding] = []
 
@@ -200,11 +201,12 @@ def close_week(case: Mapping[str, Any], week: int, cutoff_week: int, bands: Mapp
         closing = backlog(*(holds[k] for k in ("opening", "requested", "completed", "rejected", "abandoned")))
         add("backlog", "holds", holds["opening"], closing, closing - holds["opening"], "device_hour", "flag" if closing else "ok", "opening and closing queue")
     for site, s in sorted(supply.items()):
-        gap = s["actual_usable_hours"] - s["planned_usable_hours"]
-        bad = gap < -limits["supply_share"] * s["planned_usable_hours"]
+        planned = exact(s["planned_usable_hours"], "planned_usable_hours", minimum=0)
+        gap = exact(s["actual_usable_hours"], "actual_usable_hours", minimum=0) - planned
+        bad = gap < -supply_share * planned
         add("supply variance", site, s["planned_usable_hours"], s["actual_usable_hours"], gap, "device_hour", "flag" if bad else "ok")
         if bad:
-            ask("supply short", site, f"{-gap:,.0f} usable device-hours lost")
+            ask("supply short", site, f"{float(-gap):,.0f} usable device-hours lost")
 
     moves = {}
     for i in _incidents(case, week, "transfer"):
@@ -213,12 +215,14 @@ def close_week(case: Mapping[str, Any], week: int, cutoff_week: int, bands: Mapp
     expired = {h["team"] for h in case["holds"] if week > h["expires_week"]}
     seen = {o["team"]: o for o in actual.occupancy if o["week"] == week and o["known_at_utc"] <= cutoff}
     teams = [
-        {"team": t, "approved": Fraction(str(round(a, 3))), "recorded_net_transfer": moves.get(t, 0), "occupied": None if seen[t]["occupied_hours"] is None else seen[t]["occupied_hours"], "hold_expired": t in expired}
+        # reconcile_allocation converts each grant with exact() before computing residuals.
+        {"team": t, "approved": a, "recorded_net_transfer": moves.get(t, 0),
+         "occupied": seen[t]["occupied_hours"], "hold_expired": t in expired}
         for t, a in approved.items()
     ]
     got = wk.reconcile_allocation(teams, sum(s["actual_usable_hours"] for s in supply.values()), limits["trade_symmetry"])
     # Small gaps are noise. Only teams beyond the review limit can be paired or flagged.
-    large = {r["team"] for r in got["rows"] if r["residual"] is not None and abs(r["residual"]) > limits["allocation_share"] * r["adjusted"]}
+    large = {r["team"] for r in got["rows"] if r["residual"] is not None and abs(r["residual"]) > allocation_share * r["adjusted"]}
     pairs = [p for p in got["candidate_transfers"] if {p["from"], p["to"]} <= large]
     paired = {t for p in pairs for t in (p["from"], p["to"])}
     for r in got["rows"]:

@@ -74,12 +74,15 @@ class ForecastReviewTests(unittest.TestCase):
         proposal, = self.proposals(0.01)
         wall = PolicyFirewall(high_impact_usd_threshold=10_000_000, auto_approve_below_usd=10_000_000)
         for patch in ({"agent_name": "ReclamationBrokerAgent"}, {"action_type": "reclaim_stale_quota"},
-                      {"requires_human_approval": False}, {"confidence_low": None}, {"pnl_impact_usd": float("nan")},
+                      {"requires_human_approval": False}, {"confidence_low": None}, {"pnl_impact_usd": True},
+                      {"pnl_impact_usd": float("nan")},
                       {"pnl_impact_usd": float("inf")}, {"pnl_impact_usd": float("-inf")}):
             with self.subTest(patch=patch), self.assertRaises(PolicyFirewallViolation):
                 wall.submit_proposal(replace(proposal, **patch))
+        self.assertEqual(wall.proposals, [])
         stored = wall.submit_proposal(proposal)
         self.assertEqual(stored.status, "pending_human_approval")
+        self.assertIsNone(wall.audit_trail.events[-1].details["pnl_impact_usd"])
         self.assertIsNone(stored.to_dict()["pnl_impact_usd"])
         with self.assertRaises(PolicyFirewallViolation):
             wall.approve_proposal(stored.proposal_id, stored.agent_name)

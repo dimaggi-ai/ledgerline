@@ -350,6 +350,14 @@ class PurchaseControls(unittest.TestCase):
 
 
 class MovementControls(unittest.TestCase):
+    def test_movability_accepts_only_calendar_date_bounds(self):
+        original = commitment_metrics(_batch([_block(), _row(2, used="25", rate="2")]))
+        for key in ("billing_period_start", "billing_period_end"):
+            for value in ("2026-W44-7", "20261101", "2026-11-31", True, None):
+                with self.subTest(key=key, value=value), self.assertRaises(ValueError):
+                    _move({**original, key: value})
+        self.assertEqual(_move(original)["total_evidence_supported_avoidable"], 50)
+
     def test_idle_share_rounds_after_applying_quantity_to_cost(self):
         for used, expected in ((13, "0.01"), (14, "0.01"), (15, "0.00")):
             with self.subTest(used=used):

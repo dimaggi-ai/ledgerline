@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 from datetime import datetime, timedelta
 from decimal import Decimal
 from fractions import Fraction
@@ -377,6 +378,33 @@ def build_report(document: Mapping[str, Any]) -> dict[str, Any]:
         raise InputError("the durations add up to a date that cannot be represented") from None
 
 
+def _input_digest(document: Mapping[str, Any]) -> str:
+    """Keep valid input hashes stable, including rejected events in the audit trail."""
+    def encode(value: Any) -> bytes:
+        return json.dumps(value, sort_keys=True, separators=(",", ":"), default=str, allow_nan=False).encode()
+
+    try:
+        raw = encode(document)
+    except ValueError:
+        # A bad event can contain a non-JSON float. Preserve its location and
+        # kind separately so NaN, "nan" and null never hash as the same fact.
+        nonfinite = []
+
+        def sanitize(value: Any, path: tuple = ()) -> Any:
+            if isinstance(value, float) and not math.isfinite(value):
+                nonfinite.append((path, repr(value)))
+                return None
+            if isinstance(value, Mapping):
+                return {k: sanitize(value[k], (*path, k)) for k in sorted(value)}
+            if isinstance(value, (list, tuple)):
+                return [sanitize(v, (*path, i)) for i, v in enumerate(value)]
+            return value
+
+        clean = sanitize(document)
+        raw = encode([clean, nonfinite])  # Valid documents are always objects.
+    return hashlib.sha256(raw).hexdigest()
+
+
 def _build(document: Mapping[str, Any], ev: Evidence) -> dict[str, Any]:
     case = _Case(ev)
     observed = case.observed()
@@ -409,11 +437,10 @@ def _build(document: Mapping[str, Any], ev: Evidence) -> dict[str, Any]:
         now, then = submitted / _hours(case.hi - case.lo), Fraction(prior["requested_gpu_hours"]) / Fraction(prior["hours"])
         demand = "unchanged" if abs(now - then) <= then * SAME_DEMAND else "fell" if now < then else "rose"
     adjustments = ev.all("invoice_adjustment")
-    raw = json.dumps(document, sort_keys=True, separators=(",", ":"), default=str)
     scope = {k: _iso(v) if isinstance(v, datetime) else v for k, v in ev.scope.items()}
     return {
         "schema": REPORT_SCHEMA,
-        "input_sha256": hashlib.sha256(raw.encode()).hexdigest(),
+        "input_sha256": _input_digest(document),
         "evidence_class": ev.evidence_class,
         "scope": scope,
         "fabric_assumptions": {k: {n: _num(v) if isinstance(v, Decimal) else v for n, v in f.items()} for k, f in ev.fabrics.items()},

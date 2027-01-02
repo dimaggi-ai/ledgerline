@@ -81,6 +81,14 @@ class TestSpend(unittest.TestCase):
             got = wk.spend_coverage([self.charge("a", 300), row])
             self.assertEqual((got["coverage"], got["unmapped_items"]), (F(3, 4), {"x": reason}))
 
+    def test_cent_tolerance_is_exact_and_all_inputs_must_be_finite(self):
+        for field in ("quantity", "usd_per_unit", "amount"):
+            for value in (True, float("nan"), float("inf"), float("-inf")):
+                with self.subTest(field=field, value=value), self.assertRaises(InputError):
+                    wk.spend_coverage([{**self.charge("x", 1), field: value}])
+        self.assertEqual(wk.spend_coverage([self.charge("x", 1, quantity=1.01)])["coverage"], 1)
+        self.assertEqual(wk.spend_coverage([self.charge("x", 1, quantity=1.010001)])["coverage"], 0)
+
     def test_credits_and_accelerators_never_lift_the_ratio(self):
         base = [self.charge("a", 300), self.charge("x", 100, driver=None)]
         more = [*base, self.charge("credit", -100, driver=None), self.charge("gpu", 10**6, kind="accelerator")]
@@ -142,6 +150,51 @@ class TestScoring(unittest.TestCase):
 
 
 class TestQuarter(unittest.TestCase):
+    def test_close_week_validates_review_shares_before_comparing_exactly(self):
+        # Both gaps are exactly three tenths of a device-hour on a ten-hour grant.
+        stamp = {"week": 0, "known_at_utc": iso(at_week(1))}
+        actual = qt.Actuals(
+            events=[],
+            occupancy=[{**stamp, "team": "a", "occupied_hours": 10.3}],
+            supply=[{**stamp, "site": "east", "planned_usable_hours": 10, "actual_usable_hours": 9.7}],
+            charges=[{**stamp, **TestSpend.charge("x", 1)}],
+        )
+
+        def close(**changes):
+            limits = {"supply_share": 0.03, "allocation_share": 0.03, "trade_symmetry": 1, **changes}
+            case = {"review_limits": limits, "incidents": [], "work": {}, "holds": []}
+            _, findings = qt.close_week(case, 0, 1, {}, {"a": 10}, actual)
+            return [f.measure for f in findings]
+
+        for key in ("allocation_share", "supply_share"):
+            for bad in (float("nan"), float("inf"), float("-inf"), True, None, -1, 1.01, 10**400):
+                with self.subTest(key=key, bad=bad), self.assertRaisesRegex(InputError, key):
+                    close(**{key: bad})
+        self.assertEqual(close(), [])
+        self.assertEqual(close(allocation_share=F(3, 100) - F(1, 10**25)), ["over allocation"])
+        self.assertEqual(close(supply_share=0, allocation_share=1), ["supply short"])
+
+    def test_close_week_compares_the_whole_grant_before_rounding(self):
+        stamp = {"week": 0, "known_at_utc": iso(at_week(1))}
+        limits = {"allocation_share": 0.05, "supply_share": 0.02, "trade_symmetry": 1}
+        case = {"review_limits": limits, "incidents": [], "work": {}, "holds": []}
+        for grant, used, flag in (
+            (9999.9996, 10500, True), (10000.9524, 10501, False),
+            (10000, 10500, False), (10000, 10501, True),
+            (F(10000) - F(1, 10**20), 10500, True),
+        ):
+            with self.subTest(grant=grant, used=used):
+                actual = qt.Actuals(
+                    events=[], occupancy=[{**stamp, "team": "a", "occupied_hours": used}],
+                    supply=[{**stamp, "site": "east", "planned_usable_hours": 12000, "actual_usable_hours": 12000}],
+                    charges=[{**stamp, **TestSpend.charge("x", 1)}],
+                )
+                report, findings = qt.close_week(case, 0, 1, {}, {"a": grant}, actual)
+                row, = [r for r in report if r["measure"] == "allocation variance"]
+                self.assertEqual(row["planned"], float(grant))
+                self.assertEqual(row["status"], "flag" if flag else "ok")
+                self.assertEqual([f.measure for f in findings], ["over allocation"] if flag else [])
+
     def test_the_loop_reserves_waits_and_then_uses_the_right(self):
         q = quarter()
         self.assertEqual([q.decisions[w].action for w in range(14)], ["reserve"] + ["hold"] * 8 + ["exercise"] + ["committed"] * 4)

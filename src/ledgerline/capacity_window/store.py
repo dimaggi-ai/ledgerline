@@ -35,14 +35,20 @@ def cell(value: Any) -> Any:
     if isinstance(value, bool):
         return int(value)
     if isinstance(value, (list, dict)):
-        return json.dumps(value, sort_keys=True)
+        return json.dumps(value, sort_keys=True, allow_nan=False)
     if hasattr(value, "item"):  # a NumPy number
         value = value.item()
-    return float(f"{value:.12g}") if isinstance(value, float) else value
+    if isinstance(value, float):
+        if not math.isfinite(value):
+            raise InputError("Cannot store a non-finite number.")
+        return float(f"{value:.12g}")
+    return value
 
 
 def agree(a: Any, b: Any) -> bool:
     """Whether two stored values are the same, give or take a billionth. The last digits depend on the processor and the NumPy version."""
+    if isinstance(a, bool) or isinstance(b, bool):
+        return a is b
     numbers = all(isinstance(v, (int, float)) for v in (a, b))
     return math.isclose(a, b, rel_tol=1e-9, abs_tol=1e-9) if numbers else a == b
 
@@ -103,7 +109,7 @@ class Store:
         for r in rows:
             node_id = f"{scenario}/{r.node_id}"
             entry = {
-                "node_id": node_id, "scenario_id": scenario, "record_id": r.record_id, "field": r.field, "version": r.version, "value": json.dumps(plain(r.value)),
+                "node_id": node_id, "scenario_id": scenario, "record_id": r.record_id, "field": r.field, "version": r.version, "value": json.dumps(plain(r.value), allow_nan=False),
                 "unit": r.unit, "source_type": r.source_type, "source_ref": r.source_ref, "event_time_utc": r.event_time_utc, "known_at_utc": r.known_at_utc,
                 "grain": r.grain, "evidence_class": r.evidence_class,
             }
@@ -144,11 +150,11 @@ class Store:
         short = lambda v: f"{v:.9g}" if isinstance(v, float) else v  # noqa: E731
         total = hashlib.sha256()
         for table in self.tables():
-            rows = sorted(json.dumps([short(v) for v in r]) for r in self.db.execute(f"SELECT * FROM {table}"))
-            total.update(json.dumps([table, rows]).encode())
+            rows = sorted(json.dumps([short(v) for v in r], allow_nan=False) for r in self.db.execute(f"SELECT * FROM {table}"))
+            total.update(json.dumps([table, rows], allow_nan=False).encode())
         return total.hexdigest()
 
 
 def fingerprint(*parts: Any) -> str:
-    return hashlib.sha256(json.dumps(plain(list(parts)), sort_keys=True).encode()).hexdigest()
+    return hashlib.sha256(json.dumps(plain(list(parts)), sort_keys=True, allow_nan=False).encode()).hexdigest()
 

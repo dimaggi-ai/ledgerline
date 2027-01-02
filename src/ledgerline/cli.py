@@ -55,7 +55,7 @@ def _cmd_simulate(args: argparse.Namespace) -> int:
         seed=args.seed,
     )
     if args.json:
-        print(json.dumps(res.to_dict(), indent=2))
+        print(json.dumps(res.to_dict(), indent=2, allow_nan=False))
     else:
         s = res.summary
         em = res.error_metrics
@@ -78,7 +78,7 @@ def _cmd_regret_replay(args: argparse.Namespace) -> int:
     shocks = _parse_shocks(args.shocks)
     replay = run_regret_replay(shocks=shocks, horizon_weeks=args.weeks, seed=args.seed)
     if args.json:
-        print(json.dumps(replay, indent=2))
+        print(json.dumps(replay, indent=2, allow_nan=False))
     else:
         print(f"Ledgerline Regret Replay [SIMULATED] | shocks={shocks or ['none']} | best={replay['best_strategy']}")
         print(f"  Ex-Post Optimal Cost: ${replay['ex_post_optimal_cost_usd']:,.2f}")
@@ -94,7 +94,7 @@ def _cmd_regret_replay(args: argparse.Namespace) -> int:
 def _cmd_red_team(args: argparse.Namespace) -> int:
     report = run_nl_red_team(query=args.query, seed=args.seed, horizon_weeks=args.weeks)
     if args.json:
-        print(json.dumps(report, indent=2))
+        print(json.dumps(report, indent=2, allow_nan=False))
     else:
         print(f"Ledgerline NL Red-Team [SIMULATED] | query: {report['query']}")
         print(f"  Parsed:      {report['parsed_parameters']}")
@@ -109,7 +109,7 @@ def _cmd_export_sql(args: argparse.Namespace) -> int:
     shocks = _parse_shocks(args.shocks)
     res = run_simulation(horizon_weeks=args.weeks, shocks=shocks, strategy=args.strategy, seed=args.seed)
     parity = export_to_sqlite(res, db_path=args.out)
-    print(json.dumps({"db_path": str(args.out), "parity": parity}, indent=2))
+    print(json.dumps({"db_path": str(args.out), "parity": parity}, indent=2, allow_nan=False))
     return 0 if parity["parity_ok"] else 1
 
 
@@ -158,26 +158,26 @@ def _cmd_export_web_data(args: argparse.Namespace) -> int:
 
     out_path = pathlib.Path(args.out)
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    out_path.write_text(json.dumps(bundle, indent=2), encoding="utf-8")
+    out_path.write_text(json.dumps(bundle, indent=2, allow_nan=False), encoding="utf-8")
     print(f"Exported Ledgerline web bundle [SIMULATED] to {out_path} ({out_path.stat().st_size:,} bytes)")
     return 0
 
 
 def _cmd_tco(args: argparse.Namespace) -> int:
     report = default_distributed_build_analysis(goodput_ratio=args.goodput)
-    print(json.dumps(report, indent=2))
+    print(json.dumps(report, indent=2, allow_nan=False))
     return 0
 
 
 def _cmd_empirical(args: argparse.Namespace) -> int:
     report = evaluate_empirical_scale_calibration(baseline_goodput=args.goodput)
-    print(json.dumps(report, indent=2))
+    print(json.dumps(report, indent=2, allow_nan=False))
     return 0
 
 
 def _cmd_chaos(args: argparse.Namespace) -> int:
     report = run_chaos_suite(seed=args.seed)
-    print(json.dumps(report, indent=2))
+    print(json.dumps(report, indent=2, allow_nan=False))
     return 0 if report["all_passed"] else 1
 
 
@@ -189,7 +189,7 @@ def _cmd_billing_decision(args: argparse.Namespace) -> int:
     out_dir.mkdir(parents=True, exist_ok=True)
     json_path = out_dir / "billing_decision_report.json"
     memo_path = out_dir / "billing_decision_memo.md"
-    json_path.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n")
+    json_path.write_text(json.dumps(report, indent=2, sort_keys=True, allow_nan=False) + "\n")
     memo_path.write_text(render_memo(report))
     print(f"Billing decision report [SIMULATED, schema-validated]: {json_path}")
     print(f"Decision memo: {memo_path}")
@@ -231,7 +231,7 @@ def _cmd_verify_invariants(args: argparse.Namespace) -> int:
         "zero_baseline_contamination": all(not v.baseline_contaminated for v in shocked.variance_records),
     }
     all_ok = all(checks.values())
-    print(json.dumps({"all_invariants_passed": all_ok, "checks": checks, "evidence_class": "SIMULATED"}, indent=2))
+    print(json.dumps({"all_invariants_passed": all_ok, "checks": checks, "evidence_class": "SIMULATED"}, indent=2, allow_nan=False))
     return 0 if all_ok else 1
 
 

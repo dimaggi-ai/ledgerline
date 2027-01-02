@@ -23,3 +23,17 @@ where = ["src"]
 [tool.setuptools.package-data]
 ledgerline = ["schemas/*.json", "sql/*.sql", "sql/*/*.sql"]
 "ledgerline.capacity_window" = ["*.json", "sql/*.sql"]
+
+[tool.ruff]
+target-version = "py311"
+line-length = 120
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "B", "I", "UP", "S"]
+ignore = ["E501", "S101"]
+
+[tool.mypy]
+python_version = "3.12"
+warn_return_any = true
+warn_unused_configs = true
+no_implicit_optional = true

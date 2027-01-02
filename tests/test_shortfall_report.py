@@ -15,7 +15,7 @@ from pathlib import Path
 
 from ledgerline.shortfall import InputError, build_report, render_memo
 from ledgerline.shortfall.__main__ import main
-from ledgerline.shortfall.events import input_json_schema
+from ledgerline.shortfall.events import _parse, input_json_schema
 from ledgerline.shortfall.kueue import events_from_workloads
 from ledgerline.shortfall.report import score
 
@@ -106,6 +106,46 @@ class HiddenSubmission(unittest.TestCase):
 
 
 class Records(unittest.TestCase):
+    def test_date_parser_requires_a_calendar_date(self) -> None:
+        self.assertEqual(_parse("date", "2024-02-29"), "2024-02-29")
+        with self.assertRaises(ValueError):
+            _parse("date", "2026-W23-1")
+        self.assertEqual(_parse("date", "2026-06-01"), "2026-06-01")
+
+    def test_report_requires_a_calendar_date_and_recovers_after_correction(self) -> None:
+        doc = examples.two_jobs()
+        expected = build_report(doc)
+        for value in ("2026-W50-4", "20261210", "2026-02-29", False):
+            doc["fabrics"]["A"]["as_of"] = value
+            with self.subTest(value=value), self.assertRaisesRegex(InputError, r"fabrics\.A\.as_of"):
+                build_report(doc)
+        doc["fabrics"]["A"]["as_of"] = "2026-12-10"
+        self.assertEqual(build_report(doc), expected)
+
+    def test_nonfinite_events_are_quarantined_and_fingerprinted_without_poisoning_the_report(self) -> None:
+        hashes = set()
+        for value in (float("nan"), float("inf"), float("-inf"), "nan", None):
+            with self.subTest(value=value):
+                doc = edit(examples.two_jobs(), "q-2", duration_hours=value)
+                report = build_report(doc)
+                self.assertEqual([q["event_id"] for q in report["evidence"]["quarantined"]], ["q-2"])
+                self.assertEqual(report["decision"]["status"], "need_signal")
+                self.assertIsNone(report["decision"]["recommended"])
+                json.dumps(report, allow_nan=False)
+                self.assertEqual(report["input_sha256"], build_report(dict(reversed(doc.items())))["input_sha256"])
+                hashes.add(report["input_sha256"])
+        self.assertEqual(len(hashes), 5)
+        self.assertEqual(build_report(examples.two_jobs())["decision"]["status"], "wait")
+
+    def test_a_later_nonfinite_event_is_ignored_for_the_decision(self) -> None:
+        doc = examples.two_jobs()
+        original = build_report(doc)
+        doc["events"].append({"event_id": "future", "known_time": at(12), "gpus": float("nan")})
+        after = build_report(doc)
+        self.assertEqual(after["decision"], original["decision"])
+        self.assertEqual(after["evidence"]["known_after_decision"], ["future"])
+        self.assertNotEqual(after["input_sha256"], original["input_sha256"])
+
     def test_order_and_repeats_do_not_matter(self) -> None:
         doc = examples.two_jobs()
         want = build_report(doc)

@@ -50,7 +50,7 @@ def validate_record_evidence(evidence_class: str, *, error_type: type[ValueError
 
 
 def _sha256_canonical(payload: Any) -> str:
-    raw = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    raw = json.dumps(payload, sort_keys=True, separators=(",", ":"), allow_nan=False).encode("utf-8")
     return hashlib.sha256(raw).hexdigest()
 
 

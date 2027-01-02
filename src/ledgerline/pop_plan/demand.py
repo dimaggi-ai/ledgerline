@@ -1,6 +1,7 @@
 """Reconcile dated roadmap requests to the plan, and replay frozen forecasts."""
 
 from collections import defaultdict
+from collections.abc import Iterable, Iterator
 from fractions import Fraction
 
 from . import AS_OF, EVIDENCE, FUTURE, HISTORY, LAGS, SCENARIOS, TEAMS
@@ -8,7 +9,7 @@ from . import AS_OF, EVIDENCE, FUTURE, HISTORY, LAGS, SCENARIOS, TEAMS
 
 def factor(history: list[dict], archive: list[int], stop: int) -> Fraction:
     """Trailing 12 settled months. Eight neutral block-months shrink sparse series."""
-    if not isinstance(stop, int) or not 12 <= stop <= min(len(history), len(archive)):
+    if isinstance(stop, bool) or not isinstance(stop, int) or not 12 <= stop <= min(len(history), len(archive)):
         raise ValueError("stop must be an integer ending 12 settled months in both series")
     begin = stop - 12
     volume = sum(x["requested_blocks"] for x in history[begin:stop])
@@ -20,7 +21,7 @@ def corrected(plan: int, ratio: Fraction) -> int:
     return int(plan * ratio + Fraction(1, 2))
 
 
-def scores(rows):
+def scores(rows: Iterable[dict]) -> Iterator[dict[str, str | int | float]]:
     groups = defaultdict(list)
     for row in rows:
         for team in ("all", row["team"]):

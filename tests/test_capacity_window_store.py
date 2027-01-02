@@ -15,7 +15,7 @@ from capacity_window_shared import ROOT, block_view, plan_view, quarter, stored,
 
 from ledgerline.capacity_window import adapter, cases, decide as dc, demand as dm, journal, register as rg, report, sensitivity as sn, snapshot, weekly as wk
 from ledgerline.capacity_window.base import InputError, as_of, at_week, iso
-from ledgerline.capacity_window.store import Store
+from ledgerline.capacity_window.store import Store, agree, cell, fingerprint
 
 MONDAY, NEXT_MONDAY = iso(at_week(0)), iso(at_week(1))
 
@@ -29,6 +29,30 @@ class TestRules(unittest.TestCase):
 
     def refused(self, message):
         return self.assertRaisesRegex(sqlite3.IntegrityError, message)
+
+    def test_nonfinite_values_cannot_be_stored_or_fingerprinted(self):
+        for value in (float("nan"), float("inf"), float("-inf")):
+            for raw in (value, {"points": [value]}):
+                with self.subTest(raw=raw):
+                    with self.assertRaises(ValueError):
+                        cell(raw)
+                    with self.assertRaises(ValueError):
+                        fingerprint(raw)
+        self.assertIsNone(cell(None))
+        self.assertEqual(json.loads(cell([None, 0.25])), [None, 0.25])
+        self.assertEqual(fingerprint(F(1, 4)), fingerprint(0.25))
+
+    def test_booleans_are_distinct_from_numeric_results(self):
+        for flag in (True, False):
+            self.assertTrue(agree(flag, flag))
+            self.assertFalse(agree(flag, int(flag)))
+            self.assertFalse(agree(float(flag), flag))
+            self.assertEqual(report.number(flag), str(flag))
+            for k in ("now", "changes_at"):
+                with self.assertRaises(InputError):
+                    report._no_room({"now": 0, "changes_at": 1, "new_answer": "decline", k: flag})
+        self.assertTrue(agree(1, 1.00000000001))
+        self.assertTrue(report._no_room({"now": 0, "changes_at": 1, "new_answer": "decline"}))
 
     def test_a_result_cannot_use_a_later_fact(self):
         self.store.node("late fact", "input", NEXT_MONDAY)

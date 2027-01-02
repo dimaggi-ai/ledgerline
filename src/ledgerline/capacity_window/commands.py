@@ -151,7 +151,7 @@ def _decide(args: argparse.Namespace) -> int:
 
     d = decision(args.answer_week, args.variant, {k: _read(v) for k, v in _pairs(args.set).items()})
     if args.json:
-        print(json.dumps(d, indent=2))
+        print(json.dumps(d, indent=2, allow_nan=False))
         return 0
     cost, moved, good = d["expected_cost_usd"], d["if_only_the_answer_date_moves"], d["if_it_passes"]
     why = lambda a: "can't be priced yet" if "unresolved" in d["not_priced"][a] else "ruled out"  # noqa: E731
@@ -184,7 +184,7 @@ def _decide(args: argparse.Namespace) -> int:
     elif not good:
         print("\nMoving only the answer's date doesn't change this proposal.")
     print("\nSource rows")
-    print("\n".join(f"  {r['field']} = {json.dumps(r['value'])} {r['unit']}  [{r['kind']}] {r['source']}" for r in d["inputs"]))
+    print("\n".join(f"  {r['field']} = {json.dumps(r['value'], allow_nan=False)} {r['unit']}  [{r['kind']}] {r['source']}" for r in d["inputs"]))
     return 0
 
 
@@ -226,7 +226,7 @@ def _query(args: argparse.Namespace) -> int:
     with closing(_open(args.db)) as store:
         rows = store.ask(args.name, **_pairs(args.values))
     if args.json:
-        print(json.dumps(rows, indent=2))
+        print(json.dumps(rows, indent=2, allow_nan=False))
     else:
         print(table(list(rows[0]), [r.values() for r in rows]) if rows else "No rows.")
     return 0

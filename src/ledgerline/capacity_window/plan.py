@@ -96,11 +96,17 @@ def last_exercise_week(x: Inputs, name: str) -> int:
 
 def block_job(x: Inputs) -> phy.Job:
     run = x["J1"]
-    return phy.Job(
-        "J1", tuple(run["sites"]), run["device_class"], run["fabric"], run["connected_devices"], training_hours(run["useful_device_hours"], run["connected_devices"], run["recovery_share"]),
+    job = phy.Job(
+        "J1", run["sites"], run["device_class"], run["fabric"], run["connected_devices"], training_hours(run["useful_device_hours"], run["connected_devices"], run["recovery_share"]),
         *(None if run[k] is None else exact(run[k]) for k in ("vcpu_per_device", "checkpoint_gb", "checkpoint_flush_seconds")),
         start_slack_hours=exact((run["latest_start_week"] - run["start_week"]) * HOURS_PER_WEEK),
     )
+    sites = job.eligible_sites
+    if not sites or any(not isinstance(site, str) or site not in SITES for site in sites):
+        raise InputError(f"J1.sites must be a nonempty selection from {', '.join(SITES)}.")
+    if len(set(sites)) != len(sites):
+        raise InputError("J1.sites must not repeat a site.")
+    return job
 
 
 def envelope(x: Inputs, site: str) -> phy.Envelope:
@@ -119,7 +125,8 @@ class Supply:
 def supply(x: Inputs, held: Sequence[str], as_of_week: int, weeks: int) -> Supply:
     when, run = as_of_week + np.arange(weeks), x["J1"]
     # CPU or storage that is short, or that nobody has measured, keeps the run off every island at that site.
-    supported = [s for s in run["sites"] if all(c.status == phy.PASS for c in phy.support_checks(block_job(x), envelope(x, s)))]
+    job = block_job(x)
+    supported = [s for s in job.eligible_sites if all(c.status == phy.PASS for c in phy.support_checks(job, envelope(x, s)))]
     size, hosts = {s: np.zeros(weeks) for s in SITES}, []
 
     def stand(site: str, islands: Sequence[int], source: Mapping[str, Any], live: np.ndarray) -> None:
@@ -500,7 +507,8 @@ def gate(x: Inputs, name: str | None, demand: Demand, base: Placement, quantile:
     run, first = x["J1"], x["J1"]["start_week"] if start_week is None else start_week
     at = slice(first - demand.as_of_week, first - demand.as_of_week + demand.run_weeks)
     islands, offered, check = [], [], None
-    for site in [x[name]["site"]] if name else run["sites"]:
+    job = block_job(x)
+    for site in [x[name]["site"]] if name else job.eligible_sites:
         s = x[f"S-{site}"]
         islands += [phy.Island(f"{site}-installed-{n + 1}", site, s["device_class"], s["fabric"], size) for n, size in enumerate(s["installed_islands"])]
     if name:
@@ -516,7 +524,7 @@ def gate(x: Inputs, name: str | None, demand: Demand, base: Placement, quantile:
         ends = [meter(x, site, week, idle) for week in (first, first + demand.run_weeks - 1)]  # the limit can move once, so the ends cover the run
         meters[site] = min(ends, key=lambda m: (m.facility_limit_kw is not None, m.facility_limit_kw))
     return phy.qualify(
-        block_job(x), [*islands, *offered], serving, meters, {site: envelope(x, site) for site in serving}, {i.island_id: check for i in offered}, [i.island_id for i in offered or islands]
+        job, [*islands, *offered], serving, meters, {site: envelope(x, site) for site in serving}, {i.island_id: check for i in offered}, [i.island_id for i in offered or islands]
     )
 
 

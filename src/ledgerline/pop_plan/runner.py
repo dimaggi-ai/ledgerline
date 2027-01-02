@@ -44,7 +44,7 @@ def _write(directory: Path, files: dict, sources: dict, mode: str) -> None:
                     horizons_months=HORIZONS, first_month=FUTURE[0], last_month=FUTURE[-1],
                     code_sha256=code, inputs=sources, outputs=outputs)
     # A run is complete only when its manifest is present.
-    (directory / "manifest.json").write_text(json.dumps(manifest, sort_keys=True, indent=2) + "\n",
+    (directory / "manifest.json").write_text(json.dumps(manifest, sort_keys=True, indent=2, allow_nan=False) + "\n",
                                              encoding="utf-8")
 
 

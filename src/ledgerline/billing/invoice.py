@@ -623,7 +623,7 @@ def _without_unclear_terms(lines: list[InvoiceLine], flags: dict[int, list[str]]
             continue  # Only one commitment can cover the use.
         spare = {key: sum((ln.purchased_qty - ln.used_qty for ln in rows), ZERO) for key, rows in pool.items()}
         for key, hours in spare.items():
-            if isinstance(key, int) and any(hours * other < ZERO for other in spare.values()):
+            if type(key) is int and any(hours * other < ZERO for other in spare.values()):
                 known[key] = replace(known[key], purchased_qty=None)
                 flags[key].append("commitment_term_missing")
     return list(known.values())

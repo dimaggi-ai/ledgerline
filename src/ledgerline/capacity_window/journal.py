@@ -54,7 +54,7 @@ def _open(store: Store, kind: str, scenario: str, view: Mapping[str, Record], we
     digest = fingerprint(kind, scenario, week, seed, paths, dict(state), VERSION, [(r.name, r.version, r.value, r.unit, r.known_at_utc) for r in view.values()])
     run = {
         "run_id": f"{scenario}-w{week:02d}-{digest[:6]}", "parent_run_id": parent, "kind": kind, "scenario_id": scenario, "decision_id": decision_id, "policy_id": POLICY,
-        "as_of_utc": iso(at_week(week)), "seed": seed, "paths": paths, "state": json.dumps(dict(state), sort_keys=True), "input_digest": digest,
+        "as_of_utc": iso(at_week(week)), "seed": seed, "paths": paths, "state": json.dumps(dict(state), sort_keys=True, allow_nan=False), "input_digest": digest,
         "source_revision": adapter.source_revision(), "change_note": note, "evidence_class": weakest(r.evidence_class for r in view.values()),
     }
     store.add("runs", [run])
@@ -77,7 +77,7 @@ def _calculate(store: Store, run: Mapping[str, Any], view: Mapping[str, Record],
         store.node(node, "calculation", run["as_of_utc"], [f"{scenario}/{view[n].node_id}" if n in view else f"{run_id}/{n}" for n in used], grade[name])
         entries.append({
             "node_id": node, "name": name, **{k: run[k] for k in ("run_id", "decision_id", "as_of_utc", "policy_id", "scenario_id", "source_revision", "seed")},
-            "input_record_ids": json.dumps(sorted(origin[name])), "formula_id": formula.formula_id, "formula_version": formula.version, "value": show(values[name]),
+            "input_record_ids": json.dumps(sorted(origin[name]), allow_nan=False), "formula_id": formula.formula_id, "formula_version": formula.version, "value": show(values[name]),
             "unit": formula.unit, "constraint_id": formula.constraint_id, "evidence_class": grade[name],
         })
     store.add("calculations", entries)

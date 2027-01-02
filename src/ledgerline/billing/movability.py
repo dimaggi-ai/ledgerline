@@ -333,6 +333,16 @@ def _allocate_terms(
     return rows
 
 
+def _period_date(value: Any) -> date:
+    """Only the calendar dates emitted by the commitment report are valid bounds."""
+    if not isinstance(value, str):
+        raise ValueError("billing period must use YYYY-MM-DD")
+    parsed = date.fromisoformat(value)
+    if parsed.isoformat() != value:
+        raise ValueError("billing period must use YYYY-MM-DD")
+    return parsed
+
+
 def assess_movability(
     commitment_report: Mapping[str, Any],
     *,
@@ -352,8 +362,8 @@ def assess_movability(
     for ev in evidence:
         _validate_evidence(ev)
     interval_view = decompose_intervals(
-        intervals, period_start=date.fromisoformat(commitment_report["billing_period_start"]),
-        period_end=date.fromisoformat(commitment_report["billing_period_end"]),
+        intervals, period_start=_period_date(commitment_report["billing_period_start"]),
+        period_end=_period_date(commitment_report["billing_period_end"]),
     )
     iv_index = {pool_key(*key): view for key, view in interval_view.items()}
     if len(iv_index) != len(interval_view):

@@ -57,6 +57,8 @@ def number(value: Any, unknown: str = "not known") -> str:
     """A stored value the way a person would write it."""
     if value is None:
         return unknown
+    if isinstance(value, bool):
+        return str(value)
     if isinstance(value, float):
         return f"{value:,.0f}" if value == int(value) or abs(value) >= 1e4 else f"{value:,.4g}"
     return f"{value:,}" if isinstance(value, int) else str(value)
@@ -140,7 +142,10 @@ _ROOM = {"now": 0, "changes_at": 2, "new_answer": ""}  # stands in for an input 
 
 def _no_room(r: Mapping[str, Any]) -> bool:
     """True when the smallest possible step already changes the answer."""
-    return r["changes_at"] == r["now"] or (isinstance(r["now"], int) and abs(r["changes_at"] - r["now"]) == 1 and r["new_answer"] == "decline")
+    now, edge = r["now"], r["changes_at"]
+    if isinstance(now, bool) or isinstance(edge, bool):
+        raise InputError("Reversal values must be numeric.")
+    return edge == now or (isinstance(now, int) and abs(edge - now) == 1 and r["new_answer"] == "decline")
 
 
 def _verdict(name: str, r: Mapping[str, Any]) -> list[str]:
@@ -830,7 +835,7 @@ def write(store: Store, folder: str | pathlib.Path) -> list[pathlib.Path]:
     folder.mkdir(parents=True, exist_ok=True)
     texts = {name: make(store) for name, make in PAGES.items()}
     texts["snapshot.html"] = snapshot.page(store)
-    texts["summary.json"] = json.dumps(summary(store), indent=2) + "\n"
+    texts["summary.json"] = json.dumps(summary(store), indent=2, allow_nan=False) + "\n"
     out = []
     for name, text in texts.items():
         (folder / name).write_text(text, encoding="utf-8")

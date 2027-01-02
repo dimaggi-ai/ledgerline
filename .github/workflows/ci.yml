@@ -13,6 +13,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6
         with:
           python-version: "3.12"
@@ -20,6 +22,8 @@ jobs:
         run: python3 -m pip install --no-cache-dir "numpy==2.0.2"
       - name: Run Ledgerline invariant and simulation test suite
         run: PYTHONPATH=src python3 -m unittest discover -s tests -v
+      - name: Run Capacity Window paper tests
+        run: PYTHONPATH=src python3 -m unittest discover -s paper/capacity-window
       - name: Verify CLI end-to-end replay and invariants
         run: PYTHONPATH=src python3 -m ledgerline.cli verify-invariants
       - name: Reproduce the example shortfall memo
@@ -34,3 +38,5 @@ jobs:
         run: '"$RUNNER_TEMP/ledgerline-figures/bin/python3" -m unittest paper.test_generate_figures'
       - name: Verify committed paper figures and metrics
         run: '"$RUNNER_TEMP/ledgerline-figures/bin/python3" paper/generate_figures.py --check'
+      - name: Run static CI guardrails (DG001-DG011)
+        run: python3 -B -W error tools/ci_guardrails.py --root . --source-dirs src,tools --typed-dirs src && PYTHONPATH=src:. python3 -B -W error tests/test_ci_guardrails.py

@@ -110,7 +110,7 @@ def _key(entries: Sequence[tuple[str, str]], shape: str = "") -> str:
 
 def _plot(height: int, body: str, label: str, points: Sequence[Point] = ()) -> str:
     """An SVG. With ``points`` it gets a crosshair that follows the pointer and the arrow keys."""
-    live = f" tabindex=\"0\" data-points='{safe(json.dumps(points), quote=True)}'" if points else ""
+    live = f" tabindex=\"0\" data-points='{safe(json.dumps(points, allow_nan=False), quote=True)}'" if points else ""
     cross = f'<line class="cross" x1="0" x2="0" y1="{TOP}" y2="{height - FOOT}"/>' if points else ""
     return f'<div class="chart"><svg viewBox="0 0 {WIDTH} {height}" role="img" aria-label="{safe(label)}"{live}>{body}{cross}</svg></div>'
 
@@ -131,7 +131,7 @@ def _bars(rows: Sequence[tuple[str, Sequence[tuple[float, str, str, str, str]]]]
     for name, bars in rows:
         out.append(_text(left - 10, y + len(bars) * (thick + 2) / 2 + 3, name, "end", "name"))
         for value, shown, series, color, ref in bars:
-            tip = safe(json.dumps([name, [[shown, series, color]], ref]), quote=True)
+            tip = safe(json.dumps([name, [[shown, series, color]], ref], allow_nan=False), quote=True)
             width = max(4.0, x(value) - left)
             out.append(f"<path tabindex=\"0\" data-tip='{tip}' fill=\"var(--{color})\" d=\"M{left},{y}h{width - 4:.1f}a4,4 0 0 1 4,4v{thick - 8}a4,4 0 0 1 -4,4h-{width - 4:.1f}z\"/>")
             out.append(_text(left + width + 7, y + thick / 2 + 4, shown, kind="name"))
