@@ -399,6 +399,40 @@ class TestCIGuardrails(unittest.TestCase):
         workflow += "  - run: echo it's ready\n  - uses: actions/checkout@v6\n  - run: echo it's complete\n"
         self.assertEqual([v.rule for v in cg._workflow_violations("ci.yml", workflow)], ["DG011"])
 
+    def test_dg011_shell_quotes_cannot_hide_the_next_step(self) -> None:
+        for command in ("""sed 's/[",]//g' a.txt""", """grep -c '["]' a.csv"""):
+            with self.subTest(command=command):
+                steps = f'- run: {command}\n- uses: actions/checkout@v4\n- run: echo "done"'
+                findings = list(cg._workflow_violations("ci.yml", steps))
+                self.assertEqual([(v.rule, v.line) for v in findings], [("DG011", 2)])
+                fixed = steps.replace("@v4\n", "@v4\n  with: {persist-credentials: false}\n")
+                self.assertEqual(list(cg._workflow_violations("ci.yml", fixed)), [])
+
+    def test_dg011_plain_continuations_keep_their_original_style(self) -> None:
+        for prefix in ('"first', "'second", '["third', '{"fourth'):
+            with self.subTest(prefix=prefix):
+                steps = (f"- run: echo begin\n    {prefix}\n- uses: actions/checkout@v6\n"
+                         "- run: echo \"done\"\n- run: echo 'finish'")
+                self.assertEqual([v.line for v in cg._workflow_violations("ci.yml", steps)], [3])
+        steps = '- {run: echo data:"text, continue-on-error: true}\n- uses: actions/checkout@v4\n- run: echo "done"'
+        self.assertCountEqual([v.line for v in cg._workflow_violations("ci.yml", steps)], [1, 2])
+
+    def test_dg011_punctuation_inside_plain_scalars_is_data(self) -> None:
+        for delimiter, quote in itertools.product("[{,:", "'\""):
+            value = f"prefix{delimiter}{quote}text"
+            for start in (f"name: {value}", f"'name':\n  {value}", f'"name": first\n  {value}'):
+                with self.subTest(start=start):
+                    doc = (start + "\non: [push, pull_request_target]\npermissions: {contents: write}\n"
+                           "jobs:\n  build:\n    steps:\n      - run: echo ok\n        continue-on-error: true\n"
+                           f"      - uses: actions/checkout@v6\n      - run: echo {quote}done{quote}")
+                    first = start.count("\n") + 2
+                    self.assertCountEqual([v.line for v in cg._workflow_violations("ci.yaml", doc)],
+                                          [first, first + 1, first + 6, first + 7])
+            command = f'- "run": # plain value\n    echo {value}\n'
+            source = command + f'- {{uses: actions/checkout@v6}}\n- run: echo {quote}done{quote}'
+            with self.subTest(command=command):
+                self.assertEqual([v.line for v in cg._workflow_violations("ci.yml", source)], [3])
+
     def test_cli_rejects_each_invalid_rule_or_directory(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = pathlib.Path(directory)

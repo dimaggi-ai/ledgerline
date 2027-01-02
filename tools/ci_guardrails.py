@@ -882,16 +882,24 @@ def _unquote(text: str) -> str:
     return text[1:-1] if len(text) >= 2 and text[0] == text[-1] and text[0] in "'\"" else text
 
 
-# Only quotes starting a YAML key or value can span lines. An apostrophe
-# or shell quote in a plain command must not absorb the following step.
+# In a block, only the start of the scalar selects its quoting style. In a
+# flow collection, read each plain token up to the next structural separator.
+_WORKFLOW_QUOTE = re.compile(r'''(?:"(?:\\[\s\S]|[^"\\])*"|'(?:''|[^'])*')''')
+_WORKFLOW_HEAD = re.compile(rf"[ \t]*(?:-[ \t]+)?(?:(?:[\w.-]+|{_WORKFLOW_QUOTE.pattern})[ \t]*:[ \t]+)?")
+_WORKFLOW_END = re.compile(r"(?<!\S)#|\n|\Z")
 _WORKFLOW_TOKENS = re.compile(
-    r'''(?:^|(?<=[,:\[{]))[ \t]*(?:"(?:\\[\s\S]|[^"\\])*"|'(?:''|[^'])*')|(?<!\S)#.*|[][{},\n]''',
-    re.MULTILINE,
+    _WORKFLOW_QUOTE.pattern + r"|(?<!\S)#.*|[][{},:\n]|\S[^][{},\n]*?(?=:\s|(?<!\S)#|[][{},\n]|\Z)"
 )
 
 
-def _workflow_part(text: str, start: int) -> Tuple[str, int]:
+def _workflow_part(text: str, start: int, *, flow: bool = False) -> Tuple[str, int]:
     """Read to the first unquoted comment or newline and count open collections."""
+    if not flow:
+        scalar = _WORKFLOW_HEAD.match(text, start).end()
+        if text[scalar:scalar + 1] not in ("[", "{"):
+            quoted = _WORKFLOW_QUOTE.match(text, scalar)
+            end = _WORKFLOW_END.search(text, quoted.end() if quoted else scalar).start()
+            return text[start:end].rstrip(), 0
     depth = 0
     end = len(text)
     for match in _WORKFLOW_TOKENS.finditer(text, start):
@@ -928,24 +936,28 @@ def _workflow_rows(text: str) -> Iterable[Tuple[int, str]]:
             if i < len(lines) and len(lines[i]) - len(lines[i].lstrip()) > indent:
                 child, delta = _workflow_part(text, starts[i])
                 child = child.lstrip()
-                if child.startswith(("[", "{")) or (":" not in child and not child.startswith("-")):
+                if child.startswith(("[", "{")) or (not re.search(r":(?:\s|$)", child) and not child.startswith("-")):
                     line += " " + child
                     value, depth = child, delta
                     i += 1 + child.count("\n")
         if value.startswith(("[", "{")):
             parts = [line]
             while depth > 0 and i < len(lines):
-                part, delta = _workflow_part(text, starts[i])
+                part, delta = _workflow_part(text, starts[i], flow=True)
                 parts.append(part)
                 depth += delta
                 i += 1 + part.count("\n")
             line = "\n".join(parts)
-        elif value.startswith(("|", ">")):
-            # The entire block is one literal, including shell text and comments.
+        elif value and value[0] not in "'\"":
+            # Extra indentation continues the same scalar. Quotes and collection
+            # delimiters at the start of a continuation are ordinary characters.
             start = i
             while i < len(lines) and (not lines[i].strip() or len(lines[i]) - len(lines[i].lstrip()) > indent):
                 i += 1
-            line += "\n" + "\n".join(lines[start:i])
+            if value.startswith(("|", ">")):
+                line += "\n" + "\n".join(lines[start:i])
+            elif i > start:
+                line += " " + " ".join(_WORKFLOW_END.split(part, 1)[0].strip() for part in lines[start:i])
         yield lineno, line
 
 
